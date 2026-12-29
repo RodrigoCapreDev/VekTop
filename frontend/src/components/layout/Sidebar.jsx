@@ -1,7 +1,7 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
 import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings } from "lucide-react"
-import { clinic, vets } from "../../data/mockData"
+import { clinic } from "../../data/mockData"
 
 export function Brand() {
   return <Link to="/" className="inline-flex items-center gap-2 font-semibold tracking-tight">
@@ -9,7 +9,7 @@ export function Brand() {
   </Link>
 }
 
-export default function Sidebar({ close, mine, vet, clinicName }) {
+export default function Sidebar({ close, mine, account, logout }) {
   const sections = [
     { title: "Atención", links: [["/pacientes", PawPrint, "Pacientes"]] },
     { title: "Agenda", links: mine ? [["/mis-turnos", CalendarCheck, "Mis turnos"]] : [
@@ -24,7 +24,7 @@ export default function Sidebar({ close, mine, vet, clinicName }) {
         <Brand />
         <button aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
-      <p className="truncate px-2 font-medium text-slate-600" title={clinicName}>{clinicName}</p>
+      <p className="truncate px-2 font-medium text-slate-600" title={account.name}>{account.name}</p>
       <nav aria-label="Módulos" className="grid gap-5">
         {sections.map(section => (
           <section key={section.title} aria-label={section.title} className="grid gap-1">
@@ -55,12 +55,12 @@ export default function Sidebar({ close, mine, vet, clinicName }) {
       </NavLink>
       <div className="flex items-center gap-2 border-t pt-4">
         <span className="grid size-9 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
-          {mine ? ["VG", "TA", "SR"][vet] : "CM"}
+          {account.user.split(/\s+/).slice(0, 2).map(word => word[0]).join("")}
         </span>
-        <div className="flex-1 text-xs">{mine ? vets[vet].name : "Camila Méndez"}
-          <p className="mt-1 text-slate-600">{mine ? "Profesional" : "Recepción"} · Demo</p>
+        <div className="flex-1 text-xs">{account.user}
+          <p className="mt-1 text-slate-600">{mine ? "Profesional" : account.role === "admin" ? "Administración" : "Recepción"}</p>
         </div>
-        <Link to="/login" aria-label="Salir"><LogOut size={17} /></Link>
+        <button onClick={logout} aria-label="Salir"><LogOut size={17} /></button>
       </div>
     </aside>
   )

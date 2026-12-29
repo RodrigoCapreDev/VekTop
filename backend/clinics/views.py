@@ -4,7 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import AuditEvent, User
+from accounts.models import AuditEvent, User, Veterinarian
 from .models import Branch, Clinic
 
 
@@ -25,6 +25,13 @@ class ClinicSettingsView(APIView):
 
     def get(self, request):
         branch = self.branch(request.user)
+        license_number = None
+        if request.user.role == User.Role.VETERINARIAN:
+            try:
+                vet = Veterinarian.objects.for_user(request.user).get(user=request.user, active=True)
+            except Veterinarian.DoesNotExist:
+                raise PermissionDenied("No hay un profesional activo asociado a esta cuenta.")
+            license_number = vet.license
         return Response(
             {
                 "name": branch.clinic.name,
@@ -32,6 +39,7 @@ class ClinicSettingsView(APIView):
                 "phone": branch.phone,
                 "user": request.user.full_name,
                 "role": request.user.role,
+                "veterinarian_license": license_number,
             }
         )
 

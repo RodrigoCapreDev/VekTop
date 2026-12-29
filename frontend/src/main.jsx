@@ -9,12 +9,11 @@ import ConfirmPage from "./pages/ConfirmPage"
 import TvPage from "./pages/TvPage"
 import ClinicPage from "./pages/ClinicPage"
 import ClinicSettings from "./pages/ClinicSettings"
-import ClinicLogin from "./pages/ClinicLogin"
+import { useSession } from "./useSession"
 import { initial, localDay, clinic } from "./data/mockData"
 import PatientsPage from "./pages/PatientsPage"
 import PatientPage from "./pages/PatientPage"
 import { patientFixtures, newProfile } from "./data/patients"
-import { readProfile, agendaPath } from "./components/DemoProfile"
 import ShiftsPage from "./pages/ShiftsPage"
 import { ShiftContext } from "./data/ShiftContext"
 import { defaultShifts, rooms, shiftKey } from "./data/shifts"
@@ -37,24 +36,12 @@ function loadBookings() {
 }
 
 function App() {
-  const [practice, setPractice] = useState(() => ({
-    ...clinic, phone: "", ...JSON.parse(localStorage.getItem("demoClinic") || "{}"),
-  }))
-
-  function savePractice(values) {
-    localStorage.setItem("demoClinic", JSON.stringify(values))
-    setPractice({ ...practice, ...values })
-  }
-
-  const [profile, setProfile] = useState(readProfile)
-  function switchProfile(value) {
-    sessionStorage.setItem("demoProfile", String(value))
-    if (localStorage.getItem("rememberDemo") === "yes") localStorage.setItem("demoProfile", String(value))
-    else localStorage.removeItem("demoProfile")
-    setProfile(value)
-  }
-  const home = agendaPath(profile)
-
+  const { account, loading, login, logout, savePractice } = useSession()
+  const practice = account ? { ...clinic, ...account } : clinic
+  const mine = account?.role === "veterinarian"
+  // Las reservas de demostración todavía identifican al profesional por posición.
+  const vet = mine ? ["DEMO-valeria", "DEMO-tomas", "DEMO-sofia"].indexOf(account.veterinarian_license) : -1
+  const home = mine ? "/mis-turnos" : "/agenda"
 
   const [schedule, setItems] = useState(readItems)
   const [shifts, setShifts] = useState(() =>
@@ -104,19 +91,20 @@ function App() {
     setItems(next)
   }
 
+  if (loading) return <main className="p-8">Verificando sesión…</main>
   return <ShiftContext.Provider value={shifts}><Routes>
     <Route path="/" element={<LandingPage/>}/>
-    <Route path="/cuenta" element={<ClinicLogin/>}/>
-    <Route path="/login" element={<LoginPage profile={profile} switchProfile={switchProfile}/>}/>
-    <Route element={<AppLayout clinicName={practice.name} key={profile} profile={profile} switchProfile={switchProfile}/>}>
+    <Route path="/cuenta" element={<Navigate to="/configuracion" replace/>}/>
+    <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
+    <Route element={account ? <AppLayout account={account} vet={vet} logout={logout}/> : <Navigate to="/login" replace/>}>
       <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
-      <Route path="/horarios" element={profile === -1
+      <Route path="/horarios" element={!mine
         ? <ShiftsPage shifts={shifts} items={items} save={saveShifts}/>
         : <Navigate to={home} replace/>}/>
       <Route path="/pacientes" element={<PatientsPage patients={patients} items={items} update={update}/>}/>
       <Route path="/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
-      <Route path={home} element={<AgendaPage patients={patients} items={items} save={save}/>}/>
-      <Route path={profile === -1 ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
+      <Route path={home} element={mine && vet < 0 ? <p>Este profesional todavía no tiene agenda de demostración.</p> : <AgendaPage patients={patients} items={items} save={save}/>}/>
+      <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
     </Route>
     <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={items} save={save}/>}/>
     <Route path="/tv" element={<TvPage clinic={practice} items={items}/>}/>

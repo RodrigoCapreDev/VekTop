@@ -1,7 +1,6 @@
 import React, { useState } from "react"
-import { Link, useOutletContext } from "react-router-dom"
-import { Building2, Check, ArrowRight } from "lucide-react"
-import DemoProfile from "../components/DemoProfile"
+import { useOutletContext } from "react-router-dom"
+import { Building2, Check } from "lucide-react"
 
 export function ClinicForm({ clinic, save, readOnly = false }) {
   const [busy, setBusy] = useState(false)
@@ -33,14 +32,9 @@ export function ClinicForm({ clinic, save, readOnly = false }) {
 }
 
 export default function ClinicSettings({ clinic, save }) {
-  const { toggle, vet, choose } = useOutletContext()
+  const { toggle } = useOutletContext()
   return <div className="mx-auto w-full max-w-2xl space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-teal-50 p-4 text-sm text-teal-900">
-      <p>Demo · Los cambios se guardan en este navegador.</p>
-      <Link className="flex items-center gap-2 font-medium" to="/cuenta">Cuenta de clínica <ArrowRight size={15}/></Link>
-    </div>
-    <ClinicForm clinic={clinic} save={save}/>
-    <div className="rounded-xl border p-5"><DemoProfile value={vet} onChange={choose}/></div>
+    <ClinicForm clinic={clinic} save={save} readOnly={clinic.role !== "admin"}/>
   </div>
 }
