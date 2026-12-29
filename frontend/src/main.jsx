@@ -9,17 +9,47 @@ import ConfirmPage from "./pages/ConfirmPage"
 import TvPage from "./pages/TvPage"
 import ClinicPage from "./pages/ClinicPage"
 import { initial, localDay } from "./data/mockData"
+import PatientsPage from "./pages/PatientsPage"
+import PatientPage from "./pages/PatientPage"
+import { patientFixtures, newProfile } from "./data/patients"
 import "./style.css"
 
-const storageKey = "vektop-demo-" + localDay()
+const storageKey = "vektop-schedule-v2"
+const profileKey = "vektop-profiles-v2"
 function readItems() {
-  return JSON.parse(localStorage.getItem(storageKey)) ?? initial
+  const stored = JSON.parse(localStorage.getItem(storageKey))
+  if (stored) return stored
+  const previous = JSON.parse(localStorage.getItem("vektop-demo-" + localDay())) ?? initial
+  const entries = previous.some(a => a.vet === 0 && a.start < "12:00" && a.end > "11:30") ? previous : [...previous, { id: 'milo-demo', pet: 'Milo', species: 'Perro', owner: 'Lucía Fernández', day: localDay(), start: '11:30', end: '12:00', vet: 0, reason: 'Control general y vacunación', status: 'confirmed' }]
+  return entries.map(item => ({
+    ...item, patientId: patientFixtures.find(p => p.pet === item.pet && p.owner === item.owner)?.id || item.id,
+  }))
 }
 
 function App() {
-  const [items, setItems] = useState(readItems)
+  const [schedule, setItems] = useState(readItems)
+  const [patients, setPatients] = useState(() => {
+    const data = JSON.parse(localStorage.getItem(profileKey)) ?? patientFixtures
+    for (const item of schedule) {
+      if (!data.some(p => p.id === item.patientId)) data.push(newProfile(item, data))
+    }
+    return data
+  })
+  const items = schedule.map(a => {
+    const profile = patients.find(p => p.id === a.patientId)
+    return profile ? { ...a, pet: profile.pet, owner: profile.owner, species: profile.species } : a
+  })
+
+  function update(profile) {
+    const next = patients.some(p => p.id === profile.id)
+      ? patients.map(p => p.id === profile.id ? profile : p)
+      : [...patients, profile]
+    localStorage.setItem(profileKey, JSON.stringify(next))
+    setPatients(next)
+  }
   useEffect(() => {
     function sync(event) {
+      if (event.key === profileKey && event.newValue) setPatients(JSON.parse(event.newValue))
       if (event.key === storageKey) setItems(readItems())
     }
     window.addEventListener("storage", sync)
@@ -27,6 +57,7 @@ function App() {
   }, [])
 
   function save(item) {
+    if (!patients.some(p => p.id === item.patientId)) update(newProfile(item, patients))
     const next = [...readItems().filter(a => a.id !== item.id), item]
     localStorage.setItem(storageKey, JSON.stringify(next))
     setItems(next)
@@ -36,8 +67,10 @@ function App() {
     <Route path="/" element={<LandingPage/>}/>
     <Route path="/login" element={<LoginPage/>}/>
     <Route element={<AppLayout/>}>
-      <Route path="/agenda" element={<AgendaPage items={items} save={save}/>}/>
-      <Route path="/mis-turnos" element={<AgendaPage items={items} save={save}/>}/>
+      <Route path="/pacientes" element={<PatientsPage patients={patients} items={items} update={update}/>}/>
+      <Route path="/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
+      <Route path="/agenda" element={<AgendaPage patients={patients} items={items} save={save}/>}/>
+      <Route path="/mis-turnos" element={<AgendaPage patients={patients} items={items} save={save}/>}/>
     </Route>
     <Route path="/confirmar/:token" element={<ConfirmPage items={items} save={save}/>}/>
     <Route path="/tv" element={<TvPage items={items}/>}/>

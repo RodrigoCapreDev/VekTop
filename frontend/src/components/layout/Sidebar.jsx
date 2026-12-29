@@ -1,6 +1,6 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
-import { CalendarDays, CalendarCheck, Monitor, Store, LogOut, PanelLeft } from "lucide-react"
+import { CalendarDays, CalendarCheck, PawPrint, Monitor, Store, LogOut, PanelLeft } from "lucide-react"
 import { clinic, vets } from "../../data/mockData"
 
 export function Brand() {
@@ -12,7 +12,7 @@ export function Brand() {
 export default function Sidebar({ close, mine, vet }) {
   const links = [
     ["/agenda", CalendarDays, "Agenda"], ["/mis-turnos", CalendarCheck, "Mis turnos"],
-    ["/tv", Monitor, "Sala de espera"], ["/c/" + clinic.slug, Store, "Página de la clínica"],
+    ["/pacientes", PawPrint, "Pacientes"], ["/tv", Monitor, "Sala de espera"], ["/c/" + clinic.slug, Store, "Página de la clínica"],
   ]
   return (
     <aside className="flex h-full w-64 flex-col gap-6 overflow-auto border-r bg-slate-50 p-4 text-sm">

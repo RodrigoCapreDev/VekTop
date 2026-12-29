@@ -5,7 +5,7 @@ import { formatDay, localDay, shift, vets } from "../data/mockData"
 import AppointmentCard from "../components/appointments/AppointmentCard"
 import AppointmentDrawer from "../components/appointments/AppointmentDrawer"
 
-export default function AgendaPage({ items, save }) {
+export default function AgendaPage({ items, save, patients }) {
   const { mine, vet, setVet, toggle } = useOutletContext()
   const [filter, setFilter] = useState(-1)
   const [day, setDay] = useState(localDay)
@@ -73,7 +73,7 @@ export default function AgendaPage({ items, save }) {
         ))}
       </div>
     </div>
-    {editing && <AppointmentDrawer item={editing} items={items} day={day} vet={Math.max(0,id)}
+    {editing && <AppointmentDrawer patients={patients} item={editing} items={items} day={day} vet={Math.max(0,id)}
       close={() => edit(null)} submit={a => {
         save(a)
         setDay(a.day)
