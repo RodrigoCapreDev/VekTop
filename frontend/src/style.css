@@ -7,31 +7,18 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --color-status-pending: #FEF3C7;
-  --color-on-status-pending: #78350F;
-  --color-status-confirmed: #CBE9E3;
-  --color-on-status-confirmed: #003733;
-  --color-status-waiting: #DBEAFE;
-  --color-on-status-waiting: #1E3A8A;
-  --color-status-attended: #E6E9E7;
-  --color-on-status-attended: #2D3130;
-  --color-primary: #8AD4CA;
-  --color-on-primary: #003733;
-  --color-primary-container: #2D7A72;
-  --color-secondary: #B0CCC7;
-  --color-on-secondary: #1B3532;
-  --color-secondary-container: #314C48;
-  --color-on-secondary-container: #CBE9E3;
-  --color-surface: #101413;
-  --color-surface-container-lowest: #0B0F0E;
-  --color-surface-container-low: #181C1C;
-  --color-surface-container: #1C2020;
-  --color-surface-container-high: #272B2A;
-  --color-on-surface: #E0E3E1;
-  --color-surface-variant: #3F4947;
-  --color-on-surface-variant: #BEC9C6;
-  --color-outline: #889391;
-  --color-outline-variant: #3F4947;
+  --color-primary: var(--color-teal-700);
+  --color-on-primary: #fff;
+  --color-primary-container: var(--color-teal-700);
+  --color-secondary: var(--color-teal-800);
+  --color-secondary-container: var(--color-teal-50);
+  --color-on-secondary-container: var(--color-teal-700);
+  --color-surface: #fff;
+  --color-surface-container-lowest: var(--color-slate-50);
+  --color-surface-container-low: var(--color-slate-50);
+  --color-on-surface: var(--color-slate-900);
+  --color-on-surface-variant: var(--color-slate-600);
+  --color-outline-variant: var(--color-slate-200);
   --spacing-gutter-2xs: 2px;
   --spacing-gutter-xs: 4px;
   --spacing-gutter-sm: 8px;
@@ -108,12 +95,24 @@
 
 @layer base {
   * { border-color: var(--color-outline-variant); }
-  html { color-scheme: dark; scroll-padding-top: 65px; }
+  html { color-scheme: light; scroll-padding-top: 65px; }
   body { @apply bg-surface font-sans text-on-surface antialiased; }
   button { cursor: pointer; }
+  input { accent-color: var(--color-teal-700); }
   nav :is(button, a):hover { color: var(--color-on-surface); }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
   }
+}
+
+@layer components {
+  .primary, .secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors;
+  }
+  .primary { @apply bg-teal-700 text-white hover:bg-teal-800; }
+  .secondary { @apply border bg-white hover:bg-slate-50; }
+  .field { @apply block w-full min-w-0 rounded-md border bg-white px-3 py-2 text-sm; }
+  label .field { @apply mt-1.5; }
+  .panel { @apply rounded-xl border bg-white p-5 text-slate-900 shadow-sm sm:p-7; }
 }
