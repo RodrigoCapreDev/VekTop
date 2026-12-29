@@ -12,6 +12,7 @@ import { initial, localDay } from "./data/mockData"
 import PatientsPage from "./pages/PatientsPage"
 import PatientPage from "./pages/PatientPage"
 import { patientFixtures, newProfile } from "./data/patients"
+import { readProfile, agendaPath } from "./components/DemoProfile"
 import "./style.css"
 
 const storageKey = "vektop-schedule-v2"
@@ -27,6 +28,16 @@ function readItems() {
 }
 
 function App() {
+  const [profile, setProfile] = useState(readProfile)
+  function switchProfile(value) {
+    sessionStorage.setItem("demoProfile", String(value))
+    if (localStorage.getItem("rememberDemo") === "yes") localStorage.setItem("demoProfile", String(value))
+    else localStorage.removeItem("demoProfile")
+    setProfile(value)
+  }
+  const home = agendaPath(profile)
+
+
   const [schedule, setItems] = useState(readItems)
   const [patients, setPatients] = useState(() => {
     const data = JSON.parse(localStorage.getItem(profileKey)) ?? patientFixtures
@@ -65,12 +76,12 @@ function App() {
 
   return <Routes>
     <Route path="/" element={<LandingPage/>}/>
-    <Route path="/login" element={<LoginPage/>}/>
-    <Route element={<AppLayout/>}>
+    <Route path="/login" element={<LoginPage profile={profile} switchProfile={switchProfile}/>}/>
+    <Route element={<AppLayout key={profile} profile={profile} switchProfile={switchProfile}/>}>
       <Route path="/pacientes" element={<PatientsPage patients={patients} items={items} update={update}/>}/>
       <Route path="/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
-      <Route path="/agenda" element={<AgendaPage patients={patients} items={items} save={save}/>}/>
-      <Route path="/mis-turnos" element={<AgendaPage patients={patients} items={items} save={save}/>}/>
+      <Route path={home} element={<AgendaPage patients={patients} items={items} save={save}/>}/>
+      <Route path={profile === -1 ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
     </Route>
     <Route path="/confirmar/:token" element={<ConfirmPage items={items} save={save}/>}/>
     <Route path="/tv" element={<TvPage items={items}/>}/>

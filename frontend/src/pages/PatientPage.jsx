@@ -8,18 +8,18 @@ import AppointmentDrawer from "../components/appointments/AppointmentDrawer"
 
 export default function PatientPage(props) {
   const { id } = useParams()
-  const { toggle } = useOutletContext()
+  const { toggle, mine } = useOutletContext()
   const patient = props.patients.find(p => p.id === id)
   return <>
     <div className="mb-6 flex items-center gap-3 text-sm text-slate-600">
       {toggle}<Link className="flex items-center gap-2 hover:text-teal-700" to="/pacientes"><ArrowLeft size={16}/>Volver a Pacientes</Link>
       {patient && <span className="truncate">/ {patient.pet}</span>}
     </div>
-    {patient ? <Profile key={id} p={patient} {...props}/> : <p>Paciente no encontrado.</p>}
+    {patient ? <Profile mine={mine} key={id} p={patient} {...props}/> : <p>Paciente no encontrado.</p>}
   </>
 }
 
-function Profile({ p, patients, items, save, update }) {
+function Profile({ mine, p, patients, items, save, update }) {
   const [editing, edit] = useState(false)
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
@@ -53,7 +53,7 @@ function Profile({ p, patients, items, save, update }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="secondary" onClick={() => edit(true)}><Pencil size={15}/>Editar</button>
-        <button className="primary" onClick={() => schedule({})}><Plus size={16}/>Agendar turno</button>
+        {!mine && <button className="primary" onClick={() => schedule({})}><Plus size={16}/>Agendar turno</button>}
       </div>
     </header>
     <div className="grid gap-6 text-sm xl:grid-cols-[7fr_13fr]">
@@ -100,7 +100,7 @@ function Profile({ p, patients, items, save, update }) {
             </div>
             <p className="text-lg font-semibold first-letter:uppercase">{formatDay(a.day)} · {a.start} h</p>
             <p>{vets[a.vet].name} · {a.reason}</p>
-            {a.status !== "waiting" && <div className="flex flex-wrap gap-2 pt-2">
+            {!mine && a.status !== "waiting" && <div className="flex flex-wrap gap-2 pt-2">
               <button className="secondary" onClick={() => copy(a)}><Copy size={15}/>Copiar enlace de confirmación</button>
               <button className="secondary" onClick={() => schedule(a)}><CalendarSync size={15}/>Reprogramar</button>
             </div>}

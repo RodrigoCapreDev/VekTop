@@ -1,9 +1,11 @@
 import React, { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ArrowLeft, Eye, EyeOff } from "lucide-react"
+import DemoProfile, { agendaPath } from "../components/DemoProfile"
 import { Brand } from "../components/layout/Sidebar"
 
-export default function LoginPage() {
+export default function LoginPage({ profile, switchProfile }) {
+  const [choice, setChoice] = useState(profile)
   const go = useNavigate()
   const [visible, show] = useState(false)
   const [help, setHelp] = useState(false)
@@ -12,11 +14,13 @@ export default function LoginPage() {
     <form className="panel mx-auto grid w-full max-w-md gap-5" onSubmit={e => {
       e.preventDefault()
       localStorage.setItem("rememberDemo", e.target.remember.checked ? "yes" : "no")
-      go("/agenda")
+      switchProfile(choice)
+      go(agendaPath(choice))
     }}>
       <Brand/>
       <h1 className="text-2xl font-semibold">Ingresá a tu clínica</h1>
       <p className="text-xs text-slate-600">Acceso de prueba. Usá los datos ficticios precargados.</p>
+      <DemoProfile value={choice} onChange={setChoice}/>
       <label>Correo electrónico<input className="field" type="email" required defaultValue="demo@vektop.example"/></label>
       <label>Contraseña
         <span className="relative block"><input required className="field pr-10" type={visible ? "text" : "password"} defaultValue="demo1234"/>

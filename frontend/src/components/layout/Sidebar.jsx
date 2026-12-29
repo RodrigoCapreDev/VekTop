@@ -1,6 +1,7 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
 import { CalendarDays, CalendarCheck, PawPrint, Monitor, Store, LogOut, PanelLeft } from "lucide-react"
+import DemoProfile from "../DemoProfile"
 import { clinic, vets } from "../../data/mockData"
 
 export function Brand() {
@@ -9,10 +10,10 @@ export function Brand() {
   </Link>
 }
 
-export default function Sidebar({ close, mine, vet }) {
+export default function Sidebar({ close, mine, vet, choose }) {
   const links = [
-    ["/agenda", CalendarDays, "Agenda"], ["/mis-turnos", CalendarCheck, "Mis turnos"],
-    ["/pacientes", PawPrint, "Pacientes"], ["/tv", Monitor, "Sala de espera"], ["/c/" + clinic.slug, Store, "Página de la clínica"],
+    mine ? ["/mis-turnos", CalendarCheck, "Mis turnos"] : ["/agenda", CalendarDays, "Agenda general"],
+    ["/pacientes", PawPrint, "Pacientes"], ...(!mine ? [["/tv", Monitor, "Sala de espera"]] : []), ["/c/" + clinic.slug, Store, "Página de la clínica"],
   ]
   return (
     <aside className="flex h-full w-64 flex-col gap-6 overflow-auto border-r bg-slate-50 p-4 text-sm">
@@ -23,6 +24,7 @@ export default function Sidebar({ close, mine, vet }) {
       <label className="grid gap-2 text-xs text-slate-600">Clínica activa
         <select className="field text-slate-900"><option>{clinic.name}</option></select>
       </label>
+      <DemoProfile value={vet} onChange={choose}/>
       <nav className="grid gap-1">
         {links.map(([path, Icon, title]) => (
           <NavLink key={path} to={path} className={({ isActive }) =>
@@ -37,7 +39,7 @@ export default function Sidebar({ close, mine, vet }) {
           {mine ? ["VG", "TA", "SR"][vet] : "CM"}
         </span>
         <div className="flex-1 text-xs">{mine ? vets[vet].name : "Camila Méndez"}
-          <p className="mt-1 text-slate-600">{mine ? "Veterinaria" : "Recepción"} · Demo</p>
+          <p className="mt-1 text-slate-600">{mine ? "Profesional" : "Recepción"} · Demo</p>
         </div>
         <Link to="/login" aria-label="Salir"><LogOut size={17} /></Link>
       </div>

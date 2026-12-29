@@ -6,7 +6,7 @@ import AppointmentCard from "../components/appointments/AppointmentCard"
 import AppointmentDrawer from "../components/appointments/AppointmentDrawer"
 
 export default function AgendaPage({ items, save, patients }) {
-  const { mine, vet, setVet, toggle } = useOutletContext()
+  const { mine, vet, toggle } = useOutletContext()
   const [filter, setFilter] = useState(-1)
   const [day, setDay] = useState(localDay)
   const [week, setWeek] = useState(false)
@@ -29,7 +29,7 @@ export default function AgendaPage({ items, save, patients }) {
       {toggle}
       <h1 className="text-2xl font-semibold tracking-tight">{mine ? "Mis turnos" : "Agenda"}</h1>
       <span className="text-sm text-slate-600 first-letter:uppercase">{formatDay(day)}{week && " – " + formatDay(days[6], true)}</span>
-      <button className="primary ml-auto" onClick={() => edit({})}><Plus size={16}/>Nuevo turno</button>
+      {!mine && <button className="primary ml-auto" onClick={() => edit({})}><Plus size={16}/>Nuevo turno</button>}
     </div>
     <div className="my-4 flex flex-wrap items-center gap-2">
       <button className="secondary" onClick={() => setDay(localDay())}>Hoy</button>
@@ -40,11 +40,11 @@ export default function AgendaPage({ items, save, patients }) {
           className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
           onClick={() => setWeek(!!i)}>{title}</button>)}
       </div>
-      <select aria-label="Filtrar por veterinario" value={id} className="field sm:ml-auto sm:w-auto"
-        onChange={e => (mine ? setVet : setFilter)(Number(e.target.value))}>
-        {!mine && <option value={-1}>Todos los profesionales ({vets.length})</option>}
+      {mine ? <span className="text-sm font-medium text-teal-800 sm:ml-auto">{vets[vet].name}</span> : <select aria-label="Filtrar por veterinario" value={id} className="field sm:ml-auto sm:w-auto"
+        onChange={e => setFilter(Number(e.target.value))}>
+        <option value={-1}>Todos los profesionales ({vets.length})</option>
         {vets.map((v, i) => <option key={i} value={i}>{v.name}</option>)}
-      </select>
+      </select>}
     </div>
     <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
       {metrics.map(([key, title, color]) => <div key={title} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-slate-600">
@@ -77,8 +77,7 @@ export default function AgendaPage({ items, save, patients }) {
       close={() => edit(null)} submit={a => {
         save(a)
         setDay(a.day)
-        if (mine) setVet(a.vet)
-        else if (filter !== -1) setFilter(a.vet)
+        if (filter !== -1) setFilter(a.vet)
         edit(null)
       }}/>}
   </>
