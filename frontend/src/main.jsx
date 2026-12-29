@@ -1,13 +1,27 @@
-import React from "react"
+import React, { useState } from "react"
 import { createRoot } from "react-dom/client"
+import Navbar from "./components/Navbar"
+import Hero from "./components/Hero"
+import Features from "./components/Features"
+import HowItWorks from "./components/HowItWorks"
+import Footer from "./components/Footer"
+import DemoDialog from "./components/DemoDialog"
 import "./style.css"
 
-createRoot(document.getElementById("root")).render(
-  <main className="grid min-h-screen place-items-center bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white">
-    <section>
-      <p className="text-sm font-semibold text-teal-700 dark:text-teal-400">Vet Knowledge Top</p>
-      <h1 className="my-2 text-5xl font-bold tracking-tight">Vektop</h1>
-      <p>Recepción y agenda · Entorno local</p>
-    </section>
-  </main>
-)
+function Landing() {
+  const [page, setPage] = useState(null)
+  return (
+    <>
+      <Navbar open={setPage} />
+      <main>
+        <Hero onDemo={() => setPage("Demo")} />
+        <Features />
+        <HowItWorks />
+      </main>
+      <Footer open={setPage} />
+      {page && <DemoDialog page={page} open={setPage} close={() => setPage(null)} />}
+    </>
+  )
+}
+
+createRoot(document.getElementById("root")).render(<Landing />)
