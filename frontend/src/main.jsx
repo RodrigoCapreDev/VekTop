@@ -99,7 +99,7 @@ function App() {
     <Route element={account ? <AppLayout account={account} vet={vet} logout={logout}/> : <Navigate to="/login" replace/>}>
       <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
       <Route path="/horarios" element={!mine
-        ? <ScheduleDirectory readOnly={account.role !== "admin"}/>
+        ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
         : <Navigate to={home} replace/>}/>
       <Route path="/pacientes/:id?" element={<PatientDirectory/>}/>
       <Route path="/demo/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
