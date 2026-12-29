@@ -18,9 +18,24 @@ docker compose ps
 docker compose logs -f
 ```
 
-El primer inicio descarga dependencias y genera frontend/package-lock.json. Salí de los logs con Ctrl+C. Abrí [Vektop](http://localhost:5173) para ver la portada con tema del sistema. [Django](http://localhost:8000) reserva /api/ sin endpoints. Es normal ver errores 404 y avisos de migraciones pendientes.
 
-**Esperá para ejecutar migrate.** Primero hay que definir accounts.User, configurar AUTH_USER_MODEL y crear la migración inicial de accounts. Por ahora no hay modelos de negocio, endpoints, tareas periódicas ni envíos. El backend de correo escribe en consola.
+
+## Primera prueba con PostgreSQL
+
+El esquema incluye 35 modelos y el usuario personalizado accounts.User. No hay migración automática en el arranque. Usá una base nueva y aislada de desarrollo para la prueba. Si ya migraste auth.User en una base anterior, revisá la transición antes de aplicar estas migraciones. El PostgreSQL necesita btree_gist. En instalaciones nuevas de producción se crea en el script de inicio. Para un clúster existente debe habilitarlo su administrador.
+
+Al autorizar la inicialización, desde la raíz, con los valores de ejemplo solo en desarrollo:
+
+~~~sh
+docker compose --env-file .env.example up -d --build
+docker compose --env-file .env.example exec backend python manage.py migrate --plan
+docker compose --env-file .env.example exec backend python manage.py migrate
+docker compose --env-file .env.example exec backend python manage.py seed_demo
+~~~
+
+El comando requiere DEBUG, rechaza producción y genera claves aleatorias solo para usuarios nuevos. Guardá las credenciales en un lugar privado. Crea San Roque y su sede Principal, dos tutores con sus mascotas, tres salas y horarios de lunes a viernes. Correos de prueba con dominio sanroque.example para admin, recepcion, valeria, tomas y sofia. Repetir la carga no restablece contraseñas. No usar datos reales en la demo del navegador.
+
+En http://localhost:5173/login seleccioná Cuenta de clínica. La API ofrece POST /api/auth/login/ con email y password, POST /api/auth/refresh/ y GET /api/clinic/ con Authorization Bearer. Solo el administrador de la clínica puede hacer PUT /api/clinic/ con name, address y phone. El servidor toma la clínica del usuario y requiere una única sede activa. La agenda y los pacientes de la demo siguen en el navegador. El correo está desactivado.
 
 ## Verificación y cierre
 
@@ -78,5 +93,3 @@ Para habilitar PostgreSQL, configurá en Preview y Production una DJANGO_SECRET_
 Vercel inyecta BACKEND_URL en frontend. El proxy de desarrollo puede usarla si está disponible. No la configures manualmente ni la expongas con VITE_. La compilación estática usa las rutas públicas. Compose usa DOCKER_API_URL únicamente en desarrollo.
 
 Para probar en Linux, macOS o WSL con Node.js, Python y uv instalados, desde la raíz exportá las variables de Django y PostgreSQL en la terminal y ejecutá `npx vercel dev --local`. Usá una base de prueba accesible desde esa terminal. El host db solo existe dentro de Compose. El devCommand usa uv para ejecutar Gunicorn sobre WSGI. En Windows usá WSL para esta prueba o Docker Compose para el desarrollo habitual.
-
-PostgreSQL, Redis, Celery Worker y Beat quedan fuera del despliegue. Al habilitar recordatorios, aprovisioná los procesos por separado y compartí CELERY_BROKER_URL con Django. No ejecutes migraciones hasta definir el usuario personalizado.

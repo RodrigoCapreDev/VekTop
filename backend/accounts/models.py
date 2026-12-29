@@ -17,6 +17,8 @@ class UserManager(BaseUserManager.from_queryset(ClinicQuerySet)):
         return user
 
     def create_superuser(self, email, password, **fields):
+        if "clinic" in fields and not hasattr(fields["clinic"], "pk"):
+            fields["clinic_id"] = fields.pop("clinic")
         fields.update(is_staff=True, is_superuser=True, role="admin")
         return self.create_user(email, password, **fields)
 

@@ -16,7 +16,7 @@ chmod 600 .env.prod
 nano .env.prod
 ~~~
 
-Generá cuatro secretos distintos con `openssl rand -hex 48` para Django, PostgreSQL (administrador y aplicación) y Redis. Configurá el login SMTP de Brevo, la clave SMTP y un remitente verificado. Usá comillas simples para valores literales con dólares. El transporte usa STARTTLS por 587. Nunca publiques la salida completa de compose config con secretos. Las variables exportadas de la terminal tienen precedencia sobre el archivo.
+Generá cuatro secretos distintos con `openssl rand -hex 48` para Django, PostgreSQL (administrador y aplicación) y Redis. Configurá el login SMTP de Brevo, la clave SMTP y un remitente verificado. Usá comillas simples para valores literales con dólares. Nunca publiques la salida completa de compose config con secretos. Las variables exportadas de la terminal tienen precedencia sobre el archivo.
 
 ## Inicio y controles
 
@@ -31,7 +31,7 @@ curl -I https://api.vektop.ar/static/rest_framework/css/bootstrap.min.css
 curl -i https://api.vektop.ar/api/
 ~~~
 
-El archivo estático debe responder 200. La API no tiene rutas de negocio y por ahora responde 404. La verificación del backend controla el socket TCP. Validá además el certificado y la conectividad real a PostgreSQL, Redis y SMTP antes de poner datos en uso. La demo de Vercel continúa usando su propia ruta /api. Cuando se integre React, apuntar explícitamente a https://api.vektop.ar o cambiar el proxy del frontend.
+El archivo estático debe responder 200. La ra?z de la API responde 404. La configuraci?n privada en /api/clinic/ requiere un token y una base migrada. La verificación del backend controla el socket TCP. Validá además el certificado y la conectividad real a PostgreSQL y Redis antes de poner datos en uso. La demo de Vercel continúa usando su propia ruta /api. Cuando se integre React, apuntar explícitamente a https://api.vektop.ar o cambiar el proxy del frontend.
 
 ## Operación
 

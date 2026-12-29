@@ -100,20 +100,15 @@ CELERY_TASK_IGNORE_RESULT = True
 if PRODUCTION:
     redis_auth = quote(required("REDIS_PASSWORD"), safe="")
     CELERY_BROKER_URL = f"redis://:{redis_auth}@redis:6379/0"
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-    EMAIL_HOST = required("EMAIL_HOST")
-    EMAIL_PORT = int(required("EMAIL_PORT"))
-    EMAIL_HOST_USER = required("EMAIL_HOST_USER")
-    EMAIL_HOST_PASSWORD = required("EMAIL_HOST_PASSWORD")
-    EMAIL_USE_TLS = True
-    EMAIL_TIMEOUT = 15
-    DEFAULT_FROM_EMAIL = required("DEFAULT_FROM_EMAIL")
-    SERVER_EMAIL = DEFAULT_FROM_EMAIL
 else:
     CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL")
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Los correos quedan desactivados hasta integrar un proveedor.
+EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+
 
 REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
