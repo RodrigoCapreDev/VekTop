@@ -1,0 +1,56 @@
+from django.db import transaction
+from rest_framework import serializers, viewsets
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+
+from clinics.models import Clinic
+from .models import Owner, Pet
+from .serializers import OwnerSerializer, PetSerializer
+
+
+class DirectoryViewSet(viewsets.ModelViewSet):
+    lookup_value_regex = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if not request.user.clinic.active:
+            raise PermissionDenied("La clínica está inactiva.")
+
+    def perform_create(self, serializer):
+        serializer.save(clinic=self.request.user.clinic)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        record = self.get_object()
+        if isinstance(record, Owner) and Pet.objects.for_user(request.user).filter(
+            owner=record, active=True
+        ).exists():
+            raise serializers.ValidationError("El tutor todavía tiene pacientes activos.")
+        record.active = False
+        record.save(update_fields=["active", "updated_at"])
+        return Response(status=204)
+
+
+class OwnerViewSet(DirectoryViewSet):
+    serializer_class = OwnerSerializer
+
+    def get_queryset(self):
+        return Owner.objects.for_user(self.request.user).filter(active=True).order_by("full_name", "id")
+
+
+class PetViewSet(DirectoryViewSet):
+    serializer_class = PetSerializer
+
+    def get_queryset(self):
+        return (
+            Pet.objects.for_user(self.request.user)
+            .filter(active=True)
+            .select_related("owner", "species", "breed")
+            .order_by("name", "id")
+        )

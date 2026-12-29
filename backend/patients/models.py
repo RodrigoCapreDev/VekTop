@@ -50,11 +50,17 @@ class Pet(ClinicRecord):
     breed = models.ForeignKey("patients.Breed", on_delete=models.PROTECT, null=True, blank=True)
     birth_date = models.DateField(null=True, blank=True)
     estimated_birth = models.BooleanField(default=False)
+    reference_weight_kg = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    alert = models.CharField(max_length=255, blank=True)
+    notes = models.TextField(blank=True)
     neutered = models.BooleanField(null=True, blank=True)
     active = models.BooleanField(default=True)
 
     class Meta(ClinicRecord.Meta):
         constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(reference_weight_kg__gt=0), name="pet_reference_weight_positive"
+            ),
             models.CheckConstraint(
                 condition=models.Q(sex__in=["unknown", "male", "female"]), name="pet_sex_valid"
             ),
