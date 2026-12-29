@@ -8,3 +8,23 @@ celerybeat-schedule*
 
 .vercel/
 .env*.local
+
+# Variables privadas y artefactos locales
+.env.*
+!.env.example
+!.env.prod.example
+*.pyc
+db.sqlite3
+db.sqlite3-*
+*.log
+*.tmp
+*.swp
+*~
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+staticfiles/
+.DS_Store
+Thumbs.db
