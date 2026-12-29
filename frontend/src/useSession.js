@@ -15,8 +15,12 @@ async function request(path, body, token, method = body ? "POST" : "GET") {
   if (response.status === 204) return null
   if (response.status === 400 && response.headers.get("content-type")?.includes("application/json")) {
     const errors = await response.json()
-    const first = value => typeof value === "string" ? value : first(Object.values(value)[0])
-    throw new Error(first(errors))
+    const first = value => typeof value === "string"
+      ? value
+      : value && typeof value === "object"
+        ? Object.values(value).map(first).find(Boolean)
+        : ""
+    throw new Error(first(errors) || "Revisá los datos ingresados.")
   }
   if (response.status === 401) throw new Error("Revisá tu correo y contraseña.")
   if (response.status === 403) throw new Error("Revisá los permisos y la sede activa con administración.")

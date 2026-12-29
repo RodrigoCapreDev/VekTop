@@ -14,7 +14,7 @@ import { initial, localDay, clinic } from "./data/mockData"
 import PatientDirectory from "./pages/PatientDirectory"
 import PatientPage from "./pages/PatientPage"
 import { patientFixtures, newProfile } from "./data/patients"
-import ShiftsPage from "./pages/ShiftsPage"
+import ScheduleDirectory from "./pages/ScheduleDirectory"
 import { ShiftContext } from "./data/ShiftContext"
 import { defaultShifts, rooms, shiftKey } from "./data/shifts"
 import "./style.css"
@@ -99,7 +99,7 @@ function App() {
     <Route element={account ? <AppLayout account={account} vet={vet} logout={logout}/> : <Navigate to="/login" replace/>}>
       <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
       <Route path="/horarios" element={!mine
-        ? <ShiftsPage shifts={shifts} items={items} save={saveShifts}/>
+        ? <ScheduleDirectory readOnly={account.role !== "admin"}/>
         : <Navigate to={home} replace/>}/>
       <Route path="/pacientes/:id?" element={<PatientDirectory/>}/>
       <Route path="/demo/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>

@@ -55,6 +55,42 @@ export function validateShifts(rows, items, today = localDay()) {
   return ""
 }
 
+export const roomKinds = {
+  consultation: "Consulta",
+  surgery: "Cirugía",
+  diagnostic: "Diagnóstico",
+}
+
+export function validateWeeklyShifts(rows, vetList, roomList) {
+  const vetNames = new Map(vetList.map(v => [v.id, v.full_name]))
+  const roomNames = new Map(roomList.map(r => [r.id, r.name]))
+  for (const [index, row] of rows.entries()) {
+    const day = weekdays[row.weekday - 1] || "Día inválido"
+    if (!row.veterinarian_id || !vetNames.has(row.veterinarian_id))
+      return day + " · Seleccioná un profesional disponible."
+    if (!row.room_id || !roomNames.has(row.room_id))
+      return day + " · Seleccioná un consultorio disponible."
+    if (!row.start_local || !row.end_local || row.start_local >= row.end_local)
+      return day + " · El fin debe ser posterior al inicio."
+    if (!Number.isInteger(Number(row.slot_minutes)) || Number(row.slot_minutes) < 1)
+      return day + " · La duración del turno debe ser mayor a cero."
+    const other = rows.slice(0, index).find(a =>
+      row.weekday === a.weekday &&
+      a.start_local < row.end_local &&
+      row.start_local < a.end_local &&
+      (a.veterinarian_id === row.veterinarian_id || a.room_id === row.room_id)
+    )
+    if (other) {
+      const resource = row.veterinarian_id === other.veterinarian_id
+        ? vetNames.get(row.veterinarian_id)
+        : roomNames.get(row.room_id)
+      return day + " · " + resource + " ya tiene asignada la franja " +
+        other.start_local + "–" + other.end_local + "."
+    }
+  }
+  return ""
+}
+
 export function bookingError(rows, items, a) {
   const slot = assignment(rows,a)
   if (!slot) return "El turno completo debe quedar dentro de una franja del profesional."
