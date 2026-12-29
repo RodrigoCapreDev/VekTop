@@ -94,6 +94,12 @@ Distinguir la jornada semanal del profesional (Shift), la excepción puntual (Bl
 | attended · Atendido | Terminal. Las correcciones se auditan. |
 | cancelled · Cancelado | Terminal. Una nueva reserva genera otro identificador. |
 
+#### Uso compartido de consultorios
+
+Una fila de Shift corresponde a un día de semana, un profesional, una sala y una franja dentro de su vigencia. Un lunes el consultorio 1 puede tener a Gómez de 08:00 a 13:00 y a Alarcón de 13:00 a 18:00. Una consulta de 12:45 a 13:15 no entra en ninguna franja. Para representar un descanso se cargan dos franjas separadas.
+
+Aplicar dos exclusiones independientes sobre Shift por clínica y día ISO cuando se superponen tanto las fechas de vigencia como las horas locales. Una compara profesional y la otra sala. Usar daterange con fin inclusivo y extremo abierto si valid_to es nulo, e int4range de minutos [inicio, fin). Validar fin posterior al inicio y slot_minutes positivo. Antes de modificar una franja, exigir cobertura de las reservas activas futuras por el mismo profesional en la misma sala. Conservar la sala de cada Appointment histórico.
+
 ## 4. Quirófano
 
 **Antes.** Buscar al paciente. Si es nuevo, registrar tutor y ficha mínima antes de reservar. Elegir un tipo de cirugía activo de la lista, cirujano y sala de tipo quirófano. Abrir Appointment y Surgery juntos. La ficha reúne paciente, edad a la fecha programada, tutor, teléfono, cirujano y procedimiento desde sus relaciones. Corregir los datos de origen y registrar el cambio. No permitir cambios silenciosos de paciente tras recibir dinero o cerrar documentación.

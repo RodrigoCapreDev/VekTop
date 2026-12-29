@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { Maximize } from "lucide-react"
-import { clinic, localDay, vets } from "../data/mockData"
+import { clinic, localDay } from "../data/mockData"
 
 export default function TvPage({ items }) {
   const [now, setNow] = useState(new Date())
@@ -18,7 +18,7 @@ export default function TvPage({ items }) {
     <h1 className="my-10 text-4xl font-semibold text-teal-800 md:text-6xl">Sala de espera</h1>
     {!waiting.length && <p>No hay pacientes en espera.</p>}
     {waiting.map(a => <div key={a.id} className="mb-4 grid gap-4 rounded-xl bg-teal-50 p-6 md:grid-cols-3">
-      <strong>{a.pet}</strong><span>{vets[a.vet].room}</span><span>{a.start} h</span>
+      <strong>{a.pet}</strong><span>{a.room}</span><span>{a.start} h</span>
     </div>)}
   </main>
 }

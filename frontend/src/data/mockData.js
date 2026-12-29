@@ -5,9 +5,9 @@ export const clinic = {
 }
 
 export const vets = [
-  { name: "Dra. Valeria Gómez", area: "Clínica médica", room: "Consultorio 1" },
-  { name: "Dr. Tomás Alarcón", area: "Cirugía", room: "Consultorio 2" },
-  { name: "Dra. Sofía Roldán", area: "Diagnóstico", room: "Ecografía" },
+  { name: "Dra. Valeria Gómez", area: "Clínica médica" },
+  { name: "Dr. Tomás Alarcón", area: "Cirugía" },
+  { name: "Dra. Sofía Roldán", area: "Diagnóstico" },
 ]
 
 export const states = {

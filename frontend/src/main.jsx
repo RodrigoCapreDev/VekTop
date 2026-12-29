@@ -13,11 +13,18 @@ import PatientsPage from "./pages/PatientsPage"
 import PatientPage from "./pages/PatientPage"
 import { patientFixtures, newProfile } from "./data/patients"
 import { readProfile, agendaPath } from "./components/DemoProfile"
+import ShiftsPage from "./pages/ShiftsPage"
+import { ShiftContext } from "./data/ShiftContext"
+import { defaultShifts, rooms, shiftKey } from "./data/shifts"
 import "./style.css"
 
 const storageKey = "vektop-schedule-v2"
 const profileKey = "vektop-profiles-v2"
 function readItems() {
+  return loadBookings().map(a => ({ ...a, room: a.room ?? rooms[a.vet] }))
+}
+
+function loadBookings() {
   const stored = JSON.parse(localStorage.getItem(storageKey))
   if (stored) return stored
   const previous = JSON.parse(localStorage.getItem("vektop-demo-" + localDay())) ?? initial
@@ -39,6 +46,16 @@ function App() {
 
 
   const [schedule, setItems] = useState(readItems)
+  const [shifts, setShifts] = useState(() =>
+    JSON.parse(localStorage.getItem(shiftKey)) ?? defaultShifts(schedule))
+
+  function saveShifts(rows) {
+    // Fijar el día y la sala de las reservas de ejemplo antes de cambiar la plantilla.
+    if (!localStorage.getItem(storageKey)) localStorage.setItem(storageKey, JSON.stringify(schedule))
+    localStorage.setItem(shiftKey, JSON.stringify(rows))
+    setShifts(rows)
+  }
+
   const [patients, setPatients] = useState(() => {
     const data = JSON.parse(localStorage.getItem(profileKey)) ?? patientFixtures
     for (const item of schedule) {
@@ -60,6 +77,7 @@ function App() {
   }
   useEffect(() => {
     function sync(event) {
+      if (event.key === shiftKey && event.newValue) setShifts(JSON.parse(event.newValue))
       if (event.key === profileKey && event.newValue) setPatients(JSON.parse(event.newValue))
       if (event.key === storageKey) setItems(readItems())
     }
@@ -68,16 +86,20 @@ function App() {
   }, [])
 
   function save(item) {
+    if (!localStorage.getItem(shiftKey)) saveShifts(shifts)
     if (!patients.some(p => p.id === item.patientId)) update(newProfile(item, patients))
     const next = [...readItems().filter(a => a.id !== item.id), item]
     localStorage.setItem(storageKey, JSON.stringify(next))
     setItems(next)
   }
 
-  return <Routes>
+  return <ShiftContext.Provider value={shifts}><Routes>
     <Route path="/" element={<LandingPage/>}/>
     <Route path="/login" element={<LoginPage profile={profile} switchProfile={switchProfile}/>}/>
     <Route element={<AppLayout key={profile} profile={profile} switchProfile={switchProfile}/>}>
+      <Route path="/horarios" element={profile === -1
+        ? <ShiftsPage shifts={shifts} items={items} save={saveShifts}/>
+        : <Navigate to={home} replace/>}/>
       <Route path="/pacientes" element={<PatientsPage patients={patients} items={items} update={update}/>}/>
       <Route path="/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
       <Route path={home} element={<AgendaPage patients={patients} items={items} save={save}/>}/>
@@ -87,7 +109,7 @@ function App() {
     <Route path="/tv" element={<TvPage items={items}/>}/>
     <Route path="/c/:slug" element={<ClinicPage/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
-  </Routes>
+  </Routes></ShiftContext.Provider>
 }
 
 createRoot(document.getElementById("root")).render(<BrowserRouter><App/></BrowserRouter>)

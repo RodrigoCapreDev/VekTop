@@ -1,11 +1,14 @@
-import React, { useState } from "react"
+import React, { useContext, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { formatDay, localDay, shift, vets } from "../data/mockData"
+import { ShiftContext } from "../data/ShiftContext"
+import { shiftsOn, overlaps } from "../data/shifts"
 import AppointmentCard from "../components/appointments/AppointmentCard"
 import AppointmentDrawer from "../components/appointments/AppointmentDrawer"
 
 export default function AgendaPage({ items, save, patients }) {
+  const shifts = useContext(ShiftContext)
   const { mine, vet, toggle } = useOutletContext()
   const [filter, setFilter] = useState(-1)
   const [day, setDay] = useState(localDay)
@@ -17,10 +20,13 @@ export default function AgendaPage({ items, save, patients }) {
   const list = items.filter(a => days.includes(a.day) && staff.includes(a.vet))
     .sort((a,b) => a.start.localeCompare(b.start))
   const columns = week ? days.map(date => ({
-    title: formatDay(date, true), detail: "", data: list.filter(a => a.day === date),
+    title: formatDay(date, true), slots: staff.flatMap(i => shiftsOn(shifts,date,i)), data: list.filter(a => a.day === date),
   })) : staff.map(i => ({
-    title: vets[i].name, detail: vets[i].area + " · " + vets[i].room, data: list.filter(a => a.vet === i),
+    title: vets[i].name, slots: shiftsOn(shifts,day,i), data: list.filter(a => a.vet === i),
   }))
+  const ranges = columns.flatMap(c => [...c.slots, ...c.data])
+  const firstHour = Math.min(8, ...ranges.map(r => +r.start.slice(0,2)))
+  const finalHour = Math.max(19, ...ranges.map(r => +r.end.slice(0,2) + (r.end.endsWith(":00") ? 0 : 1)))
   const metrics = [["", week ? "Turnos de la semana" : day === localDay() ? "Turnos hoy" : "Turnos del día", "bg-teal-700"],
     ["confirmed", "Confirmados", "bg-emerald-500"], ["waiting", "En espera", "bg-sky-500"], ["pending", "Sin confirmar", "bg-amber-400"]]
 
@@ -57,15 +63,20 @@ export default function AgendaPage({ items, save, patients }) {
         <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
         {columns.map(c => <div key={c.title} className="sticky top-0 z-10 border-b border-l bg-slate-50 p-3 text-sm font-semibold">
           <span className="float-right rounded-full bg-teal-50 px-2 text-xs text-teal-800">{c.data.length}</span>
-          {c.title}<p className="text-xs font-normal text-slate-600">{c.detail}</p>
+          {c.title}
+          {(!week || id >= 0) && c.slots.map(r => <p key={r.start} className="text-xs font-normal text-slate-600">
+            {r.start}–{r.end} · {r.room}
+          </p>)}
+          {!c.slots.length && <p className="text-xs font-normal text-slate-600">Sin atención</p>}
         </div>)}
-        {Array.from({length: 11}, (_, i) => String(i+8).padStart(2,"0")).map(hour => (
+        {Array.from({length: finalHour-firstHour}, (_, i) => String(i+firstHour).padStart(2,"0")).map(hour => (
           <React.Fragment key={hour}>
             <div className="sticky left-0 z-[1] border-b bg-white p-2 text-xs tabular-nums text-slate-600">{hour}:00</div>
             {columns.map(c => <div key={c.title} className="min-h-24 space-y-2 border-b border-l p-2">
-              {hour === "13" && <p className="rounded bg-slate-50 p-3 text-center text-xs text-slate-600">Receso clínico</p>}
+              {!c.slots.some(r => overlaps(r,{start: hour+":00", end: String(+hour+1).padStart(2,"0")+":00"})) &&
+                <p className="rounded bg-slate-50 p-3 text-center text-xs text-slate-500">Sin atención</p>}
               {c.data.filter(a => a.start.startsWith(hour)).map(a => <div key={a.id}>
-                {week && <p className="mb-1 text-xs text-slate-600">{vets[a.vet].name}</p>}
+                <p className="mb-1 text-xs text-slate-600">{week && vets[a.vet].name + " · "}{a.room}</p>
                 <AppointmentCard item={a} onSelect={() => edit(a)} />
               </div>)}
             </div>)}

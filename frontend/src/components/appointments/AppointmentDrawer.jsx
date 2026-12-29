@@ -1,9 +1,18 @@
-import React, { useEffect, useRef, useState } from "react"
+import React, { useContext, useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { X } from "lucide-react"
+import { ShiftContext } from "../../data/ShiftContext"
+import { assignment, bookingError, shiftsOn, minutes, clock } from "../../data/shifts"
 import { states, vets } from "../../data/mockData"
 
 export default function AppointmentDrawer({ item, items, patients, patientId, reschedule, day, vet, close, submit }) {
+  const shifts = useContext(ShiftContext)
+  const [professional, choose] = useState(vet)
+  const [date, setDate] = useState(day)
+  const [start, setStart] = useState(item.start || "11:30")
+  const duration = reschedule ? minutes(item.end) - minutes(item.start) : 30
+  const end = start ? clock(minutes(start) + duration) : ""
+  const slot = start && assignment(shifts, { vet: professional, day: date, start, end })
   const ref = useRef(null)
   const [quick, setQuick] = useState(false)
   const [error, setError] = useState("")
@@ -13,31 +22,33 @@ export default function AppointmentDrawer({ item, items, patients, patientId, re
   function create(e) {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.currentTarget))
-    if (changingStatus) return submit({ ...item, status: fields.status })
+    if (changingStatus) {
+      if (item.status === "cancelled" && fields.status !== "cancelled") {
+        const problem = bookingError(shifts, items, item)
+        if (problem) return setError(problem)
+      }
+      return submit({ ...item, status: fields.status })
+    }
     const selected = patients.find(p => p.id === (patientId || fields.patient))
     const { pet, owner, species } = quick ? fields : selected
-    const [h,m] = fields.start.split(":").map(Number)
-    const minutes = time => Number(time.slice(0,2))*60 + Number(time.slice(3))
-    const duration = reschedule ? minutes(item.end) - minutes(item.start) : 30
-    if (h*60 + m + duration > 1140) return setError("El turno debe terminar antes de las 19 h.")
-    const end = new Date(Date.UTC(2000,0,1,h,m+duration)).toISOString().slice(11,16)
     if (!pet.trim() || !owner.trim() || !fields.reason.trim()) return setError("Completá los datos del turno.")
-    if (fields.start < "14:00" && end > "13:00") return setError("Hay receso de 13 a 14 h.")
-    if (items.some(a => a.id !== item.id && (a.vet === +fields.vet || (!quick && a.patientId === selected.id)) && a.day === fields.day && a.status !== "cancelled" &&
-        a.start < end && fields.start < a.end)) return setError("Este horario ya está ocupado.")
-    submit({ ...fields, id: item.id || crypto.randomUUID(), patientId: quick ? crypto.randomUUID() : selected.id, pet, owner, species, vet: +fields.vet, end, status: "pending" })
+    const booking = { ...fields, id: item.id || crypto.randomUUID(), patientId: quick ? crypto.randomUUID() : selected.id,
+      pet, owner, species, vet: professional, room: slot?.room, end, status: "pending" }
+    const problem = bookingError(shifts, items, booking)
+    if (problem) return setError(problem)
+    submit(booking)
   }
 
   return <dialog ref={ref} aria-label="Turno" onClose={close}
     className="ml-auto h-dvh max-h-none w-full max-w-md bg-white p-6 text-slate-900 backdrop:bg-slate-900/25">
-    <form onSubmit={create} className="grid gap-5 text-sm">
+    <form onChange={() => setError("")} onSubmit={create} className="grid gap-5 text-sm">
       <div className="flex items-center justify-between border-b pb-4">
         <h2 className="text-xl font-semibold">{reschedule ? "Reprogramar turno" : item.id ? item.pet : "Nuevo turno"}</h2>
         <button type="button" aria-label="Cerrar" onClick={close}><X size={20}/></button>
       </div>
       {changingStatus ? <>
         <p>{item.owner} · {item.reason}</p>
-        <p>{vets[item.vet].name} · {item.start}–{item.end}</p>
+        <p>{vets[item.vet].name} · {item.room} · {item.start}–{item.end}</p>
         <label>Estado<select name="status" className="field" defaultValue={item.status}>
           {Object.entries(states).map(([key,[label]]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
@@ -56,11 +67,16 @@ export default function AppointmentDrawer({ item, items, patients, patientId, re
           {patients.map(a => <option value={a.id} key={a.id}>{a.pet} · {a.owner}</option>)}
         </select>}
         </>}
-        <label>Profesional<select className="field" name="vet" defaultValue={vet}>
+        <label>Profesional<select className="field" name="vet" value={professional} onChange={e => choose(+e.target.value)}>
           {vets.map((v,i) => <option value={i} key={i}>{v.name}</option>)}
         </select></label>
-        <label>Fecha<input className="field" required type="date" name="day" defaultValue={day}/></label>
-        <label>Horario<input className="field" required name="start" type="time" min="08:00" max="18:30" defaultValue={item.start || "11:30"}/></label>
+        <label>Fecha<input className="field" required type="date" name="day" value={date} onChange={e => setDate(e.target.value)}/></label>
+        <label>Horario<input className="field" required name="start" type="time" value={start} onChange={e => setStart(e.target.value)}/></label>
+        <section className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600" aria-live="polite">
+          <p className="mb-2 font-semibold text-slate-900">{slot ? slot.room + " · " + start + "–" + end : "Fuera del horario de atención"}</p>
+          {shiftsOn(shifts,date,professional).map(r => <p key={r.start}>{r.start}–{r.end} · {r.room}</p>)}
+          {!shiftsOn(shifts,date,professional).length && <p>Sin atención para ese día.</p>}
+        </section>
         <label>Motivo de consulta<input required className="field" name="reason" defaultValue={item.reason}/></label>
         <label><input type="checkbox" name="reminder" defaultChecked={reschedule ? !!item.reminder : true}/> Recordatorio 24 h antes (simulado)</label>
       </>}

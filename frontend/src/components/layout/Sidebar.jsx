@@ -1,6 +1,6 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
-import { CalendarDays, CalendarCheck, PawPrint, Monitor, Store, LogOut, PanelLeft } from "lucide-react"
+import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft } from "lucide-react"
 import DemoProfile from "../DemoProfile"
 import { clinic, vets } from "../../data/mockData"
 
@@ -11,9 +11,13 @@ export function Brand() {
 }
 
 export default function Sidebar({ close, mine, vet, choose }) {
-  const links = [
-    mine ? ["/mis-turnos", CalendarCheck, "Mis turnos"] : ["/agenda", CalendarDays, "Agenda general"],
-    ["/pacientes", PawPrint, "Pacientes"], ...(!mine ? [["/tv", Monitor, "Sala de espera"]] : []), ["/c/" + clinic.slug, Store, "Página de la clínica"],
+  const sections = [
+    { title: "Atención", links: [["/pacientes", PawPrint, "Pacientes"]] },
+    { title: "Agenda", links: mine ? [["/mis-turnos", CalendarCheck, "Mis turnos"]] : [
+      ["/agenda", CalendarDays, "Agenda general"],
+      ["/horarios", CalendarClock, "Horarios y consultorios"],
+      ["/tv", Monitor, "Sala de espera"],
+    ] },
   ]
   return (
     <aside className="flex h-full w-64 flex-col gap-6 overflow-auto border-r bg-slate-50 p-4 text-sm">
@@ -25,14 +29,28 @@ export default function Sidebar({ close, mine, vet, choose }) {
         <select className="field text-slate-900"><option>{clinic.name}</option></select>
       </label>
       <DemoProfile value={vet} onChange={choose}/>
-      <nav className="grid gap-1">
-        {links.map(([path, Icon, title]) => (
-          <NavLink key={path} to={path} className={({ isActive }) =>
-            "flex items-center gap-3 rounded-md px-3 py-2.5 font-medium " +
-            (isActive ? "bg-teal-100 text-teal-800" : "text-slate-600 hover:bg-slate-200")}>
-            <Icon size={17} />{title}
-          </NavLink>
+      <nav aria-label="Módulos" className="grid gap-5">
+        {sections.map(section => (
+          <section key={section.title} aria-label={section.title} className="grid gap-1">
+            <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">{section.title}</h2>
+            {section.links.map(([path, Icon, title]) => (
+              <NavLink key={path} to={path} className={({ isActive }) =>
+                "flex items-center gap-2 rounded-md px-3 py-2.5 font-medium " +
+                (isActive ? "bg-teal-100 text-teal-800" : "text-slate-600 hover:bg-slate-200")}>
+                <Icon size={17} className="shrink-0"/>{title}
+              </NavLink>
+            ))}
+          </section>
         ))}
+        <details className="group text-slate-600">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2.5 font-medium hover:bg-slate-200">
+            <Ellipsis size={17}/>Otros
+            <ChevronDown size={15} className="ml-auto transition-transform group-open:rotate-180"/>
+          </summary>
+          <Link to={"/c/" + clinic.slug} className="ml-4 flex items-center gap-2 rounded-md px-3 py-2.5 hover:bg-slate-200">
+            <Store size={16}/>Página de la clínica
+          </Link>
+        </details>
       </nav>
       <div className="mt-auto flex items-center gap-2 border-t pt-4">
         <span className="grid size-9 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
