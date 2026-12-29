@@ -51,6 +51,13 @@ INSTALLED_APPS = [
     "rest_framework",
     "clinics",
     "accounts",
+    "patients",
+    "appointments",
+    "clinical",
+    "surgery",
+    "catalog",
+    "billing",
+    "purchases",
 ]
 AUTH_USER_MODEL = "accounts.User"
 MIDDLEWARE = [

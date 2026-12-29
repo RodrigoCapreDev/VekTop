@@ -1,0 +1,164 @@
+from django.db import models
+
+from clinics.models import ClinicRecord
+
+
+class ServiceOrder(ClinicRecord):
+    encounter = models.OneToOneField("clinical.Encounter", on_delete=models.PROTECT)
+    status = models.CharField(
+        max_length=24,
+        choices=[("open", "Abierta"), ("closed", "Cerrada"), ("void", "Anulado")],
+        default="open",
+    )
+    currency = models.CharField(max_length=3, default="ARS")
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT, null=True, blank=True)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["open", "closed", "void"]),
+                name="serviceorder_status_valid",
+            ),
+        ]
+
+
+class OrderLine(ClinicRecord):
+    order = models.ForeignKey("billing.ServiceOrder", on_delete=models.PROTECT)
+    item = models.ForeignKey("catalog.Item", on_delete=models.PROTECT)
+    description = models.CharField(max_length=180)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3)
+    unit_price = models.DecimalField(max_digits=16, decimal_places=2)
+    added_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="orderline_quantity_range"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(unit_price__gte=0), name="orderline_unit_price_range"
+            ),
+        ]
+
+
+class InternalDocument(ClinicRecord):
+    order = models.ForeignKey("billing.ServiceOrder", on_delete=models.PROTECT)
+    series = models.CharField(max_length=180)
+    number = models.CharField(max_length=180)
+    issued_at = models.DateTimeField()
+    recipient = models.CharField(max_length=180)
+    total = models.DecimalField(max_digits=16, decimal_places=2)
+    status = models.CharField(
+        max_length=24, choices=[("issued", "Emitido"), ("void", "Anulado")], default="issued"
+    )
+    void_reason = models.TextField(blank=True)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(total__gte=0), name="internaldocument_total_range"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["issued", "void"]),
+                name="internaldocument_status_valid",
+            ),
+            models.UniqueConstraint(
+                fields=["clinic", "series", "number"], name="internaldocument_series_number_key"
+            ),
+            models.UniqueConstraint(
+                fields=["clinic", "order"],
+                condition=models.Q(status="issued"),
+                name="internaldocument_issued_key",
+            ),
+        ]
+
+
+class SalesInvoice(ClinicRecord):
+    order = models.ForeignKey("billing.ServiceOrder", on_delete=models.PROTECT)
+    issuer_tax_id = models.CharField(max_length=180)
+    kind = models.CharField(max_length=180)
+    point_of_sale = models.CharField(max_length=180)
+    number = models.CharField(max_length=180)
+    issued_on = models.DateField()
+    recipient = models.CharField(max_length=180)
+    total = models.DecimalField(max_digits=16, decimal_places=2)
+    status = models.CharField(
+        max_length=24, choices=[("issued", "Emitido"), ("void", "Anulado")], default="issued"
+    )
+    external_ref = models.CharField(max_length=180, blank=True)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(total__gte=0), name="salesinvoice_total_range"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["issued", "void"]), name="salesinvoice_status_valid"
+            ),
+            models.UniqueConstraint(
+                fields=["clinic", "issuer_tax_id", "kind", "point_of_sale", "number"],
+                name="salesinvoice_issuer_tax_kind_point_of_sale_number_key",
+            ),
+            models.UniqueConstraint(
+                fields=["clinic", "order"],
+                condition=models.Q(status="issued"),
+                name="salesinvoice_issued_key",
+            ),
+        ]
+
+
+class Payment(ClinicRecord):
+    owner = models.ForeignKey("patients.Owner", on_delete=models.PROTECT)
+    estimate = models.ForeignKey(
+        "catalog.Estimate", on_delete=models.PROTECT, null=True, blank=True
+    )
+    kind = models.CharField(max_length=24, choices=[("payment", "Cobro"), ("deposit", "Seña")])
+    paid_at = models.DateTimeField()
+    method = models.CharField(max_length=180)
+    currency = models.CharField(max_length=3, default="ARS")
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    reference = models.CharField(max_length=180, blank=True)
+    received_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["payment", "deposit"]), name="payment_kind_valid"
+            ),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="payment_amount_range"),
+            models.CheckConstraint(
+                condition=models.Q(kind="deposit", estimate__isnull=False)
+                | models.Q(kind="payment", estimate__isnull=True),
+                name="payment_dates_check",
+            ),
+        ]
+
+
+class Allocation(ClinicRecord):
+    payment = models.ForeignKey("billing.Payment", on_delete=models.PROTECT)
+    order = models.ForeignKey("billing.ServiceOrder", on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    applied_at = models.DateTimeField()
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversal_reason = models.TextField(blank=True)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="allocation_amount_range"
+            ),
+        ]
+
+
+class Refund(ClinicRecord):
+    payment = models.ForeignKey("billing.Payment", on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    refunded_at = models.DateTimeField()
+    reason = models.TextField()
+    authorized_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="refund_amount_range"),
+        ]
