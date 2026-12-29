@@ -4,7 +4,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && pip check
 COPY . .
-RUN groupadd --gid 1000 vektop \
+RUN chmod -R a+rX /app \
+    && groupadd --gid 1000 vektop \
     && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin vektop \
     && install -d -o vektop -g vektop /srv/static /srv/beat
 ENV HOME=/home/vektop
