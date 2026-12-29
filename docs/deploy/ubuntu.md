@@ -16,7 +16,7 @@ chmod 600 .env.prod
 nano .env.prod
 ~~~
 
-Generá tres secretos distintos con `openssl rand -hex 48` para Django, PostgreSQL y Redis. Configurá el login SMTP de Brevo, la clave SMTP y un remitente verificado. Usá comillas simples para valores literales con dólares. El transporte usa STARTTLS por 587. Nunca publiques la salida completa de compose config con secretos. Las variables exportadas de la terminal tienen precedencia sobre el archivo.
+Generá cuatro secretos distintos con `openssl rand -hex 48` para Django, PostgreSQL (administrador y aplicación) y Redis. Configurá el login SMTP de Brevo, la clave SMTP y un remitente verificado. Usá comillas simples para valores literales con dólares. El transporte usa STARTTLS por 587. Nunca publiques la salida completa de compose config con secretos. Las variables exportadas de la terminal tienen precedencia sobre el archivo.
 
 ## Inicio y controles
 
@@ -36,7 +36,7 @@ El archivo estático debe responder 200. La API no tiene rutas de negocio y por 
 ## Operación
 
 - Compose carga .env.prod mediante --env-file. El servicio backend ejecuta check --deploy, collectstatic y Gunicorn. Las advertencias W005 y W021 son esperadas mientras se use HSTS de un día solo en el host de la API, sin precarga.
-- Solo Caddy publica puertos. La base y Redis quedan en la red interna. El modo SSL desactivado de PostgreSQL es exclusivo para esta red del mismo host. Para bases externas usar TLS y validar los certificados. El usuario inicial de la imagen PostgreSQL administra el clúster. Separá el rol de aplicación del administrador antes de operar con datos reales.
+- Solo Caddy publica puertos. La base y Redis quedan en la red interna. El modo SSL desactivado de PostgreSQL es exclusivo para esta red del mismo host. Para bases externas usar TLS y validar los certificados. El administrador postgres solo recibe POSTGRES_ADMIN_PASSWORD en el contenedor de base. El script deploy/postgres/01-app-role.sql crea POSTGRES_USER sin permisos de administración al iniciar un volumen vacío. Si reutilizás una base, revisar previamente roles y permisos. Las extensiones que requieran privilegios adicionales se provisionan por separado.
 - La contraseña inicial de PostgreSQL solo se configura al crear un volumen vacío. Cambiar el archivo no rota la contraseña de un clúster existente. Prepará copias externas cifradas y probá la restauración. Evitá down -v.
 - Gunicorn arranca con dos procesos, Celery con un proceso y Beat con una sola instancia. Ajustar según memoria y carga. No hay tareas periódicas de negocio registradas todavía. Redis persiste por AOF, Beat usa su volumen y Celery ignora resultados.
 - Antes de la primera migración definir el modelo de usuario y AUTH_USER_MODEL. Actualmente no existen apps propias con modelos. No incluir la migración en el arranque de los servicios. Una vez aprobado el esquema, versionar migraciones y aplicarlas como paso independiente controlado.

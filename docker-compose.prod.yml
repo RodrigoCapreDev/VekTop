@@ -46,9 +46,15 @@ services:
   db:
     <<: *common
     image: postgres:17-alpine
-    environment: *postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      APP_DB_USER: ${POSTGRES_USER:?}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/01-app-role.sql:/docker-entrypoint-initdb.d/01-app-role.sql:ro
     networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
