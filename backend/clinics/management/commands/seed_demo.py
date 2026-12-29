@@ -1,10 +1,10 @@
-from datetime import date
 from secrets import token_urlsafe
 from uuid import UUID
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import User, Veterinarian
 from appointments.models import Room, Shift
@@ -86,7 +86,7 @@ class Command(BaseCommand):
                             weekday=day,
                             start_local=start,
                             end_local=end,
-                            valid_from=date.today(),
+                            valid_from=timezone.localdate(),
                             slot_minutes=30,
                         )
         for number, pet, species, tutor in [

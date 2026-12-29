@@ -14,24 +14,27 @@ class SettingsInput(serializers.Serializer):
     phone = serializers.CharField(max_length=40)
 
 
-class ClinicSettingsView(APIView):
-    def branch(self, user):
-        if not user.clinic.active:
-            raise PermissionDenied("La clínica está inactiva.")
-        try:
-            return Branch.objects.for_user(user).get(active=True)
-        except (Branch.DoesNotExist, Branch.MultipleObjectsReturned):
-            raise PermissionDenied("Se requiere una única sede activa.")
+def active_branch(user):
+    if not user.clinic.active:
+        raise PermissionDenied("La clínica está inactiva.")
+    try:
+        return Branch.objects.for_user(user).get(active=True)
+    except (Branch.DoesNotExist, Branch.MultipleObjectsReturned):
+        raise PermissionDenied("Se requiere una única sede activa.")
 
+
+class ClinicSettingsView(APIView):
     def get(self, request):
-        branch = self.branch(request.user)
+        branch = active_branch(request.user)
         license_number = None
+        veterinarian_id = None
         if request.user.role == User.Role.VETERINARIAN:
             try:
                 vet = Veterinarian.objects.for_user(request.user).get(user=request.user, active=True)
             except Veterinarian.DoesNotExist:
                 raise PermissionDenied("No hay un profesional activo asociado a esta cuenta.")
             license_number = vet.license
+            veterinarian_id = str(vet.pk)
         return Response(
             {
                 "name": branch.clinic.name,
@@ -39,6 +42,7 @@ class ClinicSettingsView(APIView):
                 "phone": branch.phone,
                 "user": request.user.full_name,
                 "role": request.user.role,
+                "veterinarian_id": veterinarian_id,
                 "veterinarian_license": license_number,
             }
         )
@@ -52,7 +56,7 @@ class ClinicSettingsView(APIView):
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
         clinic = Clinic.objects.select_for_update().get(pk=user.clinic_id)
-        branch = self.branch(user)
+        branch = active_branch(user)
         clinic.name = values["name"]
         clinic.save(update_fields=["name", "updated_at"])
         branch.address = values["address"]

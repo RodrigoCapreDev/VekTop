@@ -1,0 +1,419 @@
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from django.utils import timezone
+from rest_framework.test import APIClient, APITestCase
+
+from accounts.models import AuditEvent, User, Veterinarian
+from clinics.models import Branch, Clinic
+from patients.models import Owner, Pet, Species
+from .models import Appointment, Room, Shift
+
+
+class SchedulingApiTests(APITestCase):
+    def setUp(self):
+        self.clinic = Clinic.objects.create(name="Clínica Norte")
+        self.branch = Branch.objects.create(
+            clinic=self.clinic, name="Principal", address="Av. Cabildo 1200", phone="1155501000"
+        )
+        self.admin = User.objects.create_user(
+            "admin@norte.example", clinic=self.clinic, role=User.Role.ADMIN, full_name="Admin Norte"
+        )
+        self.reception = User.objects.create_user(
+            "recep@norte.example",
+            clinic=self.clinic,
+            role=User.Role.RECEPTIONIST,
+            full_name="Camila",
+        )
+        self.vet1_user = User.objects.create_user(
+            "valeria@norte.example",
+            clinic=self.clinic,
+            role=User.Role.VETERINARIAN,
+            full_name="Valeria Gómez",
+        )
+        self.vet1 = Veterinarian.objects.create(
+            clinic=self.clinic, user=self.vet1_user, license="MN-101", jurisdiction="CABA"
+        )
+        self.vet2_user = User.objects.create_user(
+            "tomas@norte.example",
+            clinic=self.clinic,
+            role=User.Role.VETERINARIAN,
+            full_name="Tomás Alarcón",
+        )
+        self.vet2 = Veterinarian.objects.create(
+            clinic=self.clinic, user=self.vet2_user, license="MN-102", jurisdiction="CABA"
+        )
+        self.room1 = Room.objects.create(
+            clinic=self.clinic, branch=self.branch, name="Consultorio 1", kind="consultation"
+        )
+        self.room2 = Room.objects.create(
+            clinic=self.clinic, branch=self.branch, name="Consultorio 2", kind="consultation"
+        )
+
+        self.other_clinic = Clinic.objects.create(name="Clínica Sur")
+        self.other_branch = Branch.objects.create(
+            clinic=self.other_clinic, name="Principal", address="Av. Mitre 500", phone="1155502000"
+        )
+        other_vet_user = User.objects.create_user(
+            "otro@sur.example",
+            clinic=self.other_clinic,
+            role=User.Role.VETERINARIAN,
+            full_name="Otro Vet",
+        )
+        self.other_vet = Veterinarian.objects.create(
+            clinic=self.other_clinic, user=other_vet_user, license="MN-999", jurisdiction="CABA"
+        )
+        self.other_room = Room.objects.create(
+            clinic=self.other_clinic, branch=self.other_branch, name="Sala Sur", kind="consultation"
+        )
+
+        self.client.force_authenticate(self.admin)
+
+    def next_weekday(self, iso_weekday):
+        tz = ZoneInfo(self.clinic.timezone)
+        today = timezone.now().astimezone(tz).date()
+        delta = (iso_weekday - today.isoweekday()) % 7
+        return today + timedelta(days=delta)
+
+    def make_appointment(self, day, start_t, end_t, vet=None, room=None, status="confirmed"):
+        tz = ZoneInfo(self.clinic.timezone)
+        species, _ = Species.objects.get_or_create(clinic=self.clinic, name="Perro")
+        owner = Owner.objects.create(clinic=self.clinic, full_name="Lucía", phone="1155503333")
+        pet = Pet.objects.create(
+            clinic=self.clinic,
+            owner=owner,
+            species=species,
+            name="Milo",
+            record_number=f"HC-{Pet.objects.count() + 1}",
+        )
+        return Appointment.objects.create(
+            clinic=self.clinic,
+            pet=pet,
+            owner=owner,
+            veterinarian=vet or self.vet1,
+            room=room or self.room1,
+            starts_at=datetime.combine(day, start_t, tzinfo=tz),
+            ends_at=datetime.combine(day, end_t, tzinfo=tz),
+            status=status,
+            reason="Control",
+            created_by=self.reception,
+        )
+
+    def test_veterinarians_list_and_isolation(self):
+        inactive_user = User.objects.create_user(
+            "baja@norte.example",
+            clinic=self.clinic,
+            role=User.Role.VETERINARIAN,
+            full_name="Inactivo",
+            is_active=False,
+        )
+        Veterinarian.objects.create(
+            clinic=self.clinic, user=inactive_user, license="MN-103", jurisdiction="CABA"
+        )
+        inactive_profile_user = User.objects.create_user(
+            "perfil@norte.example",
+            clinic=self.clinic,
+            role=User.Role.VETERINARIAN,
+            full_name="Sin Perfil",
+        )
+        Veterinarian.objects.create(
+            clinic=self.clinic,
+            user=inactive_profile_user,
+            license="MN-104",
+            jurisdiction="CABA",
+            active=False,
+        )
+
+        for user in (self.admin, self.reception, self.vet1_user):
+            self.client.force_authenticate(user)
+            response = self.client.get("/api/veterinarians/")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                [row["full_name"] for row in response.data],
+                ["Tomás Alarcón", "Valeria Gómez"],
+            )
+
+        self.assertEqual(
+            self.client.get(f"/api/veterinarians/{self.other_vet.id}/").status_code, 404
+        )
+        self.assertEqual(self.client.post("/api/veterinarians/", {}).status_code, 405)
+        self.assertEqual(APIClient().get("/api/veterinarians/").status_code, 401)
+
+        self.client.force_authenticate(self.vet1_user)
+        clinic_data = self.client.get("/api/clinic/").data
+        self.assertEqual(clinic_data["veterinarian_id"], str(self.vet1.id))
+
+    def test_rooms_crud_permissions_and_archive(self):
+        self.client.force_authenticate(self.reception)
+        self.assertEqual(len(self.client.get("/api/rooms/").data), 2)
+        self.assertEqual(self.client.post("/api/rooms/", {"name": "Quirófano"}).status_code, 403)
+        self.assertEqual(
+            self.client.patch(f"/api/rooms/{self.room1.id}/", {"name": "X"}).status_code, 403
+        )
+        self.assertEqual(self.client.delete(f"/api/rooms/{self.room1.id}/").status_code, 403)
+
+        self.client.force_authenticate(self.admin)
+        created = self.client.post(
+            "/api/rooms/", {"name": "Quirófano 1", "kind": "surgery"}, format="json"
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["kind"], "surgery")
+        room_id = created.data["id"]
+
+        # Duplicate name (case-insensitive) rejected.
+        dup = self.client.post("/api/rooms/", {"name": "quirófano 1"}, format="json")
+        self.assertEqual(dup.status_code, 400)
+
+        # Partial update preserves kind.
+        patched = self.client.patch(
+            f"/api/rooms/{room_id}/", {"name": "Quirófano Central"}, format="json"
+        )
+        self.assertEqual(patched.status_code, 200, patched.data)
+        self.assertEqual(patched.data["kind"], "surgery")
+
+        # Cross-clinic isolation.
+        self.assertEqual(self.client.get(f"/api/rooms/{self.other_room.id}/").status_code, 404)
+        self.assertEqual(
+            self.client.delete(f"/api/rooms/{self.other_room.id}/").status_code, 404
+        )
+
+        # Cannot archive room with active shift.
+        today = timezone.now().astimezone(ZoneInfo(self.clinic.timezone)).date()
+        shift = Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=self.vet1,
+            room_id=room_id,
+            weekday=1,
+            start_local=time(9, 0),
+            end_local=time(12, 0),
+            valid_from=today,
+        )
+        self.assertEqual(self.client.delete(f"/api/rooms/{room_id}/").status_code, 400)
+
+        # Close shift in the past, add active future appointment -> still blocked.
+        shift.valid_from = today - timedelta(days=5)
+        shift.valid_to = today - timedelta(days=1)
+        shift.save()
+        appt = self.make_appointment(
+            self.next_weekday(1), time(9, 0), time(9, 30), room=Room.objects.get(pk=room_id)
+        )
+        self.assertEqual(self.client.delete(f"/api/rooms/{room_id}/").status_code, 400)
+
+        # Cancel appointment -> archive succeeds and preserves record.
+        appt.status = "cancelled"
+        appt.save(update_fields=["status"])
+        self.assertEqual(self.client.delete(f"/api/rooms/{room_id}/").status_code, 204)
+        self.assertEqual(self.client.get(f"/api/rooms/{room_id}/").status_code, 404)
+        self.assertFalse(Room.objects.get(pk=room_id).active)
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                clinic=self.clinic, action="scheduling.room.archive", entity_id=room_id
+            ).exists()
+        )
+
+    def test_weekly_shifts_atomic_replace_swap_and_history(self):
+        today = timezone.now().astimezone(ZoneInfo(self.clinic.timezone)).date()
+        past = today - timedelta(days=7)
+        kept = Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=self.vet1,
+            room=self.room1,
+            weekday=1,
+            start_local=time(8, 0),
+            end_local=time(13, 0),
+            slot_minutes=30,
+            valid_from=past,
+        )
+        replaced = Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=self.vet2,
+            room=self.room1,
+            weekday=1,
+            start_local=time(13, 0),
+            end_local=time(18, 0),
+            slot_minutes=30,
+            valid_from=past,
+        )
+
+        # Keep first shift, change second to room2 -> replaced gets closed yesterday.
+        res = self.client.put(
+            "/api/shifts/",
+            {
+                "shifts": [
+                    {
+                        "weekday": 1,
+                        "veterinarian_id": str(self.vet1.id),
+                        "room_id": str(self.room1.id),
+                        "start_local": "08:00",
+                        "end_local": "13:00",
+                        "slot_minutes": 30,
+                    },
+                    {
+                        "weekday": 1,
+                        "veterinarian_id": str(self.vet2.id),
+                        "room_id": str(self.room2.id),
+                        "start_local": "08:00",
+                        "end_local": "13:00",
+                        "slot_minutes": 20,
+                    },
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(len(res.data), 2)
+        kept.refresh_from_db()
+        replaced.refresh_from_db()
+        self.assertIsNone(kept.valid_to)
+        self.assertEqual(kept.valid_from, past)
+        self.assertEqual(replaced.valid_to, today - timedelta(days=1))
+
+        # Swap room1 <-> room2 on the same day atomically without exclusion collision.
+        swap = self.client.put(
+            "/api/shifts/",
+            {
+                "shifts": [
+                    {
+                        "weekday": 1,
+                        "veterinarian_id": str(self.vet1.id),
+                        "room_id": str(self.room2.id),
+                        "start_local": "08:00",
+                        "end_local": "13:00",
+                        "slot_minutes": 30,
+                    },
+                    {
+                        "weekday": 1,
+                        "veterinarian_id": str(self.vet2.id),
+                        "room_id": str(self.room1.id),
+                        "start_local": "08:00",
+                        "end_local": "13:00",
+                        "slot_minutes": 30,
+                    },
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(swap.status_code, 200, swap.data)
+        self.assertEqual(
+            len(self.client.get(f"/api/shifts/?weekday=1&room_id={self.room1.id}").data), 1
+        )
+        self.assertEqual(
+            len(self.client.get(f"/api/shifts/?veterinarian_id={self.vet1.id}").data), 1
+        )
+        self.assertEqual(self.client.get("/api/shifts/?weekday=9").status_code, 400)
+        self.assertEqual(self.client.get("/api/shifts/?room_id=bad").status_code, 400)
+
+        # Receptionist can read shifts but cannot update.
+        self.client.force_authenticate(self.reception)
+        self.assertEqual(len(self.client.get("/api/shifts/").data), 2)
+        self.assertEqual(self.client.put("/api/shifts/", {"shifts": []}, format="json").status_code, 403)
+
+    def test_weekly_shifts_validation_and_isolation(self):
+        base = {
+            "weekday": 2,
+            "veterinarian_id": str(self.vet1.id),
+            "room_id": str(self.room1.id),
+            "start_local": "08:00",
+            "end_local": "13:00",
+            "slot_minutes": 30,
+        }
+        # Contiguous same room is valid.
+        ok = self.client.put(
+            "/api/shifts/",
+            {
+                "shifts": [
+                    base,
+                    {**base, "veterinarian_id": str(self.vet2.id), "start_local": "13:00", "end_local": "18:00"},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(ok.status_code, 200, ok.data)
+
+        # Overlapping same room rejected.
+        room_overlap = self.client.put(
+            "/api/shifts/",
+            {
+                "shifts": [
+                    base,
+                    {**base, "veterinarian_id": str(self.vet2.id), "start_local": "12:59", "end_local": "18:00"},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(room_overlap.status_code, 400)
+        self.assertIn("Consultorio 1", str(room_overlap.data))
+
+        # Overlapping same vet across rooms rejected.
+        vet_overlap = self.client.put(
+            "/api/shifts/",
+            {
+                "shifts": [
+                    base,
+                    {**base, "room_id": str(self.room2.id), "start_local": "10:00", "end_local": "14:00"},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(vet_overlap.status_code, 400)
+        self.assertIn("Valeria Gómez", str(vet_overlap.data))
+
+        # Invalid times, weekday, slot_minutes, and foreign tenant objects rejected.
+        invalid_cases = [
+            {**base, "start_local": "13:00", "end_local": "13:00"},
+            {**base, "start_local": "08:00:30", "end_local": "12:00"},
+            {**base, "weekday": 0},
+            {**base, "slot_minutes": 0},
+            {**base, "veterinarian_id": str(self.other_vet.id)},
+            {**base, "room_id": str(self.other_room.id)},
+        ]
+        for bad in invalid_cases:
+            response = self.client.put("/api/shifts/", {"shifts": [bad]}, format="json")
+            self.assertEqual(response.status_code, 400, bad)
+
+        self.assertEqual(APIClient().get("/api/shifts/").status_code, 401)
+
+    def test_weekly_shifts_protect_active_future_appointments(self):
+        monday = self.next_weekday(1)
+        initial = {
+            "weekday": 1,
+            "veterinarian_id": str(self.vet1.id),
+            "room_id": str(self.room1.id),
+            "start_local": "08:00",
+            "end_local": "13:00",
+            "slot_minutes": 30,
+        }
+        self.assertEqual(
+            self.client.put("/api/shifts/", {"shifts": [initial]}, format="json").status_code, 200
+        )
+
+        appt = self.make_appointment(monday, time(10, 0), time(10, 30))
+
+        # Removing shift, changing room, or shrinking past appointment end all fail.
+        for candidate in (
+            [],
+            [{**initial, "room_id": str(self.room2.id)}],
+            [{**initial, "end_local": "10:15"}],
+        ):
+            res = self.client.put("/api/shifts/", {"shifts": candidate}, format="json")
+            self.assertEqual(res.status_code, 400)
+            self.assertIn("Milo", str(res.data))
+            self.assertIn("Consultorio 1", str(res.data))
+
+        # Narrowing while still covering 10:00–10:30 succeeds.
+        narrow = self.client.put(
+            "/api/shifts/",
+            {"shifts": [{**initial, "start_local": "09:00", "end_local": "12:00"}]},
+            format="json",
+        )
+        self.assertEqual(narrow.status_code, 200, narrow.data)
+
+        # Past active appointment does not block clearing schedule once future one is cancelled.
+        yesterday = timezone.now().astimezone(ZoneInfo(self.clinic.timezone)).date() - timedelta(days=1)
+        self.make_appointment(yesterday, time(9, 0), time(9, 30), status="confirmed")
+        appt.status = "cancelled"
+        appt.save(update_fields=["status"])
+
+        cleared = self.client.put("/api/shifts/", {"shifts": []}, format="json")
+        self.assertEqual(cleared.status_code, 200, cleared.data)
+        self.assertEqual(cleared.data, [])
