@@ -4,7 +4,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && pip check
 COPY . .
-RUN mkdir -p /srv/static /srv/beat && chown -R 1000:1000 /srv/static /srv/beat
+RUN groupadd --gid 1000 vektop \
+    && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin vektop \
+    && install -d -o vektop -g vektop /srv/static /srv/beat
+ENV HOME=/home/vektop
 USER 1000:1000
 EXPOSE 8000
 CMD ["gunicorn", "config.wsgi:application", "--bind=0.0.0.0:8000", "--access-logfile=-", "--error-logfile=-"]
