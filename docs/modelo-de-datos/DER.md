@@ -69,7 +69,7 @@ erDiagram
 | **Room** · Consultorio o quirófano de una sede | `branch_id` → Branch · `name` varchar · `kind` varchar · `active` boolean |
 | **Shift** · Disponibilidad semanal del profesional | `veterinarian_id` → Veterinarian · `room_id` → Room · `weekday` integer · `start_local` time · `end_local` time · `slot_minutes` integer · `valid_from` date · `valid_to?` date |
 | **Block** · Ausencia, mantenimiento o receso | `veterinarian_id?` → Veterinarian · `room_id?` → Room · `starts_at` timestamptz · `ends_at` timestamptz · `reason` varchar |
-| **Appointment** · Reserva de un paciente y recursos | `pet_id` → Pet · `owner_id` → Owner · `veterinarian_id` → Veterinarian · `room_id` → Room · `starts_at` timestamptz · `ends_at` timestamptz · `status` varchar · `reason?` text · `created_by` → User |
+| **Appointment** · Reserva de un paciente y recursos | `pet_id` → Pet · `owner_id` → Owner · `veterinarian_id` → Veterinarian · `room_id` → Room · `starts_at` timestamptz · `ends_at` timestamptz · `status` varchar · `reason?` text · `internal_notes?` text · `created_by` → User |
 | **Reminder** · Envío de recordatorio por horario y canal | `appointment_id` → Appointment · `channel` varchar · `scheduled_at` timestamptz · `target_start` timestamptz · `sent_at?` timestamptz · `status` varchar · `attempts` integer · `provider_ref?` varchar |
 
 ## Atención e historia clínica

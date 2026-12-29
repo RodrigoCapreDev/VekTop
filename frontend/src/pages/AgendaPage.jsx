@@ -1,11 +1,38 @@
-import React, { useContext, useState } from "react"
+import React, { useRef, useContext, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight, Clock3, Plus, X } from "lucide-react"
 import { formatDay, localDay, shift, vets } from "../data/mockData"
 import { ShiftContext } from "../data/ShiftContext"
 import { shiftsOn, overlaps } from "../data/shifts"
 import AppointmentCard from "../components/appointments/AppointmentCard"
-import AppointmentDrawer from "../components/appointments/AppointmentDrawer"
+import AppointmentModal from "../components/appointments/AppointmentModal"
+
+function ColumnHeader({ column, week }) {
+  const dialog = useRef(null)
+  const { title, data, slots } = column
+  const initials = title.split(" ").slice(1).map(word => word[0]).join("")
+  return <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-l bg-slate-50 px-3 py-2.5">
+    {!week && <span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">{initials}</span>}
+    <span className="min-w-0 flex-1 text-sm font-semibold first-letter:uppercase">{title}</span>
+    <span className="rounded-full border bg-white px-2 py-0.5 text-xs font-medium text-slate-600" aria-label={data.length + " turnos"}>{data.length}</span>
+    <button aria-label={"Ver horarios de " + title} title="Horarios y consultorios"
+      className="rounded-md p-1.5 text-slate-500 hover:bg-teal-100 hover:text-teal-800" onClick={() => dialog.current.showModal()}>
+      <Clock3 size={16}/>
+    </button>
+    <dialog ref={dialog} aria-label={"Horarios de " + title}
+      className="m-auto w-[min(92vw,410px)] rounded-2xl border bg-white p-5 text-sm text-slate-900 shadow-xl backdrop:bg-slate-900/35">
+      <div className="mb-4 flex items-center justify-between">
+        <div><p className="text-xs font-medium text-teal-700">Horarios y consultorios</p><h2 className="mt-1 font-semibold">{title}</h2></div>
+        <button aria-label="Cerrar" className="rounded-lg p-2 hover:bg-slate-100" onClick={() => dialog.current.close()}><X size={18}/></button>
+      </div>
+      {!slots.length && <p>Sin atención este día.</p>}
+      {slots.map(r => <div key={r.vet + "-" + r.start} className="border-t py-3">
+        {week && <p className="mb-1 font-medium">{vets[r.vet].name}</p>}
+        <div className="flex justify-between gap-2 text-slate-600"><span className="tabular-nums">{r.start}–{r.end}</span>{r.room}</div>
+      </div>)}
+    </dialog>
+  </div>
+}
 
 export default function AgendaPage({ items, save, patients }) {
   const shifts = useContext(ShiftContext)
@@ -59,16 +86,9 @@ export default function AgendaPage({ items, save, patients }) {
       </div>)}
     </div>
     <div className="min-h-80 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de turnos">
-      <div className="grid" style={{gridTemplateColumns: "60px repeat(" + columns.length + ", minmax(218px, 1fr))"}}>
+      <div className="grid" style={{gridTemplateColumns: "60px repeat(" + columns.length + ", minmax(248px, 1fr))"}}>
         <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
-        {columns.map(c => <div key={c.title} className="sticky top-0 z-10 border-b border-l bg-slate-50 p-3 text-sm font-semibold">
-          <span className="float-right rounded-full bg-teal-50 px-2 text-xs text-teal-800">{c.data.length}</span>
-          {c.title}
-          {(!week || id >= 0) && c.slots.map(r => <p key={r.start} className="text-xs font-normal text-slate-600">
-            {r.start}–{r.end} · {r.room}
-          </p>)}
-          {!c.slots.length && <p className="text-xs font-normal text-slate-600">Sin atención</p>}
-        </div>)}
+        {columns.map(c => <ColumnHeader key={c.title} column={c} week={week}/>)}
         {Array.from({length: finalHour-firstHour}, (_, i) => String(i+firstHour).padStart(2,"0")).map(hour => (
           <React.Fragment key={hour}>
             <div className="sticky left-0 z-[1] border-b bg-white p-2 text-xs tabular-nums text-slate-600">{hour}:00</div>
@@ -76,7 +96,7 @@ export default function AgendaPage({ items, save, patients }) {
               {!c.slots.some(r => overlaps(r,{start: hour+":00", end: String(+hour+1).padStart(2,"0")+":00"})) &&
                 <p className="rounded bg-slate-50 p-3 text-center text-xs text-slate-500">Sin atención</p>}
               {c.data.filter(a => a.start.startsWith(hour)).map(a => <div key={a.id}>
-                <p className="mb-1 text-xs text-slate-600">{week && vets[a.vet].name + " · "}{a.room}</p>
+                {week && <p className="mb-1 text-xs text-slate-600">{vets[a.vet].name}</p>}
                 <AppointmentCard item={a} onSelect={() => edit(a)} />
               </div>)}
             </div>)}
@@ -84,10 +104,10 @@ export default function AgendaPage({ items, save, patients }) {
         ))}
       </div>
     </div>
-    {editing && <AppointmentDrawer patients={patients} item={editing} items={items} day={day} vet={Math.max(0,id)}
+    {editing && <AppointmentModal patients={patients} item={editing} items={items} day={day} vet={Math.max(0,id)}
       close={() => edit(null)} submit={a => {
         save(a)
-        setDay(a.day)
+        if (!editing.id) setDay(a.day)
         if (filter !== -1) setFilter(a.vet)
         edit(null)
       }}/>}

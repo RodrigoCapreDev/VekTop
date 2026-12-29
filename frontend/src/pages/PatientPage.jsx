@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, CalendarSync, Copy, Mail, MessageCircle, Pencil,
 import { formatDay, localDay, states, vets } from "../data/mockData"
 import { ageWeight, shortDate, summary } from "../data/patients"
 import PatientForm from "../components/PatientForm"
-import AppointmentDrawer from "../components/appointments/AppointmentDrawer"
+import AppointmentModal from "../components/appointments/AppointmentModal"
 
 export default function PatientPage(props) {
   const { id } = useParams()
@@ -119,7 +119,7 @@ function Profile({ mine, p, patients, items, save, update }) {
       </section>
     </div>
     {editing && <PatientForm patient={p} close={() => edit(false)} submit={values => { update(values); edit(false) }}/>}
-    {appointment && <AppointmentDrawer item={appointment} reschedule={!!appointment.id} patients={patients}
+    {appointment && <AppointmentModal item={appointment} reschedule={!!appointment.id} patients={patients}
       patientId={p.id} items={items} day={appointment.day || localDay()} vet={appointment.vet ?? 0}
       close={() => schedule(null)} submit={a => { save(a); schedule(null); notify("Turno guardado") }}/>}
   </>

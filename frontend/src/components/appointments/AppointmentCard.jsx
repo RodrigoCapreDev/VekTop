@@ -1,11 +1,12 @@
 import React from "react"
+import { StickyNote } from "lucide-react"
 import { states } from "../../data/mockData"
 
 export default function AppointmentCard({ item, compact, onSelect }) {
   const [label, border, badge] = states[item.status]
   const Tag = onSelect ? "button" : "div"
   return (
-    <Tag onClick={onSelect} className={`block w-full min-w-0 rounded-md border border-l-4 bg-white p-2.5 text-left text-xs ${border} ${onSelect ? "hover:bg-teal-50" : ""}`}>
+    <Tag onClick={onSelect} className={`block w-full min-w-0 rounded-md border border-l-4 bg-white p-2.5 text-left text-xs ${border} ${onSelect ? "transition hover:border-t-teal-300 hover:bg-teal-50/40 hover:shadow-sm" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span className="font-medium tabular-nums">{item.start}{!compact && "–" + item.end}</span>
         <span className={`rounded-full px-2 py-0.5 font-medium ${badge}`}>{label}</span>
@@ -13,9 +14,11 @@ export default function AppointmentCard({ item, compact, onSelect }) {
       <div className="mt-1.5 flex items-center gap-2">
         <strong className="truncate text-sm">{item.pet}</strong>
         <span className="rounded bg-slate-100 px-1 text-slate-600">{item.species}</span>
+        {onSelect && item.notes?.trim() && <StickyNote size={15} aria-label="Tiene notas internas" className="ml-auto shrink-0 text-teal-700"/>}
       </div>
       {!compact && <div className="mt-1 truncate text-slate-600">Tutor: {item.owner}</div>}
       <div className="mt-1 truncate text-slate-600">{item.reason}</div>
+      {onSelect && <p className="mt-2 truncate border-t pt-1.5 text-[11px] text-slate-500">{item.room}</p>}
     </Tag>
   )
 }

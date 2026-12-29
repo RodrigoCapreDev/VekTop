@@ -226,6 +226,7 @@ Table Appointment {
   ends_at timestamptz [not null]
   status varchar [not null]
   reason text
+  internal_notes text
   created_by uuid [not null]
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
