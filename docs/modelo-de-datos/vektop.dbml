@@ -1,0 +1,690 @@
+// Vektop · Modelo lógico propuesto. No ejecutar como migración.
+
+Table Clinic {
+  id uuid [pk]
+  name varchar [not null]
+  timezone varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table Branch {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  name varchar [not null]
+  address varchar [not null]
+  phone varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, name) [unique]
+  }
+}
+
+Table User {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  full_name varchar [not null]
+  email varchar [not null, unique]
+  password varchar [not null]
+  role varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Veterinarian {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  user_id uuid [not null]
+  license varchar [not null]
+  jurisdiction varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, jurisdiction, license) [unique]
+    (clinic_id, user_id) [unique]
+  }
+}
+
+Table AuditEvent {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  actor_id uuid
+  action varchar [not null]
+  entity varchar [not null]
+  entity_id uuid [not null]
+  occurred_at timestamptz [not null]
+  reason text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Owner {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  full_name varchar [not null]
+  phone varchar [not null]
+  email varchar
+  document varchar
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Species {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  name varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, name) [unique]
+  }
+}
+
+Table Breed {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  species_id uuid [not null]
+  name varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, species_id, name) [unique]
+    (clinic_id, species_id, id) [unique]
+  }
+}
+
+Table Pet {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  record_number varchar [not null]
+  owner_id uuid [not null]
+  name varchar [not null]
+  sex varchar [not null]
+  species_id uuid [not null]
+  breed_id uuid
+  birth_date date
+  estimated_birth boolean [not null]
+  neutered boolean
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, record_number) [unique]
+  }
+}
+
+Table Vaccine {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  name varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, name) [unique]
+  }
+}
+
+Table Vaccination {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  pet_id uuid [not null]
+  vaccine_id uuid [not null]
+  encounter_id uuid
+  administered_on date [not null]
+  dose varchar
+  lot varchar
+  next_due_on date
+  source varchar [not null]
+  recorded_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Room {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  branch_id uuid [not null]
+  name varchar [not null]
+  kind varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, branch_id, name) [unique]
+  }
+}
+
+Table Shift {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  veterinarian_id uuid [not null]
+  room_id uuid [not null]
+  weekday integer [not null]
+  start_local time [not null]
+  end_local time [not null]
+  slot_minutes integer [not null]
+  valid_from date [not null]
+  valid_to date
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Block {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  veterinarian_id uuid
+  room_id uuid
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  reason varchar [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Appointment {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  pet_id uuid [not null]
+  owner_id uuid [not null]
+  veterinarian_id uuid [not null]
+  room_id uuid [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  status varchar [not null]
+  reason text
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Reminder {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  appointment_id uuid [not null]
+  channel varchar [not null]
+  scheduled_at timestamptz [not null]
+  target_start timestamptz [not null]
+  sent_at timestamptz
+  status varchar [not null]
+  attempts integer [not null]
+  provider_ref varchar
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, appointment_id, target_start, channel) [unique]
+  }
+}
+
+Table Encounter {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  appointment_id uuid
+  pet_id uuid [not null]
+  owner_id uuid [not null]
+  veterinarian_id uuid [not null]
+  room_id uuid [not null]
+  opened_at timestamptz [not null]
+  closed_at timestamptz
+  kind varchar [not null]
+  status varchar [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, appointment_id) [unique]
+  }
+}
+
+Table ClinicalNote {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  encounter_id uuid [not null]
+  version integer [not null]
+  author_id uuid [not null]
+  weight_kg decimal(12,3)
+  temperature_c decimal(12,3)
+  reason text [not null]
+  history text
+  general_exam text
+  specific_exam text
+  treatment text
+  presumptive_diagnosis text
+  signed_at timestamptz
+  amendment_reason text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, encounter_id, version) [unique]
+  }
+}
+
+Table SurgeryType {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  code varchar [not null]
+  name varchar [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, code) [unique]
+  }
+}
+
+Table Surgery {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  appointment_id uuid [not null]
+  surgery_type_id uuid [not null]
+  status varchar [not null]
+  instructions text
+  confirmed_at timestamptz
+  confirmed_by uuid
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, appointment_id) [unique]
+  }
+}
+
+Table PreOp {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  surgery_id uuid [not null]
+  veterinarian_id uuid [not null]
+  evaluated_at timestamptz [not null]
+  result varchar [not null]
+  findings text [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table SurgeryReport {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  surgery_id uuid [not null]
+  encounter_id uuid [not null]
+  version integer [not null]
+  surgeon_id uuid [not null]
+  started_at timestamptz [not null]
+  ended_at timestamptz [not null]
+  outcome text [not null]
+  complications text
+  aftercare text
+  signed_at timestamptz [not null]
+  amendment_reason text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, surgery_id, version) [unique]
+    (clinic_id, encounter_id, version) [unique]
+  }
+}
+
+Table Item {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  code varchar [not null]
+  name varchar [not null]
+  kind varchar [not null]
+  unit varchar [not null]
+  current_price decimal(16,2) [not null]
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, code) [unique]
+  }
+}
+
+Table Estimate {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  surgery_id uuid [not null]
+  version integer [not null]
+  status varchar [not null]
+  currency varchar [not null]
+  issued_at timestamptz
+  valid_until date
+  accepted_at timestamptz
+  deposit_required decimal(16,2) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, surgery_id, version) [unique]
+  }
+}
+
+Table EstimateLine {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  estimate_id uuid [not null]
+  item_id uuid [not null]
+  description varchar [not null]
+  quantity decimal(12,3) [not null]
+  unit_price decimal(16,2) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table ServiceOrder {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  encounter_id uuid [not null]
+  status varchar [not null]
+  currency varchar [not null]
+  closed_at timestamptz
+  closed_by uuid
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, encounter_id) [unique]
+  }
+}
+
+Table OrderLine {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  order_id uuid [not null]
+  item_id uuid [not null]
+  description varchar [not null]
+  quantity decimal(12,3) [not null]
+  unit_price decimal(16,2) [not null]
+  added_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table InternalDocument {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  order_id uuid [not null]
+  series varchar [not null]
+  number varchar [not null]
+  issued_at timestamptz [not null]
+  recipient varchar [not null]
+  total decimal(16,2) [not null]
+  status varchar [not null]
+  void_reason text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, series, number) [unique]
+  }
+}
+
+Table SalesInvoice {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  order_id uuid [not null]
+  issuer_tax_id varchar [not null]
+  kind varchar [not null]
+  point_of_sale varchar [not null]
+  number varchar [not null]
+  issued_on date [not null]
+  recipient varchar [not null]
+  total decimal(16,2) [not null]
+  status varchar [not null]
+  external_ref varchar
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, issuer_tax_id, kind, point_of_sale, number) [unique]
+  }
+}
+
+Table Payment {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  owner_id uuid [not null]
+  estimate_id uuid
+  kind varchar [not null]
+  paid_at timestamptz [not null]
+  method varchar [not null]
+  currency varchar [not null]
+  amount decimal(16,2) [not null]
+  reference varchar
+  received_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Allocation {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  payment_id uuid [not null]
+  order_id uuid [not null]
+  amount decimal(16,2) [not null]
+  applied_at timestamptz [not null]
+  reversed_at timestamptz
+  reversal_reason text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Refund {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  payment_id uuid [not null]
+  amount decimal(16,2) [not null]
+  refunded_at timestamptz [not null]
+  reason text [not null]
+  authorized_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Table Supplier {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  business_name varchar [not null]
+  tax_id varchar [not null]
+  phone varchar
+  email varchar
+  active boolean [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, tax_id) [unique]
+  }
+}
+
+Table SupplierInvoice {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  supplier_id uuid [not null]
+  branch_id uuid [not null]
+  kind varchar [not null]
+  point_of_sale varchar [not null]
+  number varchar [not null]
+  issued_on date [not null]
+  due_on date
+  currency varchar [not null]
+  net decimal(16,2) [not null]
+  tax decimal(16,2) [not null]
+  other decimal(16,2) [not null]
+  total decimal(16,2) [not null]
+  attachment_key varchar
+  status varchar [not null]
+  recorded_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+    (clinic_id, supplier_id, kind, point_of_sale, number) [unique]
+  }
+}
+
+Table SupplierInvoiceLine {
+  id uuid [pk]
+  clinic_id uuid [not null]
+  supplier_invoice_id uuid [not null]
+  item_id uuid
+  description varchar [not null]
+  quantity decimal(12,3) [not null]
+  unit_cost decimal(16,2) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (clinic_id, id) [unique]
+  }
+}
+
+Ref: Branch.clinic_id > Clinic.id
+Ref: User.clinic_id > Clinic.id
+Ref: Veterinarian.clinic_id > Clinic.id
+Ref: User.(clinic_id, id) - Veterinarian.(clinic_id, user_id)
+Ref: AuditEvent.clinic_id > Clinic.id
+Ref: AuditEvent.(clinic_id, actor_id) > User.(clinic_id, id)
+Ref: Owner.clinic_id > Clinic.id
+Ref: Species.clinic_id > Clinic.id
+Ref: Breed.clinic_id > Clinic.id
+Ref: Breed.(clinic_id, species_id) > Species.(clinic_id, id)
+Ref: Pet.clinic_id > Clinic.id
+Ref: Pet.(clinic_id, owner_id) > Owner.(clinic_id, id)
+Ref: Pet.(clinic_id, species_id) > Species.(clinic_id, id)
+Ref: Pet.(clinic_id, breed_id) > Breed.(clinic_id, id)
+Ref: Vaccine.clinic_id > Clinic.id
+Ref: Vaccination.clinic_id > Clinic.id
+Ref: Vaccination.(clinic_id, pet_id) > Pet.(clinic_id, id)
+Ref: Vaccination.(clinic_id, vaccine_id) > Vaccine.(clinic_id, id)
+Ref: Vaccination.(clinic_id, encounter_id) > Encounter.(clinic_id, id)
+Ref: Vaccination.(clinic_id, recorded_by) > User.(clinic_id, id)
+Ref: Room.clinic_id > Clinic.id
+Ref: Room.(clinic_id, branch_id) > Branch.(clinic_id, id)
+Ref: Shift.clinic_id > Clinic.id
+Ref: Shift.(clinic_id, veterinarian_id) > Veterinarian.(clinic_id, id)
+Ref: Shift.(clinic_id, room_id) > Room.(clinic_id, id)
+Ref: Block.clinic_id > Clinic.id
+Ref: Block.(clinic_id, veterinarian_id) > Veterinarian.(clinic_id, id)
+Ref: Block.(clinic_id, room_id) > Room.(clinic_id, id)
+Ref: Appointment.clinic_id > Clinic.id
+Ref: Appointment.(clinic_id, pet_id) > Pet.(clinic_id, id)
+Ref: Appointment.(clinic_id, owner_id) > Owner.(clinic_id, id)
+Ref: Appointment.(clinic_id, veterinarian_id) > Veterinarian.(clinic_id, id)
+Ref: Appointment.(clinic_id, room_id) > Room.(clinic_id, id)
+Ref: Appointment.(clinic_id, created_by) > User.(clinic_id, id)
+Ref: Reminder.clinic_id > Clinic.id
+Ref: Reminder.(clinic_id, appointment_id) > Appointment.(clinic_id, id)
+Ref: Encounter.clinic_id > Clinic.id
+Ref: Appointment.(clinic_id, id) - Encounter.(clinic_id, appointment_id)
+Ref: Encounter.(clinic_id, pet_id) > Pet.(clinic_id, id)
+Ref: Encounter.(clinic_id, owner_id) > Owner.(clinic_id, id)
+Ref: Encounter.(clinic_id, veterinarian_id) > Veterinarian.(clinic_id, id)
+Ref: Encounter.(clinic_id, room_id) > Room.(clinic_id, id)
+Ref: ClinicalNote.clinic_id > Clinic.id
+Ref: ClinicalNote.(clinic_id, encounter_id) > Encounter.(clinic_id, id)
+Ref: ClinicalNote.(clinic_id, author_id) > Veterinarian.(clinic_id, id)
+Ref: SurgeryType.clinic_id > Clinic.id
+Ref: Surgery.clinic_id > Clinic.id
+Ref: Appointment.(clinic_id, id) - Surgery.(clinic_id, appointment_id)
+Ref: Surgery.(clinic_id, surgery_type_id) > SurgeryType.(clinic_id, id)
+Ref: Surgery.(clinic_id, confirmed_by) > User.(clinic_id, id)
+Ref: PreOp.clinic_id > Clinic.id
+Ref: PreOp.(clinic_id, surgery_id) > Surgery.(clinic_id, id)
+Ref: PreOp.(clinic_id, veterinarian_id) > Veterinarian.(clinic_id, id)
+Ref: SurgeryReport.clinic_id > Clinic.id
+Ref: SurgeryReport.(clinic_id, surgery_id) > Surgery.(clinic_id, id)
+Ref: SurgeryReport.(clinic_id, encounter_id) > Encounter.(clinic_id, id)
+Ref: SurgeryReport.(clinic_id, surgeon_id) > Veterinarian.(clinic_id, id)
+Ref: Item.clinic_id > Clinic.id
+Ref: Estimate.clinic_id > Clinic.id
+Ref: Estimate.(clinic_id, surgery_id) > Surgery.(clinic_id, id)
+Ref: EstimateLine.clinic_id > Clinic.id
+Ref: EstimateLine.(clinic_id, estimate_id) > Estimate.(clinic_id, id)
+Ref: EstimateLine.(clinic_id, item_id) > Item.(clinic_id, id)
+Ref: ServiceOrder.clinic_id > Clinic.id
+Ref: Encounter.(clinic_id, id) - ServiceOrder.(clinic_id, encounter_id)
+Ref: ServiceOrder.(clinic_id, closed_by) > User.(clinic_id, id)
+Ref: OrderLine.clinic_id > Clinic.id
+Ref: OrderLine.(clinic_id, order_id) > ServiceOrder.(clinic_id, id)
+Ref: OrderLine.(clinic_id, item_id) > Item.(clinic_id, id)
+Ref: OrderLine.(clinic_id, added_by) > User.(clinic_id, id)
+Ref: InternalDocument.clinic_id > Clinic.id
+Ref: InternalDocument.(clinic_id, order_id) > ServiceOrder.(clinic_id, id)
+Ref: SalesInvoice.clinic_id > Clinic.id
+Ref: SalesInvoice.(clinic_id, order_id) > ServiceOrder.(clinic_id, id)
+Ref: Payment.clinic_id > Clinic.id
+Ref: Payment.(clinic_id, owner_id) > Owner.(clinic_id, id)
+Ref: Payment.(clinic_id, estimate_id) > Estimate.(clinic_id, id)
+Ref: Payment.(clinic_id, received_by) > User.(clinic_id, id)
+Ref: Allocation.clinic_id > Clinic.id
+Ref: Allocation.(clinic_id, payment_id) > Payment.(clinic_id, id)
+Ref: Allocation.(clinic_id, order_id) > ServiceOrder.(clinic_id, id)
+Ref: Refund.clinic_id > Clinic.id
+Ref: Refund.(clinic_id, payment_id) > Payment.(clinic_id, id)
+Ref: Refund.(clinic_id, authorized_by) > User.(clinic_id, id)
+Ref: Supplier.clinic_id > Clinic.id
+Ref: SupplierInvoice.clinic_id > Clinic.id
+Ref: SupplierInvoice.(clinic_id, supplier_id) > Supplier.(clinic_id, id)
+Ref: SupplierInvoice.(clinic_id, branch_id) > Branch.(clinic_id, id)
+Ref: SupplierInvoice.(clinic_id, recorded_by) > User.(clinic_id, id)
+Ref: SupplierInvoiceLine.clinic_id > Clinic.id
+Ref: SupplierInvoiceLine.(clinic_id, supplier_invoice_id) > SupplierInvoice.(clinic_id, id)
+Ref: SupplierInvoiceLine.(clinic_id, item_id) > Item.(clinic_id, id)
