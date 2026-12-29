@@ -89,7 +89,9 @@ Cada entidad tiene id UUID como PK y created_at, updated_at con zona horaria. Ca
 
 Importá el repositorio como un solo proyecto con raíz en el directorio que contiene vercel.json. Django recibe /api y /api/* con el prefijo intacto. Vite sirve el resto. Desde React usá rutas relativas al dominio como /api/turnos/. Mientras no haya endpoints, Django devuelve 404.
 
-Configurá en Preview y Production una DJANGO_SECRET_KEY aleatoria por entorno y las credenciales de PostgreSQL externo POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER y POSTGRES_PASSWORD. POSTGRES_PORT vale 5432 y POSTGRES_SSLMODE vale require por defecto. Para dominios propios agregá DJANGO_ALLOWED_HOSTS con nombres separados por comas, sin esquema ni puerto. Se incluyen automáticamente los hosts de VERCEL_URL, VERCEL_BRANCH_URL y VERCEL_PROJECT_PRODUCTION_URL cuando están disponibles. Dejá DJANGO_DEBUG sin definir.
+Para publicar solo la landing de demostración, dejá POSTGRES_HOST sin definir. Django arranca sin persistencia y, si falta DJANGO_SECRET_KEY, genera una clave temporal por proceso. Este modo no sirve para sesiones ni JWT entre instancias.
+
+Para habilitar PostgreSQL, configurá en Preview y Production una DJANGO_SECRET_KEY aleatoria por entorno y las credenciales de PostgreSQL externo POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER y POSTGRES_PASSWORD. POSTGRES_PORT vale 5432 y POSTGRES_SSLMODE vale require por defecto. Para dominios propios agregá DJANGO_ALLOWED_HOSTS con nombres separados por comas, sin esquema ni puerto. Se incluyen automáticamente los hosts de VERCEL_URL, VERCEL_BRANCH_URL y VERCEL_PROJECT_PRODUCTION_URL cuando están disponibles. Dejá DJANGO_DEBUG sin definir.
 
 Vercel inyecta BACKEND_URL en frontend. El proxy de desarrollo puede usarla si está disponible. No la configures manualmente ni la expongas con VITE_. La compilación estática usa las rutas públicas. Compose usa DOCKER_API_URL únicamente en desarrollo.
 

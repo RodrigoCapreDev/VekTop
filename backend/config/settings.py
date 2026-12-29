@@ -1,6 +1,6 @@
 import os
+from secrets import token_urlsafe
 
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.getenv("DJANGO_DEBUG") == "1"
 ALLOWED_HOSTS = [
     host.strip()
@@ -17,17 +17,23 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "rest_framework",
 ]
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "HOST": os.environ["POSTGRES_HOST"],
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
-        "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSLMODE", "require")},
-        "NAME": os.environ["POSTGRES_DB"],
-        "USER": os.environ["POSTGRES_USER"],
-        "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+# La landing de demostración funciona sin persistencia ni sesiones compartidas.
+if os.getenv("POSTGRES_HOST"):
+    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": os.environ["POSTGRES_HOST"],
+            "PORT": os.getenv("POSTGRES_PORT", "5432"),
+            "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSLMODE", "require")},
+            "NAME": os.environ["POSTGRES_DB"],
+            "USER": os.environ["POSTGRES_USER"],
+            "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+        }
     }
-}
+else:
+    SECRET_KEY = os.getenv("DJANGO_SECRET_KEY") or token_urlsafe(64)
+    DATABASES = {"default": {"ENGINE": "django.db.backends.dummy"}}
 LANGUAGE_CODE = "es-ar"
 TIME_ZONE = "America/Argentina/Buenos_Aires"
 USE_TZ = True
