@@ -13,21 +13,36 @@ export default function PatientPage(props) {
   return <>
     <div className="mb-6 flex items-center gap-3 text-sm text-slate-600">
       {toggle}<Link className="flex items-center gap-2 hover:text-teal-700" to="/pacientes"><ArrowLeft size={16}/>Volver a Pacientes</Link>
+      {!props.owners && <span>Demostración local</span>}
       {patient && <span className="truncate">/ {patient.pet}</span>}
     </div>
     {patient ? <Profile mine={mine} key={id} p={patient} {...props}/> : <p>Paciente no encontrado.</p>}
   </>
 }
 
-function Profile({ mine, p, patients, items, save, update }) {
+function Profile({ mine, p, patients, items, save, update, owners, archive }) {
   const [editing, edit] = useState(false)
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
   const [vaccines, showVaccines] = useState(false)
   const [message, notify] = useState("")
   const { visits, upcoming } = summary(p, items)
-  const others = patients.filter(a => a.id !== p.id && a.owner === p.owner && a.phone === p.phone && p.phone)
+  const others = patients.filter(a => a.id !== p.id && (owners ? a.ownerId === p.ownerId : a.owner === p.owner && a.phone === p.phone && p.phone))
   const dirty = notes !== (p.notes || "")
+
+  const [failure, setFailure] = useState("")
+  const [saving, setSaving] = useState(false)
+  async function run(action) {
+    setSaving(true)
+    setFailure("")
+    try {
+      await action()
+    } catch (err) {
+      setFailure(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function copy(a) {
     const url = location.origin + "/confirmar/" + a.id
@@ -53,7 +68,7 @@ function Profile({ mine, p, patients, items, save, update }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <button className="secondary" onClick={() => edit(true)}><Pencil size={15}/>Editar</button>
-        {!mine && <button className="primary" onClick={() => schedule({})}><Plus size={16}/>Agendar turno</button>}
+        {!mine && save && <button className="primary" onClick={() => schedule({})}><Plus size={16}/>Agendar turno</button>}
       </div>
     </header>
     <div className="grid gap-6 text-sm xl:grid-cols-[7fr_13fr]">
@@ -66,7 +81,7 @@ function Profile({ mine, p, patients, items, save, update }) {
           {p.email && <a className="flex items-center gap-2 break-all text-teal-700" href={"mailto:" + p.email}><Mail size={16}/>{p.email}</a>}
           {!!others.length && <div className="border-t pt-4">
             <h3 className="mb-2 text-xs text-slate-600">Otras mascotas del tutor</h3>
-            {others.map(a => <Link key={a.id} to={"/pacientes/" + a.id} className="flex items-center justify-between py-1 text-teal-700">
+            {others.map(a => <Link key={a.id} to={(owners ? "/pacientes/" : "/demo/pacientes/") + a.id} className="flex items-center justify-between py-1 text-teal-700">
               {a.pet} · {a.species}<ArrowRight size={15}/></Link>)}
           </div>}
         </section>
@@ -76,8 +91,12 @@ function Profile({ mine, p, patients, items, save, update }) {
             <span className="text-xs text-teal-700" aria-live="polite">{dirty ? "Sin guardar" : "Guardado"}</span>
           </div>
           <textarea id="notes" className="field min-h-36 resize-y" value={notes} onChange={e => setNotes(e.target.value)}/>
-          <button disabled={!dirty} className="secondary disabled:opacity-60" onClick={() => update({...p, notes})}>Guardar notas</button>
+          <button disabled={!dirty || saving} className="secondary disabled:opacity-60" onClick={() => run(() => update(owners ? { id: p.id, notes, notesOnly: true } : { ...p, notes }))}>Guardar notas</button>
         </section>
+        {failure && <p role="alert" className="text-red-700">{failure}</p>}
+        {archive && <button disabled={saving} className="secondary text-red-700" onClick={() => {
+          if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el tutor.")) run(archive)
+        }}>Archivar paciente</button>}
       </div>
       <section className="min-w-0">
         <div className="mb-5 flex flex-wrap gap-4 border-b">
@@ -91,7 +110,7 @@ function Profile({ mine, p, patients, items, save, update }) {
           <Syringe className="mx-auto mb-4 text-teal-700"/>
           <h2 className="font-semibold">Carnet digital de vacunas</h2>
           <p className="mt-2 text-slate-600">Próximamente vas a poder registrar dosis, lotes y vencimientos.</p>
-        </div> : <>
+        </div> : owners ? <p className="rounded-lg border bg-slate-50 p-5">La agenda de demostración todavía no está vinculada a esta ficha.</p> : <>
           {!upcoming.length && <p className="rounded-lg border bg-slate-50 p-5">Sin turno próximo</p>}
           {upcoming.map((a,i) => <div key={a.id} className="mb-3 space-y-2 rounded-lg border border-teal-100 bg-teal-50 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,7 +137,7 @@ function Profile({ mine, p, patients, items, save, update }) {
         </>}
       </section>
     </div>
-    {editing && <PatientForm patient={p} close={() => edit(false)} submit={values => { update(values); edit(false) }}/>}
+    {editing && <PatientForm owners={owners} patient={p} close={() => edit(false)} submit={async values => { await update(values); edit(false) }}/>}
     {appointment && <AppointmentModal item={appointment} reschedule={!!appointment.id} patients={patients}
       patientId={p.id} items={items} day={appointment.day || localDay()} vet={appointment.vet ?? 0}
       close={() => schedule(null)} submit={a => { save(a); schedule(null); notify("Turno guardado") }}/>}

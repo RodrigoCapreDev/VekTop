@@ -131,7 +131,7 @@ export default function AppointmentModal({ item, items, patients, patientId, res
           <p className="mt-1.5 text-xs text-slate-600">Solo para el equipo. No aparecen en la confirmación del tutor.</p>
         </div>
         {details ? <div className="flex flex-wrap gap-4 text-xs font-medium text-teal-700">
-          <Link target="_blank" rel="noreferrer" className="flex items-center gap-1" to={"/pacientes/" + item.patientId}>Ficha del paciente <ArrowUpRight size={14}/></Link>
+          <Link target="_blank" rel="noreferrer" className="flex items-center gap-1" to={"/demo/pacientes/" + item.patientId}>Ficha de demostración <ArrowUpRight size={14}/></Link>
           <Link target="_blank" rel="noreferrer" className="flex items-center gap-1" to={"/confirmar/" + item.id}>Enlace del tutor <ArrowUpRight size={14}/></Link>
         </div> : <label className="flex items-center gap-2"><input type="checkbox" name="reminder" defaultChecked={reschedule ? !!item.reminder : true}/>Recordatorio 24 h antes (simulado)</label>}
       </div>

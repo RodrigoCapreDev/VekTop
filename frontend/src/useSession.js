@@ -12,12 +12,26 @@ async function request(path, body, token, method = body ? "POST" : "GET") {
     },
     body: body && JSON.stringify(body),
   }).catch(() => { throw new Error("No pudimos conectar con la clínica.") })
+  if (response.status === 204) return null
+  if (response.status === 400 && response.headers.get("content-type")?.includes("application/json")) {
+    const errors = await response.json()
+    const first = value => typeof value === "string" ? value : first(Object.values(value)[0])
+    throw new Error(first(errors))
+  }
   if (response.status === 401) throw new Error("Revisá tu correo y contraseña.")
   if (response.status === 403) throw new Error("Revisá los permisos y la sede activa con administración.")
   if (response.status === 429) throw new Error("Demasiados intentos. Probá en un minuto.")
   if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
     throw new Error("No pudimos completar la solicitud.")
   return response.json()
+}
+
+export async function authenticatedRequest(path, body, method) {
+  const refresh = sessionStorage.getItem(key)
+  if (!refresh) throw new Error("Volvé a iniciar sesión.")
+  const { access } = await request("auth/refresh", { refresh })
+  if (refresh !== sessionStorage.getItem(key)) throw new Error("Sesión finalizada.")
+  return request(path, body, access, method)
 }
 
 export function useSession() {

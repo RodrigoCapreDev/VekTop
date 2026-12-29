@@ -11,7 +11,7 @@ import ClinicPage from "./pages/ClinicPage"
 import ClinicSettings from "./pages/ClinicSettings"
 import { useSession } from "./useSession"
 import { initial, localDay, clinic } from "./data/mockData"
-import PatientsPage from "./pages/PatientsPage"
+import PatientDirectory from "./pages/PatientDirectory"
 import PatientPage from "./pages/PatientPage"
 import { patientFixtures, newProfile } from "./data/patients"
 import ShiftsPage from "./pages/ShiftsPage"
@@ -101,8 +101,8 @@ function App() {
       <Route path="/horarios" element={!mine
         ? <ShiftsPage shifts={shifts} items={items} save={saveShifts}/>
         : <Navigate to={home} replace/>}/>
-      <Route path="/pacientes" element={<PatientsPage patients={patients} items={items} update={update}/>}/>
-      <Route path="/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
+      <Route path="/pacientes/:id?" element={<PatientDirectory/>}/>
+      <Route path="/demo/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
       <Route path={home} element={mine && vet < 0 ? <p>Este profesional todavía no tiene agenda de demostración.</p> : <AgendaPage patients={patients} items={items} save={save}/>}/>
       <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
     </Route>

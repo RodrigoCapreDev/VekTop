@@ -1,13 +1,12 @@
 import React, { useState } from "react"
 import { Link, useNavigate, useOutletContext } from "react-router-dom"
 import { ArrowRight, Search, Plus, Cat, Dog } from "lucide-react"
-import { states, localDay } from "../data/mockData"
-import { newProfile, ageWeight, shortDate, summary } from "../data/patients"
+import { ageWeight } from "../data/patients"
 import PatientForm from "../components/PatientForm"
 
 const normalize = value => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s()+-]/g,"")
 
-export default function PatientsPage({ patients, items, update }) {
+export default function PatientsPage({ patients, update, owners }) {
   const { toggle } = useOutletContext()
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState("Todos")
@@ -16,9 +15,8 @@ export default function PatientsPage({ patients, items, update }) {
   const rows = patients.filter(p => (filter === "Todos" || filter === p.species + "s") &&
     [p.pet, p.owner, p.phone, p.record].some(value => normalize(value || "").includes(normalize(search))))
 
-  function create(values) {
-    const p = { ...newProfile({ ...values, patientId: crypto.randomUUID() }, patients), ...values }
-    update(p)
+  async function create(values) {
+    const p = await update(values)
     navigate("/pacientes/" + p.id)
   }
 
@@ -42,10 +40,9 @@ export default function PatientsPage({ patients, items, update }) {
     </div>
     <div className="rounded-lg border text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
-        {["Mascota","Edad / Peso","Tutor","Última visita","Próximo turno","Perfil"].map(s => <span key={s}>{s}</span>)}
+        {["Mascota","Edad / Peso","Tutor","Ficha","Alerta","Perfil"].map(s => <span key={s}>{s}</span>)}
       </div>
       {rows.map(p => {
-        const { visits, upcoming: [next] } = summary(p, items)
         const Icon = p.species === "Gato" ? Cat : Dog
         return <article key={p.id} className="grid items-center gap-y-3 border-t p-4 hover:bg-slate-50 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
           <div className="flex min-w-0 items-center gap-2 pr-2">
@@ -55,16 +52,13 @@ export default function PatientsPage({ patients, items, update }) {
           </div>
           <span>{ageWeight(p)}</span>
           <div className="truncate pr-2">{p.owner}<p className="text-xs text-slate-600">{p.phone || "Sin teléfono"}</p></div>
-          <div><span className="text-slate-600 xl:hidden">Última visita: </span>{visits.length ? shortDate(visits[0].day) : "Sin visitas"}</div>
-          <div className="flex flex-wrap items-center gap-1 text-xs">
-            {next ? <><span>{next.day === localDay() ? "Hoy" : shortDate(next.day)} {next.start}</span>
-              <span className={"rounded-full px-2 py-1 " + states[next.status][2]}>{states[next.status][0]}</span></> : "Sin turno próximo"}
-          </div>
+          <span>{p.record}</span>
+          <span className="truncate pr-3 text-amber-800" title={p.alert}>{p.alert || "—"}</span>
           <Link to={"/pacientes/" + p.id} className="flex items-center gap-1 font-medium text-teal-700">Ver perfil <ArrowRight size={15}/></Link>
         </article>
       })}
       {!rows.length && <p className="p-6 text-center text-slate-600">No encontramos pacientes con esos datos.</p>}
     </div>
-    {adding && <PatientForm close={() => setAdding(false)} submit={create}/>}
+    {adding && <PatientForm owners={owners} close={() => setAdding(false)} submit={create}/>}
   </>
 }

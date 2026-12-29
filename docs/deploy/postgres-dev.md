@@ -3,7 +3,7 @@
 Este entorno tiene su propio proyecto Compose y volumen `vektop-dev_pgdata`. Requiere Docker Compose 2.24.4 o posterior. La demo habitual de 5173 y su base son independientes.
 
 - [Inicio de sesión](http://localhost:5174/login) usa Django, JWT y PostgreSQL. Administración y recepción ingresan a Agenda general. Cada profesional entra a Mis turnos. Solo administración edita la clínica en Configuración.
-- [Demo local](http://localhost:5174/agenda) mantiene pacientes y turnos de ejemplo en el navegador.
+- [Pacientes](http://localhost:5174/pacientes) guarda fichas y tutores en PostgreSQL mediante /api/patients/ y /api/owners/. El archivado conserva los registros. La agenda y sus fichas de demostración siguen separadas en el navegador.
 - El backend escucha en http://localhost:8001. La base no publica un puerto del host.
 
 ## Arrancar un entorno ya inicializado
