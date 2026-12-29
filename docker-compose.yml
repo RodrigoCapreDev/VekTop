@@ -3,6 +3,10 @@ x-python: &python
   volumes:
     - ./backend:/app
   environment:
+    DJANGO_DEBUG: "1"
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+    POSTGRES_HOST: db
+    POSTGRES_SSLMODE: disable
     POSTGRES_DB: ${POSTGRES_DB:?}
     POSTGRES_USER: ${POSTGRES_USER:?}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -52,6 +56,8 @@ services:
 
   frontend:
     image: node:22-alpine
+    environment:
+      DOCKER_API_URL: http://backend:8000
     working_dir: /app
     volumes:
       - ./frontend:/app

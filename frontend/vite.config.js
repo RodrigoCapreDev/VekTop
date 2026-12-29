@@ -1,7 +1,13 @@
 import { defineConfig } from "vite"
 import tailwindcss from "@tailwindcss/vite"
 
-export default defineConfig({
-  plugins: [tailwindcss()],
-  server: { proxy: { "/api": "http://backend:8000" } },
+export default defineConfig(({ command }) => {
+  const config = { plugins: [tailwindcss()] }
+  if (command === "serve") {
+    const target = process.env.BACKEND_URL || process.env.DOCKER_API_URL
+    if (target) {
+      config.server = { proxy: { "^/api(?:/|[?]|$)": { target } } }
+    }
+  }
+  return config
 })
