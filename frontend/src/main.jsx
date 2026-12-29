@@ -8,7 +8,9 @@ import AgendaPage from "./pages/AgendaPage"
 import ConfirmPage from "./pages/ConfirmPage"
 import TvPage from "./pages/TvPage"
 import ClinicPage from "./pages/ClinicPage"
-import { initial, localDay } from "./data/mockData"
+import ClinicSettings from "./pages/ClinicSettings"
+import ClinicLogin from "./pages/ClinicLogin"
+import { initial, localDay, clinic } from "./data/mockData"
 import PatientsPage from "./pages/PatientsPage"
 import PatientPage from "./pages/PatientPage"
 import { patientFixtures, newProfile } from "./data/patients"
@@ -35,6 +37,15 @@ function loadBookings() {
 }
 
 function App() {
+  const [practice, setPractice] = useState(() => ({
+    ...clinic, phone: "", ...JSON.parse(localStorage.getItem("demoClinic") || "{}"),
+  }))
+
+  function savePractice(values) {
+    localStorage.setItem("demoClinic", JSON.stringify(values))
+    setPractice({ ...practice, ...values })
+  }
+
   const [profile, setProfile] = useState(readProfile)
   function switchProfile(value) {
     sessionStorage.setItem("demoProfile", String(value))
@@ -95,8 +106,10 @@ function App() {
 
   return <ShiftContext.Provider value={shifts}><Routes>
     <Route path="/" element={<LandingPage/>}/>
+    <Route path="/cuenta" element={<ClinicLogin/>}/>
     <Route path="/login" element={<LoginPage profile={profile} switchProfile={switchProfile}/>}/>
-    <Route element={<AppLayout key={profile} profile={profile} switchProfile={switchProfile}/>}>
+    <Route element={<AppLayout clinicName={practice.name} key={profile} profile={profile} switchProfile={switchProfile}/>}>
+      <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
       <Route path="/horarios" element={profile === -1
         ? <ShiftsPage shifts={shifts} items={items} save={saveShifts}/>
         : <Navigate to={home} replace/>}/>
@@ -105,9 +118,9 @@ function App() {
       <Route path={home} element={<AgendaPage patients={patients} items={items} save={save}/>}/>
       <Route path={profile === -1 ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
     </Route>
-    <Route path="/confirmar/:token" element={<ConfirmPage items={items} save={save}/>}/>
-    <Route path="/tv" element={<TvPage items={items}/>}/>
-    <Route path="/c/:slug" element={<ClinicPage/>}/>
+    <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={items} save={save}/>}/>
+    <Route path="/tv" element={<TvPage clinic={practice} items={items}/>}/>
+    <Route path="/c/:slug" element={<ClinicPage clinic={practice}/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></ShiftContext.Provider>
 }

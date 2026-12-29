@@ -19,7 +19,8 @@ export default function LoginPage({ profile, switchProfile }) {
     }}>
       <Brand/>
       <h1 className="text-2xl font-semibold">Ingresá a tu clínica</h1>
-      <p className="text-xs text-slate-600">Acceso de prueba. Usá los datos ficticios precargados.</p>
+      <Link className="secondary text-teal-800" to="/cuenta">Cuenta de clínica</Link>
+      <p className="border-t pt-4 text-xs text-slate-600">O probá la demo con los datos ficticios precargados.</p>
       <DemoProfile value={choice} onChange={setChoice}/>
       <label>Correo electrónico<input className="field" type="email" required defaultValue="demo@vektop.example"/></label>
       <label>Contraseña

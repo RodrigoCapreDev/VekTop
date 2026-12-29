@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react"
 import { Maximize } from "lucide-react"
-import { clinic, localDay } from "../data/mockData"
+import { localDay } from "../data/mockData"
 
-export default function TvPage({ items }) {
+export default function TvPage({ items, clinic }) {
   const [now, setNow] = useState(new Date())
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 10000)

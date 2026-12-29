@@ -1,9 +1,9 @@
 import React from "react"
 import { useParams } from "react-router-dom"
-import { clinic, formatDay, vets } from "../data/mockData"
+import { formatDay, vets } from "../data/mockData"
 import AppointmentCard from "../components/appointments/AppointmentCard"
 
-export default function ConfirmPage({ items, save }) {
+export default function ConfirmPage({ items, save, clinic }) {
   const { token } = useParams()
   const item = items.find(a => a.id === token)
   return <main className="grid min-h-dvh place-items-center bg-slate-50 p-4">

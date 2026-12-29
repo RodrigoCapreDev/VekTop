@@ -1,7 +1,6 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
-import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft } from "lucide-react"
-import DemoProfile from "../DemoProfile"
+import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings } from "lucide-react"
 import { clinic, vets } from "../../data/mockData"
 
 export function Brand() {
@@ -10,7 +9,7 @@ export function Brand() {
   </Link>
 }
 
-export default function Sidebar({ close, mine, vet, choose }) {
+export default function Sidebar({ close, mine, vet, clinicName }) {
   const sections = [
     { title: "Atención", links: [["/pacientes", PawPrint, "Pacientes"]] },
     { title: "Agenda", links: mine ? [["/mis-turnos", CalendarCheck, "Mis turnos"]] : [
@@ -25,10 +24,7 @@ export default function Sidebar({ close, mine, vet, choose }) {
         <Brand />
         <button aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
-      <label className="grid gap-2 text-xs text-slate-600">Clínica activa
-        <select className="field text-slate-900"><option>{clinic.name}</option></select>
-      </label>
-      <DemoProfile value={vet} onChange={choose}/>
+      <p className="truncate px-2 font-medium text-slate-600" title={clinicName}>{clinicName}</p>
       <nav aria-label="Módulos" className="grid gap-5">
         {sections.map(section => (
           <section key={section.title} aria-label={section.title} className="grid gap-1">
@@ -52,7 +48,12 @@ export default function Sidebar({ close, mine, vet, choose }) {
           </Link>
         </details>
       </nav>
-      <div className="mt-auto flex items-center gap-2 border-t pt-4">
+      <NavLink to="/configuracion" className={({isActive}) =>
+        "mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium " +
+        (isActive ? "bg-teal-100 text-teal-800" : "text-slate-600 hover:bg-slate-200")}>
+        <Settings size={18}/>Configuración
+      </NavLink>
+      <div className="flex items-center gap-2 border-t pt-4">
         <span className="grid size-9 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
           {mine ? ["VG", "TA", "SR"][vet] : "CM"}
         </span>
