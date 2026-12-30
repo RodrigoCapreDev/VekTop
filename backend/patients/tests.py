@@ -37,6 +37,17 @@ class DirectoryTests(APITestCase):
         self.assertEqual(len(self.client.get("/api/patients/?q=Milo").data), 1)
         self.assertEqual(len(self.client.get("/api/patients/?q=456").data), 1)
         self.assertEqual(len(self.client.get("/api/owners/?q=Ana").data), 1)
+        self.assertEqual(self.client.get("/api/clients/").data[0]["pets_count"], 1)
+
+        # Standalone client (e.g. farmacia / mostrador sin mascotas)
+        standalone = self.client.post(
+            "/api/clients/",
+            {"full_name": "Roberto Mostrador", "phone": "1155508888", "document": "29111222"},
+            format="json",
+        )
+        self.assertEqual(standalone.status_code, 201, standalone.data)
+        self.assertEqual(standalone.data["pets_count"], 0)
+        self.assertEqual(self.client.delete(f"/api/clients/{standalone.data['id']}/").status_code, 204)
 
     def test_isolation(self):
         pet = Pet.objects.create(clinic=self.other, owner=self.foreign, record_number="HC-1",

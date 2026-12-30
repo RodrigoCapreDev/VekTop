@@ -192,7 +192,7 @@ class Command(BaseCommand):
             },
         )
 
-        # Tutores y pacientes realistas (con múltiples mascotas por tutor, alertas y perfiles).
+        # Clientes y pacientes realistas (con múltiples mascotas por cliente, clientes de mostrador y alertas).
         species_map = {}
         for sp_name in ("Perro", "Gato"):
             species_map[sp_name], _ = Species.objects.get_or_create(clinic=clinic, name=sp_name)
@@ -205,6 +205,8 @@ class Command(BaseCommand):
             ("Paula Giménez", "+54 9 11 5550 1088", "paula.gimenez@example.com", "32771450"),
             ("Esteban Morales", "+54 9 11 5550 1089", "esteban.morales@example.com", "38120445"),
             ("Nicolás Ibáñez", "+54 9 11 5550 1090", "nicolas.ibanez@example.com", "30991204"),
+            ("Roberto Paz", "+54 9 11 5550 1091", "roberto.paz@example.com", "28450112"),
+            ("Mariana Costa", "+54 9 11 5550 1092", "mariana.costa@example.com", "37219004"),
         ]
         owners = {}
         for full_name, phone, email, doc in owners_data:
@@ -295,7 +297,7 @@ class Command(BaseCommand):
                 ("Milo", "valeria", "Consultorio 1", workday0, time(8, 30), time(9, 0),
                  "attended", "Control general y refuerzo antirrábico", "Peso estable de 18 kg. Sin novedades."),
                 ("Kira", "valeria", "Consultorio 1", workday0, time(9, 30), time(10, 0),
-                 "waiting", "Control dermatológico", "Tutor ya llegó a recepción."),
+                 "waiting", "Control dermatológico", "Cliente ya llegó a recepción."),
                 ("Nina", "valeria", "Consultorio 1", workday0, time(10, 30), time(11, 0),
                  "confirmed", "Desparasitación trimestral", ""),
                 ("Luna", "tomas", "Consultorio 2", workday0, time(9, 0), time(9, 30),
@@ -563,7 +565,7 @@ class Command(BaseCommand):
                 ends_at=datetime.combine(workday1, time(10, 0), tzinfo=tz),
                 status="pending",
                 reason="Esterilización",
-                internal_notes="Presupuesto enviado al tutor.",
+                internal_notes="Presupuesto enviado al cliente.",
                 created_by=users["recepcion"],
             )
             s4 = Surgery.objects.create(
@@ -618,7 +620,7 @@ class Command(BaseCommand):
                 weight_kg=Decimal("18.00"),
                 temperature_c=Decimal("38.5"),
                 reason="Control general anual y refuerzo antirrábico",
-                history="Tutora refiere excelente apetito, actividad normal y sin episodios digestivos ni prurito desde el último control.",
+                history="La cliente refiere excelente apetito, actividad normal y sin episodios digestivos ni prurito desde el último control.",
                 general_exam="Estado general óptimo, mucosas rosadas, TRC < 2 s, hidratación adecuada, linfonódulos palpables normales. Auscultación cardiopulmonar sin soplos ni rales.",
                 specific_exam="Piel y pelaje íntegros sin lesiones ventrales. Cavidad oral con sarro grado I en premolares superiores. Oídos limpios.",
                 presumptive_diagnosis="Paciente clínicamente sano",
@@ -752,7 +754,7 @@ class Command(BaseCommand):
                 weight_kg=Decimal("6.40"),
                 temperature_c=Decimal("38.5"),
                 reason="Control de soplo grado I y evaluación previa a limpieza dental",
-                history="Tutora comenta halitosis marcada desde hace 2 meses. Tolerancia al ejercicio conservada, sin tos nocturna.",
+                history="La cliente comenta halitosis marcada desde hace 2 meses. Tolerancia al ejercicio conservada, sin tos nocturna.",
                 general_exam="Paciente geronte alerta, normohidratado. Soplo sistólico mitral grado I/VI compensado.",
                 specific_exam="Enfermedad periodontal grado II en premolares y molares con gingivitis moderada.",
                 presumptive_diagnosis="Enfermedad periodontal grado II · Soplo mitral grado I compensado",

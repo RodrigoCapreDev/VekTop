@@ -14,10 +14,16 @@ class OwnerSerializer(serializers.ModelSerializer):
     phone = serializers.RegexField(r"[0-9]", max_length=180, error_messages={
         "invalid": "Ingresá un teléfono válido."
     })
+    pets_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Owner
-        fields = ["id", "full_name", "phone", "email", "document"]
+        fields = ["id", "full_name", "phone", "email", "document", "pets_count"]
+
+    def get_pets_count(self, obj):
+        if hasattr(obj, "active_pets_count"):
+            return obj.active_pets_count
+        return obj.pet_set.filter(active=True).count()
 
 
 class PetSerializer(serializers.ModelSerializer):
@@ -51,11 +57,11 @@ class PetSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         if not self.instance and "owner" not in data and "owner_id" not in data:
-            raise serializers.ValidationError("Seleccioná un tutor o ingresá sus datos.")
+            raise serializers.ValidationError("Seleccioná un cliente o ingresá sus datos.")
         if "owner" in data and self.instance and data.get("owner_id") != self.instance.owner_id:
-            raise serializers.ValidationError("Para cambiar de tutor, enviá solo su identificador.")
+            raise serializers.ValidationError("Para cambiar de cliente, enviá solo su identificador.")
         if not self.instance and "owner" in data and "owner_id" in data:
-            raise serializers.ValidationError("Seleccioná un tutor o creá uno nuevo.")
+            raise serializers.ValidationError("Seleccioná un cliente o creá uno nuevo.")
         return data
 
     def resolve_relations(self, data, clinic):
@@ -65,7 +71,7 @@ class PetSerializer(serializers.ModelSerializer):
                     pk=data.pop("owner_id"), active=True
                 )
             except Owner.DoesNotExist:
-                raise serializers.ValidationError("El tutor seleccionado no está disponible.")
+                raise serializers.ValidationError("El cliente seleccionado no está disponible.")
             if "owner" in data:
                 OwnerSerializer().update(owner, data.pop("owner"))
             data["owner"] = owner

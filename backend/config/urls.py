@@ -12,6 +12,7 @@ from surgery.views import SurgeryTypeViewSet, SurgeryViewSet
 
 router = SimpleRouter()
 router.register("owners", OwnerViewSet, basename="owner")
+router.register("clients", OwnerViewSet, basename="client")
 router.register("patients", PetViewSet, basename="patient")
 router.register("veterinarians", VeterinarianViewSet, basename="veterinarian")
 router.register("rooms", RoomViewSet, basename="room")

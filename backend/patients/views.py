@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from rest_framework import serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -32,7 +32,7 @@ class DirectoryViewSet(viewsets.ModelViewSet):
         if isinstance(record, Owner) and Pet.objects.for_user(request.user).filter(
             owner=record, active=True
         ).exists():
-            raise serializers.ValidationError("El tutor todavía tiene pacientes activos.")
+            raise serializers.ValidationError("El cliente todavía tiene pacientes activos.")
         record.active = False
         record.save(update_fields=["active", "updated_at"])
         return Response(status=204)
@@ -42,7 +42,12 @@ class OwnerViewSet(DirectoryViewSet):
     serializer_class = OwnerSerializer
 
     def get_queryset(self):
-        qs = Owner.objects.for_user(self.request.user).filter(active=True).order_by("full_name", "id")
+        qs = (
+            Owner.objects.for_user(self.request.user)
+            .filter(active=True)
+            .annotate(active_pets_count=Count("pet", filter=Q(pet__active=True)))
+            .order_by("full_name", "id")
+        )
         q = (self.request.query_params.get("q") or "").strip()
         if q:
             qs = qs.filter(
