@@ -1,8 +1,8 @@
 import React from "react"
 import { Link, useLocation } from "react-router-dom"
 import {
-  Activity, Ban, Building2, CalendarCheck, CalendarCheck2, CalendarClock,
-  CalendarDays, Monitor, Package, PawPrint, Receipt, ShoppingBag,
+  Activity, Ban, Building2, CalendarCheck, CalendarClock,
+  CalendarDays, Landmark, Monitor, Package, PawPrint, Receipt, ShoppingBag,
   Stethoscope, User, Users, Wallet,
 } from "lucide-react"
 
@@ -45,17 +45,18 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
 
   if (!mine && (pathname.startsWith("/caja") || pathname.startsWith("/catalogo"))) {
     const rawView = params.get("vista")
-    const validViews = new Set(["open", "closed", "void", "payments", "sessions"])
-    const view = pathname.startsWith("/caja") ? (validViews.has(rawView) ? rawView : "open") : ""
+    const normalized = rawView === "sessions" ? "caja" : rawView
+    const validViews = new Set(["caja", "open", "closed", "void", "payments"])
+    const view = pathname.startsWith("/caja") ? (validViews.has(normalized) ? normalized : "caja") : ""
     return {
       key: "facturacion",
       title: "Facturación",
       items: [
+        { to: "/caja?vista=caja", icon: Landmark, label: "Caja", active: view === "caja" },
         { to: "/caja?vista=open", icon: Receipt, label: "Comandas", active: view === "open" },
         { to: "/caja?vista=closed", icon: ShoppingBag, label: "Ventas", active: view === "closed" },
         { to: "/caja?vista=void", icon: Ban, label: "Anuladas", active: view === "void" },
         { to: "/caja?vista=payments", icon: Wallet, label: "Cobros y señas", active: view === "payments" },
-        { to: "/caja?vista=sessions", icon: CalendarCheck2, label: "Cierres diarios", active: view === "sessions" },
         { to: "/catalogo", icon: Package, label: "Catálogo", active: pathname.startsWith("/catalogo") },
       ],
     }

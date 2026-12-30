@@ -39,10 +39,10 @@ export default function Sidebar({ close, mine, account }) {
     ...(!mine
       ? [
           {
-            to: "/caja?vista=open",
+            to: "/caja?vista=caja",
             icon: Receipt,
             title: "Facturación",
-            subtitle: "Comandas, ventas y catálogo",
+            subtitle: "Caja, ventas y catálogo",
             active: pathname.startsWith("/caja") || pathname.startsWith("/catalogo"),
           },
         ]

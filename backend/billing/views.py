@@ -765,7 +765,7 @@ class CashSessionViewSet(
     def base_queryset(self):
         return (
             CashSession.objects.for_user(self.request.user)
-            .select_related("branch", "opened_by", "closed_by")
+            .select_related("clinic", "branch", "opened_by", "closed_by")
             .prefetch_related("cashmovement_set__recorded_by")
         )
 
@@ -784,9 +784,15 @@ class CashSessionViewSet(
     def open_session(self, request):
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
         branch = active_branch(request.user)
-        if CashSession.objects.filter(clinic=clinic, status="open").exists():
+        existing = CashSession.objects.filter(clinic=clinic, status="open").first()
+        if existing is not None:
+            if existing.business_date < clinic_today(clinic):
+                raise serializers.ValidationError(
+                    f"Quedó abierta la caja del {existing.business_date:%d/%m/%Y}. "
+                    "Cerrala antes de abrir la caja de hoy."
+                )
             raise serializers.ValidationError(
-                "Ya hay una caja abierta. Cerrala antes de abrir una nueva jornada."
+                "Ya hay una caja abierta hoy. Cerrala antes de abrir una nueva jornada."
             )
         serializer = CashSessionOpenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -819,6 +825,10 @@ class CashSessionViewSet(
         if session.status != "open":
             raise serializers.ValidationError(
                 "No se pueden cargar movimientos en una caja ya cerrada."
+            )
+        if session.business_date < clinic_today(clinic):
+            raise serializers.ValidationError(
+                "Esta caja pertenece a un día anterior. Cerrala y abrí la caja de hoy para cargar movimientos."
             )
         serializer = CashMovementInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

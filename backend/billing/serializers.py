@@ -1,4 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -631,6 +632,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
     opened_by_name = serializers.CharField(source="opened_by.full_name", read_only=True)
     closed_by_name = serializers.SerializerMethodField()
+    is_previous_day = serializers.SerializerMethodField()
     movements = serializers.SerializerMethodField()
     summary = serializers.SerializerMethodField()
     expected_cash = serializers.SerializerMethodField()
@@ -644,6 +646,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
             "branch_name",
             "business_date",
             "status",
+            "is_previous_day",
             "opened_at",
             "opened_by_name",
             "opening_amount",
@@ -670,6 +673,12 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
     def get_closed_by_name(self, obj):
         return obj.closed_by.full_name if obj.closed_by_id else ""
+
+    def get_is_previous_day(self, obj):
+        if obj.status != "open":
+            return False
+        today = timezone.now().astimezone(ZoneInfo(obj.clinic.timezone)).date()
+        return obj.business_date < today
 
     def get_movements(self, obj):
         rows = sorted(obj.cashmovement_set.all(), key=lambda m: m.occurred_at, reverse=True)

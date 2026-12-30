@@ -424,3 +424,20 @@ class BillingApiTests(APITestCase):
             "/api/cash-sessions/open/", {"opening_amount": "5000.00"}, format="json"
         )
         self.assertEqual(reopened.status_code, 201, reopened.data)
+        self.assertFalse(reopened.data["is_previous_day"])
+
+        # Simulate a stale open session from yesterday: must be closed before opening today or adding movements
+        stale_id = reopened.data["id"]
+        from .models import CashSession
+
+        CashSession.objects.filter(pk=stale_id).update(business_date=date.today() - timedelta(days=1))
+        cur = self.client.get("/api/cash-sessions/current/").data["session"]
+        self.assertTrue(cur["is_previous_day"])
+        self.assertEqual(
+            self.client.post(
+                f"/api/cash-sessions/{stale_id}/movements/",
+                {"kind": "out", "amount": "100.00", "description": "Gasto"},
+                format="json",
+            ).status_code,
+            400,
+        )

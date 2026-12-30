@@ -1,8 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
-  ArrowLeftRight, Check, Lock, Printer,
-  RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
+  Check, Lock, RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
 } from "lucide-react"
 import { localDay } from "../data/mockData"
 import { shortDate } from "../data/patients"
@@ -12,9 +11,9 @@ import {
 } from "../data/billing"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
+import CashRegisterPanel from "../components/billing/CashRegisterPanel"
 import {
   CashMovementModal, CashSessionDetailModal, CloseCashModal, OpenCashModal,
-  diffMeta, printCashCloseReport,
 } from "../components/billing/CashSessionModals"
 
 const normalize = value =>
@@ -220,9 +219,10 @@ export default function BillingPage({
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = account?.role === "admin"
 
-  const validViews = new Set(["open", "closed", "void", "payments", "sessions"])
+  const validViews = new Set(["caja", "open", "closed", "void", "payments"])
   const rawView = searchParams.get("vista")
-  const tab = validViews.has(rawView) ? rawView : "open"
+  const normalizedView = rawView === "sessions" ? "caja" : rawView
+  const tab = validViews.has(normalizedView) ? normalizedView : "caja"
   const [search, setSearch] = useState("")
   const [stateFilter, setStateFilter] = useState("all")
   const [kindFilter, setKindFilter] = useState("all")
@@ -263,11 +263,11 @@ export default function BillingPage({
   }
 
   const viewMeta = {
+    caja: ["Caja diaria", "Apertura diaria, ingresos, egresos y arqueo de cierre"],
     open: ["Comandas abiertas", "Consumos en curso pendientes de cierre para pasar a venta"],
     closed: ["Ventas", "Comandas cerradas y ventas directas con importes congelados"],
     void: ["Anuladas", "Operaciones anuladas con registro de auditoría"],
     payments: ["Cobros y señas", "Ingresos registrados, señas quirúrgicas y devoluciones"],
-    sessions: ["Cierres diarios", "Arqueo de caja en vivo e historial de jornadas cerradas"],
   }
   const [viewTitle, viewSubtitle] = viewMeta[tab] || ["Facturación", ""]
 
@@ -317,51 +317,41 @@ export default function BillingPage({
         </div>
       </div>
 
-      {/* Estado de caja diaria (Apertura / Arqueo y Cierre) */}
-      {openSession ? (
-        <section aria-label="Caja diaria abierta"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                <Unlock size={13}/>Caja abierta · {shortDate(openSession.business_date)}
-              </span>
-              <span className="text-xs text-slate-600">
-                Desde {formatDateTime(openSession.opened_at)} ({openSession.opened_by_name})
-              </span>
-            </div>
-            <p className="text-xs text-slate-700">
-              Fondo inicial: <strong>{ars(openSession.opening_amount)}</strong>
-              {" · "}Efectivo esperado en cajón: <strong className="text-teal-900">{ars(openSession.expected_cash)}</strong>
-              {" · "}Otros medios: <strong>{ars(openSession.expected_non_cash)}</strong>
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="secondary py-1.5 text-xs" onClick={() => setAddingMovement(true)}>
-              <ArrowLeftRight size={14}/>Ingreso / Egreso
-            </button>
-            <button type="button" className="primary py-1.5 text-xs" onClick={() => setClosingCash(true)}>
-              <Lock size={14}/>Cerrar caja del día
-            </button>
-          </div>
-        </section>
-      ) : (
-        <section aria-label="Caja diaria cerrada"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-          <div>
-            <p className="font-semibold text-slate-900">Caja diaria cerrada</p>
-            <p className="text-xs text-slate-600">
-              Abrí una nueva jornada con el fondo inicial de efectivo para controlar ingresos, egresos y el cierre diario.
-            </p>
-          </div>
-          <button type="button" className="primary py-1.5 text-xs" onClick={() => setOpeningCash(true)}>
-            <Unlock size={14}/>Abrir caja del día
+      {/* Aviso compacto solo si la caja de hoy no está abierta (en las vistas fuera de Caja) */}
+      {tab !== "caja" && (!openSession || openSession.is_previous_day) && (
+        <section aria-label="Aviso de caja diaria"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-sm">
+          <p className="text-xs text-amber-950">
+            {openSession?.is_previous_day
+              ? `Quedó abierta la caja del ${shortDate(openSession.business_date)}. Cerrala antes de abrir la jornada de hoy.`
+              : "La caja de hoy todavía está cerrada. Abrila para llevar el registro de ingresos y egresos del día."}
+          </p>
+          <button type="button" className="primary py-1 text-xs"
+            onClick={() => openSession?.is_previous_day ? setClosingCash(true) : setOpeningCash(true)}>
+            {openSession?.is_previous_day
+              ? <><Lock size={13}/>Cerrar caja pendiente</>
+              : <><Unlock size={13}/>Abrir caja de hoy</>}
           </button>
         </section>
       )}
 
-      {/* KPIs */}
-      <div className="my-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* APARTADO DEDICADO DE CAJA */}
+      {tab === "caja" && (
+        <div className="mt-5">
+          <CashRegisterPanel
+            openSession={openSession}
+            cashSessions={cashSessions}
+            payments={payments}
+            onOpenCash={() => setOpeningCash(true)}
+            onAddMovement={() => setAddingMovement(true)}
+            onCloseCash={() => setClosingCash(true)}
+            onViewSession={id => setViewingSessionId(id)}
+          />
+        </div>
+      )}
+
+      {/* KPIs operativos para Comandas / Ventas / Cobros */}
+      {tab !== "caja" && <div className="my-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Cobrado hoy (neto)</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{ars(collectedToday)}</p>
@@ -380,10 +370,10 @@ export default function BillingPage({
           <p className="text-xs font-medium text-slate-500">Señas y saldos a favor</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{ars(availableCreditTotal)}</p>
         </div>
-      </div>
+      </div>}
 
       {/* Filtros comunes */}
-      {tab !== "sessions" && <div className="mb-4 flex flex-wrap items-center gap-3">
+      {tab !== "caja" && <div className="mb-4 flex flex-wrap items-center gap-3">
         <label className="relative w-full max-w-sm">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500"/>
           <input type="search" value={search} onChange={e => setSearch(e.target.value)}
@@ -601,157 +591,6 @@ export default function BillingPage({
               )}
             </tbody>
           </table>
-        </div>
-      )}
-
-      {/* PANEL 3: CIERRES DIARIOS Y ARQUEOS */}
-      {tab === "sessions" && (
-        <div className="space-y-5">
-          {openSession && (
-            <section className="space-y-4 rounded-xl border bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold text-slate-900">
-                    Arqueo en vivo · Jornada {shortDate(openSession.business_date)}
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    Se actualiza automáticamente con cada cobro, seña, devolución y movimiento de efectivo.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="secondary py-1.5 text-xs" onClick={() => setAddingMovement(true)}>
-                    <ArrowLeftRight size={14}/>Movimiento efectivo
-                  </button>
-                  <button type="button" className="primary py-1.5 text-xs" onClick={() => setClosingCash(true)}>
-                    <Lock size={14}/>Hacer arqueo y cerrar
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div tabIndex={0} role="region" aria-label="Desglose por medio de pago actual"
-                  className="overflow-x-auto rounded-lg border">
-                  <table className="w-full min-w-[360px] border-collapse text-left text-xs">
-                    <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
-                      <tr className="border-b">
-                        <th scope="col" className="px-3 py-2">Medio</th>
-                        <th scope="col" className="px-3 py-2 text-right">Cobros</th>
-                        <th scope="col" className="px-3 py-2 text-right">Señas</th>
-                        <th scope="col" className="px-3 py-2 text-right">Neto</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {(openSession.summary?.by_method || []).map(m => (
-                        <tr key={m.method}>
-                          <th scope="row" className="px-3 py-2 font-medium text-slate-900">{m.method}</th>
-                          <td className="px-3 py-2 text-right tabular-nums">{ars(m.payments)}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{ars(m.deposits)}</td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">{ars(m.net)}</td>
-                        </tr>
-                      ))}
-                      {!(openSession.summary?.by_method || []).length && (
-                        <tr><td colSpan={4} className="px-3 py-5 text-center text-slate-500">Todavía no hubo cobros en esta jornada.</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="space-y-2 rounded-lg border bg-slate-50/70 p-3.5 text-xs">
-                  <p className="font-semibold uppercase tracking-wide text-slate-600">
-                    Movimientos manuales de efectivo ({(openSession.movements || []).length})
-                  </p>
-                  {!(openSession.movements || []).length ? (
-                    <p className="py-3 text-slate-500">Sin retiros ni refuerzos de cambio cargados hoy.</p>
-                  ) : (
-                    <div className="divide-y rounded-lg border bg-white">
-                      {openSession.movements.map(m => (
-                        <div key={m.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                          <div className="min-w-0">
-                            <span className={`mr-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                              m.kind === "in" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
-                            }`}>
-                              {m.kind === "in" ? "Ingreso" : "Egreso"}
-                            </span>
-                            <span className="font-medium text-slate-900">{m.description}</span>
-                          </div>
-                          <strong className={`shrink-0 tabular-nums ${m.kind === "in" ? "text-emerald-700" : "text-red-700"}`}>
-                            {m.kind === "in" ? "+" : "−"}{ars(m.amount)}
-                          </strong>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
-
-          <div tabIndex={0} role="region" aria-label="Historial de cierres diarios"
-            className="overflow-x-auto rounded-xl border bg-white">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
-                <tr className="border-b">
-                  <th scope="col" className="px-4 py-3">Jornada</th>
-                  <th scope="col" className="px-4 py-3">Apertura / Cierre</th>
-                  <th scope="col" className="px-4 py-3 text-right">Fondo</th>
-                  <th scope="col" className="px-4 py-3 text-right">Ef. esperado</th>
-                  <th scope="col" className="px-4 py-3 text-right">Ef. contado</th>
-                  <th scope="col" className="px-4 py-3 text-right">Otros medios</th>
-                  <th scope="col" className="px-4 py-3">Estado / Dif.</th>
-                  <th scope="col" className="px-4 py-3 text-right">Resumen</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {cashSessions.map(s => {
-                  const [badgeLabel, badgeCls] = s.status === "open"
-                    ? ["Abierta", "bg-emerald-100 text-emerald-800"]
-                    : diffMeta(s.difference)
-                  return (
-                    <tr key={s.id} className="hover:bg-slate-50/70">
-                      <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
-                        {shortDate(s.business_date)}
-                        <p className="text-xs font-normal text-slate-500">{s.branch_name}</p>
-                      </th>
-                      <td className="px-4 py-3 text-xs text-slate-600">
-                        <p>Abrió: {formatDateTime(s.opened_at)} ({s.opened_by_name})</p>
-                        {s.closed_at && <p>Cerró: {formatDateTime(s.closed_at)} ({s.closed_by_name})</p>}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{ars(s.opening_amount)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{ars(s.expected_cash)}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
-                        {s.counted_cash != null ? ars(s.counted_cash) : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{ars(s.expected_non_cash)}</td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span className={"inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold " + badgeCls}>
-                          {badgeLabel}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button type="button" className="secondary py-1 text-xs"
-                            onClick={() => setViewingSessionId(s.id)}>
-                            Ver
-                          </button>
-                          <button type="button" aria-label={"Imprimir cierre " + s.business_date}
-                            className="secondary p-1.5 text-xs" onClick={() => printCashCloseReport(s)}>
-                            <Printer size={14}/>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-                {!cashSessions.length && (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-slate-600">
-                      Todavía no hay jornadas de caja registradas.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
 

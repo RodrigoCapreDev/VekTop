@@ -41,7 +41,7 @@ function App() {
         <Route path="/caja" element={!mine
           ? <BillingDirectory account={account}/>
           : <Navigate to={home} replace/>}/>
-        <Route path="/facturacion" element={<Navigate to="/caja?vista=open" replace/>}/>
+        <Route path="/facturacion" element={<Navigate to="/caja?vista=caja" replace/>}/>
         <Route path="/catalogo" element={!mine
           ? <CatalogPage account={account}/>
           : <Navigate to={home} replace/>}/>
