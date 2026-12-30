@@ -1,6 +1,6 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
-import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings, Activity } from "lucide-react"
+import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings, Activity, Users } from "lucide-react"
 import { clinic } from "../../data/mockData"
 import BrandLogo from "../Brand"
 
@@ -14,7 +14,13 @@ export function Brand() {
 
 export default function Sidebar({ close, mine, account, logout }) {
   const sections = [
-    { title: "Atención", links: [["/pacientes", PawPrint, "Pacientes"]] },
+    {
+      title: "Atención",
+      links: [
+        ["/pacientes", PawPrint, "Pacientes"],
+        ["/clientes", Users, "Clientes"],
+      ],
+    },
     { title: "Quirófano", links: [["/quirofano", Activity, "Quirófano"]] },
     { title: "Agenda", links: mine ? [["/mis-turnos", CalendarCheck, "Mis turnos"]] : [
       ["/agenda", CalendarDays, "Agenda general"],

@@ -30,7 +30,7 @@ export default function Features() {
             </div>
             <h2 className="text-headline-md">Control multi-sucursal</h2>
             <p className="text-body-md text-on-surface-variant text-pretty">
-              Cambiá de sede desde la barra lateral con historiales unificados de tutores y pacientes en toda tu red clínica.
+              Cambiá de sede desde la barra lateral con historiales unificados de clientes y pacientes en toda tu red clínica.
             </p>
           </article>
         </div>

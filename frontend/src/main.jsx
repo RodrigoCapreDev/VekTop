@@ -10,6 +10,7 @@ import TvPage from "./pages/TvPage"
 import ClinicPage from "./pages/ClinicPage"
 import ClinicSettings from "./pages/ClinicSettings"
 import PatientDirectory from "./pages/PatientDirectory"
+import ClientDirectory from "./pages/ClientDirectory"
 import ScheduleDirectory from "./pages/ScheduleDirectory"
 import SurgeryDirectory from "./pages/SurgeryDirectory"
 import { useSession } from "./useSession"
@@ -34,6 +35,7 @@ function App() {
           ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
           : <Navigate to={home} replace/>}/>
         <Route path="/pacientes/:id?" element={<PatientDirectory account={account}/>}/>
+        <Route path="/clientes/:id?" element={<ClientDirectory/>}/>
         <Route path="/quirofano" element={account ? <SurgeryDirectory account={account}/> : null}/>
         <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
         <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>

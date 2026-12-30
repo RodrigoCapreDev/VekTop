@@ -49,7 +49,7 @@ export default function GlobalSearch() {
     setLoading(true)
     const timer = setTimeout(() => {
       const qs = encodeURIComponent(trimmed)
-      Promise.all([api("patients?q=" + qs), api("owners?q=" + qs)])
+      Promise.all([api("patients?q=" + qs), api("clients?q=" + qs)])
         .then(([pets, owners]) => {
           if (active) {
             setResults({ pets: pets.slice(0, 6), owners: owners.slice(0, 4) })
@@ -79,7 +79,7 @@ export default function GlobalSearch() {
     ...results.owners.map(o => ({
       kind: "owner",
       key: "owner-" + o.id,
-      to: "/pacientes?q=" + encodeURIComponent(o.full_name),
+      to: "/clientes/" + o.id,
       data: o,
     })),
   ]
@@ -119,7 +119,7 @@ export default function GlobalSearch() {
           ref={inputRef}
           type="search"
           role="combobox"
-          aria-label="Buscar paciente o tutor"
+          aria-label="Buscar paciente o cliente"
           aria-autocomplete="list"
           aria-expanded={showDropdown}
           aria-controls={listId}
@@ -127,7 +127,7 @@ export default function GlobalSearch() {
           onFocus={() => setOpen(true)}
           onChange={e => { setQuery(e.target.value); setOpen(true) }}
           onKeyDown={handleKeyDown}
-          placeholder="Buscar mascota, tutor, teléfono o ficha… (Ctrl+K)"
+          placeholder="Buscar mascota, cliente, teléfono, DNI o ficha… (Ctrl+K)"
           className="field mt-0 pl-9 pr-9"
         />
         {query && (
@@ -152,13 +152,20 @@ export default function GlobalSearch() {
           {loading && <p className="px-3 py-2 text-xs text-slate-500">Buscando…</p>}
           {!loading && !flatItems.length && (
             <div className="px-3 py-3 text-xs text-slate-600">
-              No encontramos mascotas ni tutores con «{trimmed}».
+              No encontramos mascotas ni clientes con «{trimmed}».
               <button
                 type="button"
                 className="ml-2 font-medium text-teal-700 hover:underline"
                 onClick={() => { setOpen(false); navigate("/pacientes") }}
               >
                 Ir a Pacientes
+              </button>
+              <button
+                type="button"
+                className="ml-2 font-medium text-teal-700 hover:underline"
+                onClick={() => { setOpen(false); navigate("/clientes") }}
+              >
+                Ir a Clientes
               </button>
             </div>
           )}
@@ -195,7 +202,7 @@ export default function GlobalSearch() {
                         )}
                       </div>
                       <p className="truncate text-xs text-slate-600">
-                        {[p.species, p.breed].filter(Boolean).join(" · ")} · Tutor: {p.owner.full_name} ({p.owner.phone})
+                        {[p.species, p.breed].filter(Boolean).join(" · ")} · Cliente: {p.owner.full_name} ({p.owner.phone})
                       </p>
                     </div>
                   </button>
@@ -207,11 +214,16 @@ export default function GlobalSearch() {
           {!loading && !!results.owners.length && (
             <div className={results.pets.length ? "mt-1 border-t pt-1" : ""}>
               <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Tutores
+                Clientes
               </p>
               {results.owners.map((o, idx) => {
                 const flatIdx = results.pets.length + idx
                 const selected = flatIdx === activeIndex
+                const petsLabel = o.pets_count === 0
+                  ? "Mostrador"
+                  : o.pets_count === 1
+                    ? "1 mascota"
+                    : `${o.pets_count} mascotas`
                 return (
                   <button
                     key={o.id}
@@ -228,9 +240,14 @@ export default function GlobalSearch() {
                       <User size={16}/>
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{o.full_name}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{o.full_name}</span>
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                          {petsLabel}
+                        </span>
+                      </div>
                       <p className="truncate text-xs text-slate-600">
-                        {[o.phone, o.email].filter(Boolean).join(" · ")}
+                        {[o.phone, o.document ? "DNI " + o.document : "", o.email].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                   </button>

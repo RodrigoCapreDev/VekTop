@@ -28,7 +28,7 @@ export const patientFixtures = [
 ].map((p,i) => {
   const number = p.owner === "Lucía Fernández" ? 0 : i
   return { visits: [], ...p, record: "HC-" + (1084+i), phone: "+54 9 11 5550 " + (1100+number),
-    email: number ? "tutor" + number + "@example.com" : "lucia.fernandez@example.com" }
+    email: number ? "cliente" + number + "@example.com" : "lucia.fernandez@example.com" }
 })
 
 export function summary(patient, items) {

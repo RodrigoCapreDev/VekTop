@@ -127,7 +127,7 @@ export default function AppointmentModal({
         const ownerName = (fields.owner || "").trim()
         const phone = (fields.phone || "").trim()
         if (!petName || !ownerName || !phone) {
-          setError("Completá tutor, teléfono y mascota para el alta rápida.")
+          setError("Completá cliente, teléfono y mascota para el alta rápida.")
           return
         }
         body.quick_pet = {
@@ -170,7 +170,7 @@ export default function AppointmentModal({
             </h2>
             <p className="truncate text-xs text-slate-600">
               {details
-                ? item.species + " · Tutor: " + item.owner
+                ? item.species + " · Cliente: " + item.owner
                 : selectedPatient
                   ? selectedPatient.pet + " · " + selectedPatient.owner
                   : "Seleccioná un paciente o registrá un alta rápida"}
@@ -227,7 +227,7 @@ export default function AppointmentModal({
           </> : <>
             {!patientId && !reschedule && <div className="grid gap-3">
               <div className="flex items-center justify-between font-medium">
-                <span>Paciente y tutor</span>
+                <span>Paciente y cliente</span>
                 <button type="button" className="text-teal-700 hover:underline"
                   onClick={() => setQuick(!quick)}>
                   {quick ? "Elegir existente" : "+ Alta rápida"}
@@ -235,7 +235,7 @@ export default function AppointmentModal({
               </div>
               {quick ? <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor={idPrefix + "-owner"} className="block font-medium">Tutor</label>
+                  <label htmlFor={idPrefix + "-owner"} className="block font-medium">Cliente</label>
                   <input id={idPrefix + "-owner"} required name="owner" className="field" pattern=".*\S.*"/>
                 </div>
                 <div>
@@ -261,7 +261,7 @@ export default function AppointmentModal({
                   </select>
                 ) : (
                   <p className="rounded-lg border bg-amber-50 p-3 text-xs text-amber-900">
-                    Todavía no hay pacientes registrados. Usá <strong>+ Alta rápida</strong> para crear el tutor y la mascota junto con el turno.
+                    Todavía no hay pacientes registrados. Usá <strong>+ Alta rápida</strong> para crear el cliente y la mascota junto con el turno.
                   </p>
                 )}
               </div>}
@@ -323,7 +323,7 @@ export default function AppointmentModal({
             <textarea id={idPrefix + "-notes"} name="notes" rows={3} value={notes}
               onChange={e => setNotes(e.target.value)}
               className="field mt-2 min-h-20 resize-y rounded-lg"
-              placeholder="Ej. El tutor va a traer los estudios anteriores."/>
+              placeholder="Ej. El cliente va a traer los estudios anteriores."/>
             <p className="mt-1.5 text-xs text-slate-600">Solo para el equipo clínico y recepción.</p>
           </div>
 
@@ -331,6 +331,9 @@ export default function AppointmentModal({
             <Link className="flex items-center gap-1 hover:underline" to={"/pacientes/" + item.patientId}>
               Ver ficha del paciente <ArrowUpRight size={14}/>
             </Link>
+            {item.ownerId && <Link className="flex items-center gap-1 hover:underline" to={"/clientes/" + item.ownerId}>
+              Ver ficha del cliente <ArrowUpRight size={14}/>
+            </Link>}
             {item.surgeryId && <Link className="flex items-center gap-1 hover:underline" to="/quirofano">
               Ver en Quirófano <ArrowUpRight size={14}/>
             </Link>}

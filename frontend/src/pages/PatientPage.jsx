@@ -150,7 +150,10 @@ function Profile({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t bg-slate-50 px-5 py-3 text-xs text-slate-700 sm:px-6">
         <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
           <User size={14} className="text-teal-700"/>
-          Tutor: {p.owner}
+          Cliente:
+          <Link to={"/clientes/" + p.ownerId} className="text-teal-800 hover:underline">
+            {p.owner}
+          </Link>
           {p.ownerDocument && <span className="font-normal text-slate-500">· DNI {p.ownerDocument}</span>}
         </span>
         {p.phone && (
@@ -286,7 +289,7 @@ function Profile({
         {failure && <p role="alert" className="text-red-700">{failure}</p>}
         {archive && (
           <button type="button" disabled={saving} className="secondary text-red-700" onClick={() => {
-            if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el tutor.")) run(archive)
+            if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el cliente.")) run(archive)
           }}>Archivar paciente</button>
         )}
       </aside>

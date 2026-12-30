@@ -264,8 +264,11 @@ export default function SurgeryModal({
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs font-medium text-slate-500">Tutor responsable</p>
-              <p className="font-semibold text-slate-900">{surgery.owner_name}</p>
+              <p className="text-xs font-medium text-slate-500">Cliente responsable</p>
+              <Link to={"/clientes/" + surgery.owner_id} onClick={() => ref.current.close()}
+                className="block font-semibold text-teal-800 hover:underline">
+                {surgery.owner_name}
+              </Link>
               {surgery.owner_phone && (
                 <a href={"https://wa.me/" + surgery.owner_phone.replace(/\D/g, "")} target="_blank" rel="noreferrer"
                   className="inline-flex items-center gap-1 text-xs text-teal-700 hover:underline">

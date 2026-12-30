@@ -22,7 +22,7 @@ export default function HowItWorks() {
             <span className="font-mono text-mono-sm text-primary">Paso 2</span>
             <h3 className="text-title-md">Cargás turnos en segundos</h3>
             <p className="text-body-sm text-on-surface-variant text-pretty">
-              Buscás al tutor o paciente al instante, o usás Alta rápida sin salir de la grilla.
+              Buscás al cliente o paciente al instante, o usás Alta rápida sin salir de la grilla.
             </p>
           </div>
           <div className="h-full p-gutter-xl rounded-md bg-surface-container-low border flex flex-col gap-gutter-sm">

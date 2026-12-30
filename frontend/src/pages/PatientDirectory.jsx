@@ -30,6 +30,8 @@ function payload(p, previous) {
     if (p.owner !== previous?.owner) changes.full_name = p.owner
     if (p.phone !== previous?.phone) changes.phone = p.phone
     if (p.email !== previous?.email) changes.email = p.email
+    const nextDoc = (p.document ?? "").trim()
+    if (nextDoc !== (previous?.ownerDocument ?? "")) changes.document = nextDoc
     if (Object.keys(changes).length) data.owner = changes
   }
   return data
@@ -47,7 +49,7 @@ export default function PatientDirectory({ account }) {
 
   useEffect(() => {
     let active = true
-    Promise.all([api("patients"), api("owners"), api("veterinarians"), api("shifts"), api("rooms")]).then(
+    Promise.all([api("patients"), api("clients"), api("veterinarians"), api("shifts"), api("rooms")]).then(
       ([rows, owners, vets, shifts, rooms]) => {
         if (active) setDirectory({ patients: rows.map(profile), owners, vets, shifts, rooms })
       }
@@ -83,7 +85,9 @@ export default function PatientDirectory({ account }) {
     const saved = profile(row)
     setDirectory(current => {
       const patients = current.patients.filter(p => p.id !== saved.id).map(p =>
-        p.ownerId === saved.ownerId ? { ...p, owner: saved.owner, phone: saved.phone, email: saved.email } : p)
+        p.ownerId === saved.ownerId
+          ? { ...p, owner: saved.owner, phone: saved.phone, email: saved.email, ownerDocument: saved.ownerDocument }
+          : p)
       const owners = current.owners.filter(o => o.id !== saved.ownerId)
       return {
         ...current,

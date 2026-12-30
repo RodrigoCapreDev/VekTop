@@ -16,7 +16,7 @@ export default function AppointmentCard({ item, compact, onSelect }) {
         <span className="rounded bg-slate-100 px-1 text-slate-600">{item.species}</span>
         {onSelect && item.notes?.trim() && <StickyNote size={15} aria-label="Tiene notas internas" className="ml-auto shrink-0 text-teal-700"/>}
       </div>
-      {!compact && <div className="mt-1 truncate text-slate-600">Tutor: {item.owner}</div>}
+      {!compact && <div className="mt-1 truncate text-slate-600">Cliente: {item.owner}</div>}
       <div className="mt-1 truncate text-slate-600">{item.reason}</div>
       {onSelect && <div className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5 text-[11px] text-slate-500">
         <span className="truncate">{item.room}</span>

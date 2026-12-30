@@ -34,7 +34,7 @@ export default function PatientsPage({ patients, update, owners }) {
     <div className="my-5 flex flex-wrap items-center gap-3">
       <label className="relative w-full max-w-md">
         <Search size={16} className="absolute left-3 top-3 text-slate-500"/>
-        <input className="field mt-0 pl-9" type="search" placeholder="Buscar por mascota, tutor o teléfono"
+        <input className="field mt-0 pl-9" type="search" placeholder="Buscar por mascota, cliente o teléfono"
           aria-label="Buscar paciente" value={search} onChange={e => {
             setSearch(e.target.value)
             if (searchParams.has("q")) setSearchParams({}, { replace: true })
@@ -49,7 +49,7 @@ export default function PatientsPage({ patients, update, owners }) {
     </div>
     <div className="rounded-lg border text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
-        {["Mascota","Edad / Peso","Tutor","Ficha","Alerta","Perfil"].map(s => <span key={s}>{s}</span>)}
+        {["Mascota","Edad / Peso","Cliente","Ficha","Alerta","Perfil"].map(s => <span key={s}>{s}</span>)}
       </div>
       {rows.map(p => {
         const Icon = p.species === "Gato" ? Cat : Dog
@@ -60,7 +60,12 @@ export default function PatientsPage({ patients, update, owners }) {
               <p className="truncate text-xs text-slate-600">{[p.species,p.breed].filter(Boolean).join(" · ")}</p></div>
           </div>
           <span>{ageWeight(p)}</span>
-          <div className="truncate pr-2">{p.owner}<p className="text-xs text-slate-600">{p.phone || "Sin teléfono"}</p></div>
+          <div className="truncate pr-2">
+            <Link to={"/clientes/" + p.ownerId} className="font-medium text-slate-900 hover:text-teal-700 hover:underline">
+              {p.owner}
+            </Link>
+            <p className="text-xs text-slate-600">{p.phone || "Sin teléfono"}</p>
+          </div>
           <span>{p.record}</span>
           <span className="truncate pr-3 text-amber-800" title={p.alert}>{p.alert || "—"}</span>
           <Link to={"/pacientes/" + p.id} className="flex items-center gap-1 font-medium text-teal-700">Ver perfil <ArrowRight size={15}/></Link>

@@ -14,7 +14,7 @@ export default function AgendaPreview({ onDemo }) {
       <div className="hidden w-48 shrink-0 space-y-5 border-r bg-slate-50 p-4 lg:block">
         <BrandLogo variant="horizontal" lazy className="h-8 w-auto" />
         <p className="mt-4 flex gap-2 rounded bg-teal-50 p-2 text-teal-700"><CalendarDays size={16}/>Agenda</p>
-        <p className="flex gap-2 px-2"><Users size={16}/>Tutores</p>
+        <p className="flex gap-2 px-2"><Users size={16}/>Clientes</p>
         <p className="flex gap-2 px-2"><Bell size={16}/>Recordatorios</p>
       </div>
       <div className="min-w-0 flex-1">

@@ -233,7 +233,7 @@ function EvolutionModal({
             <label htmlFor={idPrefix + "-history"} className="block font-medium">Anamnesis y antecedentes</label>
             <textarea id={idPrefix + "-history"} name="history" rows={2}
               defaultValue={existingNote?.history || ""}
-              placeholder="Qué refiere el tutor, evolución de síntomas, apetito, dieta, hábitos…"
+              placeholder="Qué refiere el cliente, evolución de síntomas, apetito, dieta, hábitos…"
               className="field resize-y"/>
           </div>
 
@@ -266,7 +266,7 @@ function EvolutionModal({
             <label htmlFor={idPrefix + "-treat"} className="block font-medium">Tratamiento e indicaciones</label>
             <textarea id={idPrefix + "-treat"} name="treatment" rows={3}
               defaultValue={existingNote?.treatment || ""}
-              placeholder="Medicación aplicada en consultorio, receta, dosis, pautas al tutor y próximo control…"
+              placeholder="Medicación aplicada en consultorio, receta, dosis, pautas al cliente y próximo control…"
               className="field resize-y"/>
           </div>
         </div>
