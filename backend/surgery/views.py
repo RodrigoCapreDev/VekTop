@@ -61,7 +61,12 @@ def ensure_surgery_encounter(clinic, surgery):
     )
     ServiceOrder.objects.get_or_create(
         encounter=encounter,
-        defaults={"clinic": clinic, "status": "open", "currency": "ARS"},
+        defaults={
+            "clinic": clinic,
+            "owner": encounter.owner,
+            "status": "open",
+            "currency": "ARS",
+        },
     )
     return encounter
 

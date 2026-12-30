@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from accounts.models import User, Veterinarian
 from appointments.models import Appointment, Room, Shift
-from billing.models import Payment, ServiceOrder
+from billing.models import Allocation, InternalDocument, OrderLine, Payment, ServiceOrder
 from catalog.models import Estimate, EstimateLine, Item
 from clinical.models import ClinicalNote, Encounter
 from clinics.models import Branch, Clinic
@@ -191,6 +191,26 @@ class Command(BaseCommand):
                 "current_price": Decimal("25000.00"),
             },
         )
+        extra_items = {}
+        for code, name, kind, unit, price in [
+            ("CON-GEN", "Consulta clínica general", "service", "consulta", Decimal("22000.00")),
+            ("ECO-ABD", "Ecografía abdominal", "service", "estudio", Decimal("34000.00")),
+            ("VAC-ANT", "Vacuna antirrábica anual", "supply", "dosis", Decimal("18000.00")),
+            ("MED-PIP", "Pipeta antiparasitaria externa", "product", "unidad", Decimal("14500.00")),
+            ("MED-ANT", "Antiparasitario interno comprimidos", "product", "caja", Decimal("9800.00")),
+            ("MED-CLO", "Shampoo medicado clorhexidina 2 %", "product", "frasco", Decimal("16500.00")),
+            ("ALI-REN", "Alimento terapéutico renal 2 kg", "product", "bolsa", Decimal("32000.00")),
+        ]:
+            extra_items[code], _ = Item.objects.get_or_create(
+                clinic=clinic,
+                code=code,
+                defaults={
+                    "name": name,
+                    "kind": kind,
+                    "unit": unit,
+                    "current_price": price,
+                },
+            )
 
         # Clientes y pacientes realistas (con múltiples mascotas por cliente, clientes de mostrador y alertas).
         species_map = {}
@@ -414,7 +434,7 @@ class Command(BaseCommand):
                 status="closed",
             )
             ServiceOrder.objects.create(
-                clinic=clinic, encounter=enc1, status="open", currency="ARS"
+                clinic=clinic, encounter=enc1, owner=enc1.owner, status="open", currency="ARS"
             )
             SurgeryReport.objects.create(
                 clinic=clinic,
@@ -611,7 +631,9 @@ class Command(BaseCommand):
                 kind="consultation",
                 status="closed",
             )
-            ServiceOrder.objects.create(clinic=clinic, encounter=e_milo_now, status="open", currency="ARS")
+            ServiceOrder.objects.create(
+                clinic=clinic, encounter=e_milo_now, owner=e_milo_now.owner, status="open", currency="ARS"
+            )
             ClinicalNote.objects.create(
                 clinic=clinic,
                 encounter=e_milo_now,
@@ -640,7 +662,9 @@ class Command(BaseCommand):
                 kind="consultation",
                 status="closed",
             )
-            ServiceOrder.objects.create(clinic=clinic, encounter=e_milo_derm, status="open", currency="ARS")
+            ServiceOrder.objects.create(
+                clinic=clinic, encounter=e_milo_derm, owner=e_milo_derm.owner, status="open", currency="ARS"
+            )
             ClinicalNote.objects.create(
                 clinic=clinic,
                 encounter=e_milo_derm,
@@ -685,7 +709,9 @@ class Command(BaseCommand):
                 kind="consultation",
                 status="closed",
             )
-            ServiceOrder.objects.create(clinic=clinic, encounter=e_milo_prev, status="open", currency="ARS")
+            ServiceOrder.objects.create(
+                clinic=clinic, encounter=e_milo_prev, owner=e_milo_prev.owner, status="open", currency="ARS"
+            )
             ClinicalNote.objects.create(
                 clinic=clinic,
                 encounter=e_milo_prev,
@@ -715,7 +741,9 @@ class Command(BaseCommand):
                 kind="consultation",
                 status="closed",
             )
-            ServiceOrder.objects.create(clinic=clinic, encounter=e_rocco, status="open", currency="ARS")
+            ServiceOrder.objects.create(
+                clinic=clinic, encounter=e_rocco, owner=e_rocco.owner, status="open", currency="ARS"
+            )
             ClinicalNote.objects.create(
                 clinic=clinic,
                 encounter=e_rocco,
@@ -745,7 +773,9 @@ class Command(BaseCommand):
                 kind="consultation",
                 status="closed",
             )
-            ServiceOrder.objects.create(clinic=clinic, encounter=e_toby, status="open", currency="ARS")
+            ServiceOrder.objects.create(
+                clinic=clinic, encounter=e_toby, owner=e_toby.owner, status="open", currency="ARS"
+            )
             ClinicalNote.objects.create(
                 clinic=clinic,
                 encounter=e_toby,
@@ -761,5 +791,248 @@ class Command(BaseCommand):
                 treatment="Indicación de electrocardiograma previo a limpieza dental con anestesia inhalatoria.",
                 signed_at=d_toby + timedelta(minutes=35),
             )
+
+        # Comandas, ventas de mostrador, cobros e imputaciones de ejemplo.
+        if not OrderLine.objects.filter(clinic=clinic).exists():
+            now_ts = timezone.now()
+
+            # 1) Venta de mostrador saldada para Roberto Paz (cliente sin mascotas) + Comprobante X.
+            o_roberto = ServiceOrder.objects.create(
+                clinic=clinic,
+                owner=owners["Roberto Paz"],
+                encounter=None,
+                status="closed",
+                currency="ARS",
+                closed_at=now_ts - timedelta(hours=3),
+                closed_by=users["recepcion"],
+            )
+            OrderLine.objects.create(
+                clinic=clinic,
+                order=o_roberto,
+                item=extra_items["MED-PIP"],
+                description=extra_items["MED-PIP"].name,
+                quantity=Decimal("2"),
+                unit_price=extra_items["MED-PIP"].current_price,
+                added_by=users["recepcion"],
+            )
+            OrderLine.objects.create(
+                clinic=clinic,
+                order=o_roberto,
+                item=extra_items["MED-ANT"],
+                description=extra_items["MED-ANT"].name,
+                quantity=Decimal("1"),
+                unit_price=extra_items["MED-ANT"].current_price,
+                added_by=users["recepcion"],
+            )
+            p_roberto = Payment.objects.create(
+                clinic=clinic,
+                owner=owners["Roberto Paz"],
+                estimate=None,
+                kind="payment",
+                paid_at=now_ts - timedelta(hours=3),
+                method="Transferencia",
+                currency="ARS",
+                amount=Decimal("38800.00"),
+                reference="MP-44021",
+                received_by=users["recepcion"],
+            )
+            Allocation.objects.create(
+                clinic=clinic,
+                payment=p_roberto,
+                order=o_roberto,
+                amount=Decimal("38800.00"),
+                applied_at=now_ts - timedelta(hours=3),
+            )
+            InternalDocument.objects.create(
+                clinic=clinic,
+                order=o_roberto,
+                series="X-0001",
+                number="00000001",
+                issued_at=now_ts - timedelta(hours=3),
+                recipient=owners["Roberto Paz"].full_name,
+                total=Decimal("38800.00"),
+                status="issued",
+            )
+
+            # 2) Venta de mostrador abierta con pago parcial para Mariana Costa (cliente sin mascotas).
+            o_mariana = ServiceOrder.objects.create(
+                clinic=clinic,
+                owner=owners["Mariana Costa"],
+                encounter=None,
+                status="closed",
+                currency="ARS",
+                closed_at=now_ts - timedelta(hours=1),
+                closed_by=users["recepcion"],
+            )
+            OrderLine.objects.create(
+                clinic=clinic,
+                order=o_mariana,
+                item=extra_items["ALI-REN"],
+                description=extra_items["ALI-REN"].name,
+                quantity=Decimal("1"),
+                unit_price=extra_items["ALI-REN"].current_price,
+                added_by=users["recepcion"],
+            )
+            OrderLine.objects.create(
+                clinic=clinic,
+                order=o_mariana,
+                item=extra_items["MED-CLO"],
+                description=extra_items["MED-CLO"].name,
+                quantity=Decimal("1"),
+                unit_price=extra_items["MED-CLO"].current_price,
+                added_by=users["recepcion"],
+            )
+            p_mariana = Payment.objects.create(
+                clinic=clinic,
+                owner=owners["Mariana Costa"],
+                estimate=None,
+                kind="payment",
+                paid_at=now_ts - timedelta(hours=1),
+                method="Efectivo",
+                currency="ARS",
+                amount=Decimal("20000.00"),
+                reference="CAJA-102",
+                received_by=users["recepcion"],
+            )
+            Allocation.objects.create(
+                clinic=clinic,
+                payment=p_mariana,
+                order=o_mariana,
+                amount=Decimal("20000.00"),
+                applied_at=now_ts - timedelta(hours=1),
+            )
+
+            # 3) Comanda de consulta reciente de Milo (saldada + Comprobante X).
+            milo_order = (
+                ServiceOrder.objects.filter(
+                    clinic=clinic, encounter__pet=pets["Milo"], encounter__kind="consultation"
+                )
+                .order_by("-encounter__opened_at")
+                .first()
+            )
+            if milo_order:
+                OrderLine.objects.create(
+                    clinic=clinic,
+                    order=milo_order,
+                    item=extra_items["CON-GEN"],
+                    description=extra_items["CON-GEN"].name,
+                    quantity=Decimal("1"),
+                    unit_price=extra_items["CON-GEN"].current_price,
+                    added_by=users["valeria"],
+                )
+                OrderLine.objects.create(
+                    clinic=clinic,
+                    order=milo_order,
+                    item=extra_items["VAC-ANT"],
+                    description=extra_items["VAC-ANT"].name,
+                    quantity=Decimal("1"),
+                    unit_price=extra_items["VAC-ANT"].current_price,
+                    added_by=users["valeria"],
+                )
+                milo_order.status = "closed"
+                milo_order.closed_at = now_ts - timedelta(minutes=45)
+                milo_order.closed_by = users["recepcion"]
+                milo_order.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+                p_milo = Payment.objects.create(
+                    clinic=clinic,
+                    owner=milo_order.owner,
+                    estimate=None,
+                    kind="payment",
+                    paid_at=now_ts - timedelta(minutes=45),
+                    method="Débito",
+                    currency="ARS",
+                    amount=Decimal("40000.00"),
+                    reference="POS-9914",
+                    received_by=users["recepcion"],
+                )
+                Allocation.objects.create(
+                    clinic=clinic,
+                    payment=p_milo,
+                    order=milo_order,
+                    amount=Decimal("40000.00"),
+                    applied_at=now_ts - timedelta(minutes=45),
+                )
+                InternalDocument.objects.create(
+                    clinic=clinic,
+                    order=milo_order,
+                    series="X-0001",
+                    number="00000002",
+                    issued_at=now_ts - timedelta(minutes=45),
+                    recipient=milo_order.owner.full_name,
+                    total=Decimal("40000.00"),
+                    status="issued",
+                )
+
+            # 4) Comanda abierta de control de Toby con consumos pendientes de cierre/cobro.
+            toby_order = (
+                ServiceOrder.objects.filter(
+                    clinic=clinic, encounter__pet=pets["Toby"], encounter__kind="consultation"
+                )
+                .order_by("-encounter__opened_at")
+                .first()
+            )
+            if toby_order:
+                OrderLine.objects.create(
+                    clinic=clinic,
+                    order=toby_order,
+                    item=extra_items["CON-GEN"],
+                    description=extra_items["CON-GEN"].name,
+                    quantity=Decimal("1"),
+                    unit_price=extra_items["CON-GEN"].current_price,
+                    added_by=users["sofia"],
+                )
+                OrderLine.objects.create(
+                    clinic=clinic,
+                    order=toby_order,
+                    item=extra_items["ECO-ABD"],
+                    description=extra_items["ECO-ABD"].name,
+                    quantity=Decimal("1"),
+                    unit_price=extra_items["ECO-ABD"].current_price,
+                    added_by=users["sofia"],
+                )
+
+            # 5) Comanda quirúrgica de Simón: $190.000 con seña de $50.000 ya aplicada y $140.000 pendientes!
+            simon_order = (
+                ServiceOrder.objects.filter(
+                    clinic=clinic, encounter__pet=pets["Simón"], encounter__kind="surgery"
+                )
+                .order_by("-encounter__opened_at")
+                .first()
+            )
+            if simon_order:
+                qx_trau = Item.objects.get(clinic=clinic, code="QX-TRAU")
+                OrderLine.objects.create(
+                    clinic=clinic,
+                    order=simon_order,
+                    item=qx_trau,
+                    description="Osteosíntesis / cirugía traumatológica",
+                    quantity=Decimal("1"),
+                    unit_price=Decimal("165000.00"),
+                    added_by=users["martin"],
+                )
+                OrderLine.objects.create(
+                    clinic=clinic,
+                    order=simon_order,
+                    item=ins_anest,
+                    description="Anestesia inhalatoria y monitoreo",
+                    quantity=Decimal("1"),
+                    unit_price=Decimal("25000.00"),
+                    added_by=users["martin"],
+                )
+                simon_order.status = "closed"
+                simon_order.closed_at = now_ts - timedelta(hours=4)
+                simon_order.closed_by = users["recepcion"]
+                simon_order.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+                simon_deposit = Payment.objects.filter(
+                    clinic=clinic, owner=simon_order.owner, kind="deposit"
+                ).first()
+                if simon_deposit:
+                    Allocation.objects.create(
+                        clinic=clinic,
+                        payment=simon_deposit,
+                        order=simon_order,
+                        amount=simon_deposit.amount,
+                        applied_at=now_ts - timedelta(hours=4),
+                    )
 
         return credentials

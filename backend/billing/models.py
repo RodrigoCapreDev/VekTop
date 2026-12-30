@@ -4,7 +4,10 @@ from clinics.models import ClinicRecord
 
 
 class ServiceOrder(ClinicRecord):
-    encounter = models.OneToOneField("clinical.Encounter", on_delete=models.PROTECT)
+    encounter = models.OneToOneField(
+        "clinical.Encounter", on_delete=models.PROTECT, null=True, blank=True
+    )
+    owner = models.ForeignKey("patients.Owner", on_delete=models.PROTECT)
     status = models.CharField(
         max_length=24,
         choices=[("open", "Abierta"), ("closed", "Cerrada"), ("void", "Anulado")],

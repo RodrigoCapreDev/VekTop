@@ -1,0 +1,740 @@
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from django.db import IntegrityError, transaction
+from django.db.models import BigIntegerField, Max
+from django.db.models.functions import Cast
+from django.utils import timezone
+from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+
+from accounts.models import AuditEvent, User
+from appointments.views import parse_uuid_param
+from catalog.models import Item
+from clinics.models import Clinic
+from patients.models import Owner
+from .models import (
+    Allocation,
+    InternalDocument,
+    OrderLine,
+    Payment,
+    Refund,
+    SalesInvoice,
+    ServiceOrder,
+)
+from .serializers import (
+    AllocateInputSerializer,
+    CloseOrderInputSerializer,
+    CounterOrderCreateSerializer,
+    InternalDocumentInputSerializer,
+    OrderLineInputSerializer,
+    PaymentCreateSerializer,
+    PaymentSerializer,
+    ReasonInputSerializer,
+    RefundInputSerializer,
+    SalesInvoiceInputSerializer,
+    ServiceOrderSerializer,
+    order_allocated,
+    order_balance,
+    order_surgery,
+    order_total,
+    payment_available,
+    round_money,
+)
+
+UUID_REGEX = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+INTERNAL_DOC_SERIES = "X-0001"
+
+
+def require_cashier(user):
+    if user.role not in (User.Role.ADMIN, User.Role.RECEPTIONIST):
+        raise PermissionDenied("Solo recepción o administración pueden operar en caja.")
+
+
+def require_admin(user):
+    if user.role != User.Role.ADMIN:
+        raise PermissionDenied("Solo administración puede autorizar esta operación.")
+
+
+def clinic_today(clinic):
+    return timezone.now().astimezone(ZoneInfo(clinic.timezone)).date()
+
+
+def create_order_line(clinic, order, line_data, actor):
+    try:
+        item = Item.objects.get(pk=line_data["item_id"], clinic=clinic, active=True)
+    except Item.DoesNotExist:
+        raise serializers.ValidationError("El ítem seleccionado no está disponible en el catálogo.")
+    description = (line_data.get("description") or "").strip() or item.name
+    unit_price = (
+        line_data["unit_price"] if line_data.get("unit_price") is not None else item.current_price
+    )
+    return OrderLine.objects.create(
+        clinic=clinic,
+        order=order,
+        item=item,
+        description=description,
+        quantity=line_data["quantity"],
+        unit_price=round_money(unit_price),
+        added_by=actor,
+    )
+
+
+def allocate_payment_to_order(clinic, payment, order, amount, actor):
+    if order.clinic_id != payment.clinic_id:
+        raise serializers.ValidationError("El pago y la comanda pertenecen a clínicas distintas.")
+    if order.owner_id != payment.owner_id:
+        raise serializers.ValidationError("El pago corresponde a otro cliente.")
+    if order.currency != payment.currency:
+        raise serializers.ValidationError("La moneda del pago no coincide con la de la comanda.")
+    if order.status == "void":
+        raise serializers.ValidationError("No se puede imputar un pago a una comanda anulada.")
+
+    if payment.kind == "deposit":
+        if not payment.estimate_id:
+            raise serializers.ValidationError("La seña no tiene presupuesto asociado.")
+        if (
+            not order.encounter_id
+            or order.encounter.appointment_id != payment.estimate.surgery.appointment_id
+        ):
+            raise serializers.ValidationError(
+                "Una seña quirúrgica solo puede aplicarse a la comanda de su misma cirugía."
+            )
+
+    available = payment_available(payment)
+    if available <= Decimal("0.00"):
+        raise serializers.ValidationError("Este pago no tiene saldo disponible para aplicar.")
+    balance = order_balance(order)
+    if balance <= Decimal("0.00"):
+        raise serializers.ValidationError("La comanda ya está completamente saldada.")
+
+    target = round_money(amount) if amount is not None else min(available, balance)
+    if target <= Decimal("0.00"):
+        raise serializers.ValidationError("El importe a imputar debe ser mayor a cero.")
+    if target > available:
+        raise serializers.ValidationError(
+            f"El importe supera el saldo disponible del pago (${available:,.2f})."
+        )
+    if target > balance:
+        raise serializers.ValidationError(
+            f"El importe supera el saldo pendiente de la comanda (${balance:,.2f})."
+        )
+
+    alloc = Allocation.objects.create(
+        clinic=clinic,
+        payment=payment,
+        order=order,
+        amount=target,
+        applied_at=timezone.now(),
+    )
+    AuditEvent.objects.create(
+        clinic=clinic,
+        actor=actor,
+        action="billing.allocation.create",
+        entity="Allocation",
+        entity_id=alloc.pk,
+    )
+    return alloc
+
+
+def issue_internal_document_for_order(clinic, order, recipient, actor):
+    if order.status != "closed":
+        raise serializers.ValidationError("Cerrá la comanda antes de emitir un comprobante interno.")
+    if order.internaldocument_set.filter(status="issued").exists():
+        raise serializers.ValidationError("La comanda ya tiene un comprobante interno X vigente.")
+
+    last = (
+        InternalDocument.objects.filter(
+            clinic=clinic, series=INTERNAL_DOC_SERIES, number__regex=r"^[0-9]{1,15}$"
+        ).aggregate(last=Max(Cast("number", BigIntegerField())))["last"]
+        or 0
+    )
+    doc = InternalDocument.objects.create(
+        clinic=clinic,
+        order=order,
+        series=INTERNAL_DOC_SERIES,
+        number=f"{last + 1:08d}",
+        issued_at=timezone.now(),
+        recipient=(recipient or "").strip() or order.owner.full_name,
+        total=order_total(order),
+        status="issued",
+    )
+    AuditEvent.objects.create(
+        clinic=clinic,
+        actor=actor,
+        action="billing.internal_document.issue",
+        entity="InternalDocument",
+        entity_id=doc.pk,
+    )
+    return doc
+
+
+class ServiceOrderViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = ServiceOrderSerializer
+    lookup_value_regex = UUID_REGEX
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if not request.user.clinic.active:
+            raise PermissionDenied("La clínica está inactiva.")
+
+    def base_queryset(self):
+        return (
+            ServiceOrder.objects.for_user(self.request.user)
+            .select_related(
+                "owner",
+                "closed_by",
+                "encounter__pet__species",
+                "encounter__veterinarian__user",
+                "encounter__appointment__surgery__surgery_type",
+            )
+            .prefetch_related(
+                "orderline_set__item",
+                "orderline_set__added_by",
+                "allocation_set__payment",
+                "internaldocument_set",
+                "salesinvoice_set",
+                "encounter__appointment__surgery__estimate_set__estimateline_set__item",
+                "encounter__appointment__surgery__estimate_set__payment_set__allocation_set",
+                "encounter__appointment__surgery__estimate_set__payment_set__refund_set",
+            )
+        )
+
+    def get_queryset(self):
+        qs = self.base_queryset()
+        status_param = (self.request.query_params.get("status") or "").strip()
+        if status_param in ("open", "closed", "void"):
+            qs = qs.filter(status=status_param)
+        owner_id = (self.request.query_params.get("owner_id") or "").strip()
+        if owner_id:
+            qs = qs.filter(owner_id=parse_uuid_param(owner_id, "Cliente inválido."))
+        encounter_id = (self.request.query_params.get("encounter_id") or "").strip()
+        if encounter_id:
+            qs = qs.filter(encounter_id=parse_uuid_param(encounter_id, "Atención inválida."))
+        kind = (self.request.query_params.get("kind") or "").strip()
+        if kind == "counter":
+            qs = qs.filter(encounter__isnull=True)
+        elif kind in ("consultation", "surgery"):
+            qs = qs.filter(encounter__kind=kind)
+        return qs.order_by("-created_at", "id")
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        require_cashier(request.user)
+        serializer = CounterOrderCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        try:
+            owner = Owner.objects.for_user(request.user).get(pk=data["owner_id"], active=True)
+        except Owner.DoesNotExist:
+            raise serializers.ValidationError("El cliente seleccionado no está disponible.")
+
+        order = ServiceOrder.objects.create(
+            clinic=clinic, owner=owner, encounter=None, status="open", currency="ARS"
+        )
+        for line_data in data["lines"]:
+            create_order_line(clinic, order, line_data, request.user)
+
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.order.create_counter",
+            entity="ServiceOrder",
+            entity_id=order.pk,
+        )
+
+        if data.get("close"):
+            total = order_total(order)
+            if total == Decimal("0.00"):
+                raise serializers.ValidationError(
+                    "Una venta de mostrador cerrada debe tener un importe mayor a cero."
+                )
+            order.status = "closed"
+            order.closed_at = timezone.now()
+            order.closed_by = request.user
+            order.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+
+        pay_data = data.get("payment")
+        if pay_data:
+            total = order_total(order)
+            pay_amount = (
+                round_money(pay_data["amount"]) if pay_data.get("amount") is not None else total
+            )
+            if pay_amount <= Decimal("0.00"):
+                raise serializers.ValidationError("El monto del cobro debe ser mayor a cero.")
+            payment = Payment.objects.create(
+                clinic=clinic,
+                owner=owner,
+                estimate=None,
+                kind="payment",
+                paid_at=timezone.now(),
+                method=pay_data["method"],
+                currency="ARS",
+                amount=pay_amount,
+                reference=pay_data.get("reference", "").strip(),
+                received_by=request.user,
+            )
+            AuditEvent.objects.create(
+                clinic=clinic,
+                actor=request.user,
+                action="billing.payment.create",
+                entity="Payment",
+                entity_id=payment.pk,
+            )
+            allocate_payment_to_order(
+                clinic, payment, order, min(pay_amount, order_balance(order)), request.user
+            )
+
+        if data.get("issue_internal_document"):
+            issue_internal_document_for_order(clinic, order, owner.full_name, request.user)
+
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="lines")
+    @transaction.atomic
+    def add_line(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        if order.status != "open":
+            raise serializers.ValidationError("Solo podés agregar consumos en una comanda abierta.")
+        serializer = OrderLineInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        create_order_line(clinic, order, serializer.validated_data, request.user)
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=rf"lines/(?P<line_id>{UUID_REGEX})",
+    )
+    @transaction.atomic
+    def delete_line(self, request, pk=None, line_id=None):
+        Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        if order.status != "open":
+            raise serializers.ValidationError("No se pueden quitar líneas de una comanda cerrada.")
+        try:
+            line = order.orderline_set.get(pk=line_id)
+        except OrderLine.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        line_sub = round_money(line.quantity * line.unit_price)
+        remaining_total = round_money(order_total(order) - line_sub)
+        if remaining_total < order_allocated(order):
+            raise serializers.ValidationError(
+                "No podés quitar esta línea porque las imputaciones ya cubren un importe mayor. "
+                "Revertí primero la imputación."
+            )
+        line.delete()
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="import-estimate")
+    @transaction.atomic
+    def import_estimate(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        if order.status != "open":
+            raise serializers.ValidationError("Solo podés importar líneas en una comanda abierta.")
+        if order.orderline_set.exists():
+            raise serializers.ValidationError(
+                "La comanda ya tiene renglones cargados. Revisalos manualmente."
+            )
+        surgery = order_surgery(order)
+        if not surgery:
+            raise serializers.ValidationError("Esta comanda no corresponde a una cirugía.")
+        estimate = surgery.estimate_set.filter(status="accepted").first()
+        if not estimate:
+            raise serializers.ValidationError("La cirugía no tiene un presupuesto aceptado.")
+        for est_line in estimate.estimateline_set.select_related("item").all():
+            OrderLine.objects.create(
+                clinic=clinic,
+                order=order,
+                item=est_line.item,
+                description=est_line.description,
+                quantity=est_line.quantity,
+                unit_price=est_line.unit_price,
+                added_by=request.user,
+            )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.order.import_estimate",
+            entity="ServiceOrder",
+            entity_id=order.pk,
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="close")
+    @transaction.atomic
+    def close_order(self, request, pk=None):
+        require_cashier(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        if order.status != "open":
+            raise serializers.ValidationError("La comanda ya no está abierta.")
+        serializer = CloseOrderInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reason = serializer.validated_data["reason"].strip()
+        total = order_total(order)
+        if total == Decimal("0.00") and not reason:
+            raise serializers.ValidationError("Un cierre sin cargo requiere indicar un motivo.")
+        order.status = "closed"
+        order.closed_at = timezone.now()
+        order.closed_by = request.user
+        order.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.order.close",
+            entity="ServiceOrder",
+            entity_id=order.pk,
+            reason=reason,
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="void")
+    @transaction.atomic
+    def void_order(self, request, pk=None):
+        require_admin(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        if order.status == "void":
+            raise serializers.ValidationError("La comanda ya está anulada.")
+        serializer = ReasonInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if order.allocation_set.filter(reversed_at__isnull=True).exists():
+            raise serializers.ValidationError(
+                "Revertí primero los cobros aplicados a esta comanda antes de anularla."
+            )
+        if (
+            order.internaldocument_set.filter(status="issued").exists()
+            or order.salesinvoice_set.filter(status="issued").exists()
+        ):
+            raise serializers.ValidationError(
+                "Anulá primero los comprobantes vigentes de esta comanda."
+            )
+        order.status = "void"
+        order.save(update_fields=["status", "updated_at"])
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.order.void",
+            entity="ServiceOrder",
+            entity_id=order.pk,
+            reason=serializer.validated_data["reason"],
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="internal-document")
+    @transaction.atomic
+    def internal_document(self, request, pk=None):
+        require_cashier(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        serializer = InternalDocumentInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        issue_internal_document_for_order(
+            clinic, order, serializer.validated_data["recipient"], request.user
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=rf"internal-document/(?P<doc_id>{UUID_REGEX})/void",
+    )
+    @transaction.atomic
+    def void_internal_document(self, request, pk=None, doc_id=None):
+        require_admin(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        try:
+            doc = order.internaldocument_set.get(pk=doc_id)
+        except InternalDocument.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if doc.status == "void":
+            raise serializers.ValidationError("El comprobante interno ya está anulado.")
+        serializer = ReasonInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        doc.status = "void"
+        doc.void_reason = serializer.validated_data["reason"]
+        doc.save(update_fields=["status", "void_reason", "updated_at"])
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.internal_document.void",
+            entity="InternalDocument",
+            entity_id=doc.pk,
+            reason=doc.void_reason,
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="sales-invoice")
+    @transaction.atomic
+    def sales_invoice(self, request, pk=None):
+        require_cashier(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        if order.status != "closed":
+            raise serializers.ValidationError("Cerrá la comanda antes de registrar la factura.")
+        if order.salesinvoice_set.filter(status="issued").exists():
+            raise serializers.ValidationError("La comanda ya tiene una factura fiscal registrada.")
+        serializer = SalesInvoiceInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            with transaction.atomic():
+                invoice = SalesInvoice.objects.create(
+                    clinic=clinic,
+                    order=order,
+                    issuer_tax_id=data["issuer_tax_id"],
+                    kind=data["kind"],
+                    point_of_sale=data["point_of_sale"],
+                    number=data["number"],
+                    issued_on=data.get("issued_on") or clinic_today(clinic),
+                    recipient=(data.get("recipient") or "").strip() or order.owner.full_name,
+                    total=round_money(data["total"])
+                    if data.get("total") is not None
+                    else order_total(order),
+                    status="issued",
+                    external_ref=(data.get("external_ref") or "").strip(),
+                )
+        except IntegrityError:
+            raise serializers.ValidationError(
+                "Ya existe una factura registrada con ese CUIT, tipo, punto de venta y número."
+            )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.sales_invoice.register",
+            entity="SalesInvoice",
+            entity_id=invoice.pk,
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=rf"sales-invoice/(?P<inv_id>{UUID_REGEX})/void",
+    )
+    @transaction.atomic
+    def void_sales_invoice(self, request, pk=None, inv_id=None):
+        require_admin(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = self.get_object()
+        try:
+            invoice = order.salesinvoice_set.get(pk=inv_id)
+        except SalesInvoice.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if invoice.status == "void":
+            raise serializers.ValidationError("La factura ya está anulada.")
+        serializer = ReasonInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        invoice.status = "void"
+        invoice.save(update_fields=["status", "updated_at"])
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.sales_invoice.void",
+            entity="SalesInvoice",
+            entity_id=invoice.pk,
+            reason=serializer.validated_data["reason"],
+        )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+
+class PaymentViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = PaymentSerializer
+    lookup_value_regex = UUID_REGEX
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if not request.user.clinic.active:
+            raise PermissionDenied("La clínica está inactiva.")
+
+    def base_queryset(self):
+        return (
+            Payment.objects.for_user(self.request.user)
+            .select_related(
+                "owner",
+                "received_by",
+                "estimate__surgery__surgery_type",
+                "estimate__surgery__appointment__pet",
+            )
+            .prefetch_related("allocation_set__payment", "refund_set__authorized_by")
+        )
+
+    def get_queryset(self):
+        qs = self.base_queryset()
+        owner_id = (self.request.query_params.get("owner_id") or "").strip()
+        if owner_id:
+            qs = qs.filter(owner_id=parse_uuid_param(owner_id, "Cliente inválido."))
+        kind = (self.request.query_params.get("kind") or "").strip()
+        if kind in ("payment", "deposit"):
+            qs = qs.filter(kind=kind)
+        return qs.order_by("-paid_at", "id")
+
+    def list(self, request, *args, **kwargs):
+        rows = list(self.get_queryset())
+        if request.query_params.get("available_only") in ("1", "true"):
+            rows = [p for p in rows if payment_available(p) > Decimal("0.00")]
+        return Response(PaymentSerializer(rows, many=True).data)
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        require_cashier(request.user)
+        serializer = PaymentCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        try:
+            owner = Owner.objects.for_user(request.user).get(pk=data["owner_id"], active=True)
+        except Owner.DoesNotExist:
+            raise serializers.ValidationError("El cliente seleccionado no está disponible.")
+
+        payment = Payment.objects.create(
+            clinic=clinic,
+            owner=owner,
+            estimate=None,
+            kind="payment",
+            paid_at=timezone.now(),
+            method=data["method"],
+            currency="ARS",
+            amount=round_money(data["amount"]),
+            reference=data.get("reference", "").strip(),
+            received_by=request.user,
+        )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.payment.create",
+            entity="Payment",
+            entity_id=payment.pk,
+        )
+
+        if data.get("order_id"):
+            try:
+                order = (
+                    ServiceOrder.objects.select_for_update()
+                    .filter(clinic=clinic)
+                    .get(pk=data["order_id"])
+                )
+            except ServiceOrder.DoesNotExist:
+                raise serializers.ValidationError("La comanda seleccionada no está disponible.")
+            allocate_payment_to_order(
+                clinic, payment, order, min(payment.amount, order_balance(order)), request.user
+            )
+
+        payment = self.base_queryset().get(pk=payment.pk)
+        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="allocate")
+    @transaction.atomic
+    def allocate(self, request, pk=None):
+        require_cashier(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
+        serializer = AllocateInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            order = (
+                ServiceOrder.objects.select_for_update()
+                .filter(clinic=clinic)
+                .get(pk=data["order_id"])
+            )
+        except ServiceOrder.DoesNotExist:
+            raise serializers.ValidationError("La comanda seleccionada no está disponible.")
+        allocate_payment_to_order(clinic, payment, order, data.get("amount"), request.user)
+        payment = self.base_queryset().get(pk=payment.pk)
+        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=rf"allocations/(?P<alloc_id>{UUID_REGEX})/reverse",
+    )
+    @transaction.atomic
+    def reverse_allocation(self, request, pk=None, alloc_id=None):
+        require_cashier(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
+        try:
+            alloc = payment.allocation_set.select_for_update().get(pk=alloc_id)
+        except Allocation.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if alloc.reversed_at is not None:
+            raise serializers.ValidationError("Esta imputación ya fue revertida.")
+        serializer = ReasonInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        alloc.reversed_at = timezone.now()
+        alloc.reversal_reason = serializer.validated_data["reason"]
+        alloc.save(update_fields=["reversed_at", "reversal_reason", "updated_at"])
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.allocation.reverse",
+            entity="Allocation",
+            entity_id=alloc.pk,
+            reason=alloc.reversal_reason,
+        )
+        payment = self.base_queryset().get(pk=payment.pk)
+        return Response(PaymentSerializer(payment).data)
+
+    @action(detail=True, methods=["post"], url_path="refund")
+    @transaction.atomic
+    def refund(self, request, pk=None):
+        require_admin(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
+        serializer = RefundInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        available = payment_available(payment)
+        amount = round_money(data["amount"])
+        if amount > available:
+            raise serializers.ValidationError(
+                f"No hay saldo disponible suficiente para devolver (disponible: ${available:,.2f})."
+            )
+        refund = Refund.objects.create(
+            clinic=clinic,
+            payment=payment,
+            amount=amount,
+            refunded_at=timezone.now(),
+            reason=data["reason"],
+            authorized_by=request.user,
+        )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.refund.create",
+            entity="Refund",
+            entity_id=refund.pk,
+            reason=data["reason"],
+        )
+        payment = self.base_queryset().get(pk=payment.pk)
+        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)

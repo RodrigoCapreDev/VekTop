@@ -24,5 +24,6 @@ class SchemaContractTests(SimpleTestCase):
                 if field.is_relation and field.name != "clinic":
                     expected.add((meta.db_table, field.column, field.related_model._meta.db_table))
 
-        links = import_module("clinics.migrations.0002_postgres_integrity").LINKS
+        links = list(import_module("clinics.migrations.0002_postgres_integrity").LINKS)
+        links.extend(import_module("billing.migrations.0004_serviceorder_owner").TENANT_LINKS)
         self.assertEqual(expected, set(links))

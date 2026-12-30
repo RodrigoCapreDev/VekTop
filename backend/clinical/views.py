@@ -299,7 +299,9 @@ class EncounterViewSet(
             status="open",
         )
         # Al abrir una atención, crear exactamente una comanda.
-        ServiceOrder.objects.create(clinic=clinic, encounter=encounter, status="open", currency="ARS")
+        ServiceOrder.objects.create(
+            clinic=clinic, encounter=encounter, owner=owner, status="open", currency="ARS"
+        )
         AuditEvent.objects.create(
             clinic=clinic,
             actor=request.user,

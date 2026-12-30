@@ -1,0 +1,341 @@
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from rest_framework.test import APITestCase
+
+from accounts.models import AuditEvent, User, Veterinarian
+from appointments.models import Appointment, Room
+from catalog.models import Estimate, EstimateLine, Item
+from clinical.models import Encounter
+from clinics.models import Branch, Clinic
+from patients.models import Owner, Pet, Species
+from surgery.models import Surgery, SurgeryType
+from .models import ServiceOrder
+
+
+class BillingApiTests(APITestCase):
+    def setUp(self):
+        self.clinic = Clinic.objects.create(name="Vektop Central")
+        self.branch = Branch.objects.create(clinic=self.clinic, name="Sede Norte")
+        self.admin = User.objects.create_user(
+            "admin@vektop.test", clinic=self.clinic, role="admin", full_name="Admin"
+        )
+        self.reception = User.objects.create_user(
+            "recep@vektop.test", clinic=self.clinic, role="receptionist", full_name="Recepción"
+        )
+        self.vet_user = User.objects.create_user(
+            "vet@vektop.test", clinic=self.clinic, role="veterinarian", full_name="Dra. Ruiz"
+        )
+        self.vet = Veterinarian.objects.create(
+            clinic=self.clinic, user=self.vet_user, license="MN-101", specialty="Cirugía"
+        )
+        self.room = Room.objects.create(
+            clinic=self.clinic, branch=self.branch, name="Quirófano 1", kind="surgery"
+        )
+        self.species = Species.objects.create(clinic=self.clinic, name="Perro")
+        self.owner = Owner.objects.create(
+            clinic=self.clinic, full_name="Lucía Fernández", phone="1155501084", document="34122901"
+        )
+        self.counter_client = Owner.objects.create(
+            clinic=self.clinic, full_name="Roberto Paz", phone="1155501091", document="28450112"
+        )
+        self.pet = Pet.objects.create(
+            clinic=self.clinic,
+            record_number="HC-1",
+            owner=self.owner,
+            name="Milo",
+            species=self.species,
+        )
+        self.item_surg = Item.objects.create(
+            clinic=self.clinic,
+            code="QX-TEJ",
+            name="Cirugía tejidos blandos",
+            kind="service",
+            unit="procedimiento",
+            current_price=Decimal("100000.00"),
+        )
+        self.item_ins = Item.objects.create(
+            clinic=self.clinic,
+            code="INS-ANEST",
+            name="Insumos anestesia",
+            kind="supply",
+            unit="kit",
+            current_price=Decimal("25000.00"),
+        )
+        self.item_med = Item.objects.create(
+            clinic=self.clinic,
+            code="MED-PIP",
+            name="Pipeta antiparasitaria",
+            kind="product",
+            unit="unidad",
+            current_price=Decimal("18500.00"),
+        )
+
+    def test_counter_sale_for_zero_pet_client_documents_and_a09_price_snapshot(self):
+        self.client.force_authenticate(self.reception)
+        res = self.client.post(
+            "/api/orders/",
+            {
+                "owner_id": str(self.counter_client.id),
+                "lines": [{"item_id": str(self.item_med.id), "quantity": "2"}],
+                "close": True,
+                "payment": {"method": "Efectivo", "reference": "CAJA-01"},
+                "issue_internal_document": True,
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        order_id = res.data["id"]
+        self.assertEqual(res.data["kind"], "counter")
+        self.assertEqual(res.data["total"], "37000.00")
+        self.assertEqual(res.data["balance"], "0.00")
+        self.assertEqual(res.data["payment_status"], "paid")
+        self.assertEqual(res.data["active_internal_document"]["series"], "X-0001")
+        self.assertEqual(res.data["active_internal_document"]["number"], "00000001")
+
+        # Register external fiscal invoice
+        inv = self.client.post(
+            f"/api/orders/{order_id}/sales-invoice/",
+            {
+                "issuer_tax_id": "30-71122334-9",
+                "kind": "FC-B",
+                "point_of_sale": "0001",
+                "number": "00000123",
+            },
+            format="json",
+        )
+        self.assertEqual(inv.status_code, 201, inv.data)
+        self.assertEqual(inv.data["active_sales_invoice"]["total"], "37000.00")
+
+        # A09: Changing catalog price after close preserves historical order & document totals.
+        self.client.force_authenticate(self.admin)
+        upd = self.client.patch(
+            f"/api/items/{self.item_med.id}/",
+            {"current_price": "24000.00"},
+            format="json",
+        )
+        self.assertEqual(upd.status_code, 200, upd.data)
+        reloaded = self.client.get(f"/api/orders/{order_id}/").data
+        self.assertEqual(reloaded["total"], "37000.00")
+        self.assertEqual(reloaded["lines"][0]["unit_price"], "18500.00")
+        self.assertEqual(reloaded["active_internal_document"]["total"], "37000.00")
+
+    def test_surgery_deposit_allocation_a08_refund_and_a12_no_overallocation(self):
+        tz = ZoneInfo(self.clinic.timezone)
+        start = datetime.combine(date.today() + timedelta(days=1), time(9, 0), tzinfo=tz)
+        appt = Appointment.objects.create(
+            clinic=self.clinic,
+            pet=self.pet,
+            owner=self.owner,
+            veterinarian=self.vet,
+            room=self.room,
+            starts_at=start,
+            ends_at=start + timedelta(hours=1),
+            status="confirmed",
+            reason="Cirugía",
+            created_by=self.reception,
+        )
+        stype = SurgeryType.objects.create(clinic=self.clinic, code="TEJ", name="Tejidos blandos")
+        surgery = Surgery.objects.create(
+            clinic=self.clinic, appointment=appt, surgery_type=stype, status="in_progress"
+        )
+        estimate = Estimate.objects.create(
+            clinic=self.clinic,
+            surgery=surgery,
+            version=1,
+            status="accepted",
+            currency="ARS",
+            deposit_required=Decimal("30000.00"),
+        )
+        EstimateLine.objects.create(
+            clinic=self.clinic,
+            estimate=estimate,
+            item=self.item_surg,
+            description="Cirugía",
+            quantity=Decimal("1"),
+            unit_price=Decimal("100000.00"),
+        )
+        EstimateLine.objects.create(
+            clinic=self.clinic,
+            estimate=estimate,
+            item=self.item_ins,
+            description="Insumos base",
+            quantity=Decimal("1"),
+            unit_price=Decimal("20000.00"),
+        )
+
+        # Register $30.000 surgical deposit through surgery API
+        self.client.force_authenticate(self.reception)
+        dep_res = self.client.post(
+            f"/api/surgeries/{surgery.id}/deposits/",
+            {"amount": "30000.00", "method": "Transferencia", "reference": "DEP-1"},
+            format="json",
+        )
+        self.assertEqual(dep_res.status_code, 201, dep_res.data)
+        deposit_id = dep_res.data["id"]
+
+        # Create encounter & order for that surgery
+        enc = Encounter.objects.create(
+            clinic=self.clinic,
+            appointment=appt,
+            pet=self.pet,
+            owner=self.owner,
+            veterinarian=self.vet,
+            room=self.room,
+            opened_at=start,
+            kind="surgery",
+            status="open",
+        )
+        order = ServiceOrder.objects.create(
+            clinic=self.clinic, encounter=enc, owner=self.owner, status="open", currency="ARS"
+        )
+
+        # Vet adds real consumables totaling $125.000 (diff +$5.000 vs $120.000 estimate)
+        self.client.force_authenticate(self.vet_user)
+        self.assertEqual(
+            self.client.post(
+                f"/api/orders/{order.id}/lines/",
+                {"item_id": str(self.item_surg.id), "quantity": "1"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/orders/{order.id}/lines/",
+                {"item_id": str(self.item_ins.id), "quantity": "1"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        # Vet cannot close order
+        self.assertEqual(
+            self.client.post(f"/api/orders/{order.id}/close/", {}, format="json").status_code,
+            403,
+        )
+
+        # Reception checks estimate_diff (+5000.00), closes order, applies $30.000 deposit
+        self.client.force_authenticate(self.reception)
+        fetched = self.client.get(f"/api/orders/{order.id}/").data
+        self.assertEqual(fetched["total"], "125000.00")
+        self.assertEqual(fetched["accepted_estimate_total"], "120000.00")
+        self.assertEqual(fetched["estimate_diff"], "5000.00")
+        self.assertEqual(len(fetched["available_deposits"]), 1)
+
+        self.assertEqual(
+            self.client.post(f"/api/orders/{order.id}/close/", {}, format="json").status_code, 200
+        )
+
+        # A12: Cannot apply more than the deposit received ($30.000)
+        over = self.client.post(
+            f"/api/payments/{deposit_id}/allocate/",
+            {"order_id": str(order.id), "amount": "35000.00"},
+            format="json",
+        )
+        self.assertEqual(over.status_code, 400)
+
+        # Apply exact $30.000 deposit -> $95.000 remaining
+        applied = self.client.post(
+            f"/api/payments/{deposit_id}/allocate/",
+            {"order_id": str(order.id)},
+            format="json",
+        )
+        self.assertEqual(applied.status_code, 201, applied.data)
+        self.assertEqual(applied.data["available_amount"], "0.00")
+        alloc_id = applied.data["allocations"][0]["id"]
+
+        # Second allocation attempt on same deposit fails (A12)
+        second_alloc = self.client.post(
+            f"/api/payments/{deposit_id}/allocate/",
+            {"order_id": str(order.id), "amount": "1.00"},
+            format="json",
+        )
+        self.assertEqual(second_alloc.status_code, 400)
+
+        mid_order = self.client.get(f"/api/orders/{order.id}/").data
+        self.assertEqual(mid_order["balance"], "95000.00")
+        self.assertEqual(mid_order["payment_status"], "partial")
+
+        # Pay remaining $95.000 directly linked to order -> balance 0 / paid
+        pay_rest = self.client.post(
+            "/api/payments/",
+            {
+                "owner_id": str(self.owner.id),
+                "amount": "95000.00",
+                "method": "Débito",
+                "order_id": str(order.id),
+            },
+            format="json",
+        )
+        self.assertEqual(pay_rest.status_code, 201, pay_rest.data)
+        paid_order = self.client.get(f"/api/orders/{order.id}/").data
+        self.assertEqual(paid_order["balance"], "0.00")
+        self.assertEqual(paid_order["payment_status"], "paid")
+
+        # A08: Cannot refund while allocated; reverse allocation then full refund succeeds once.
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(
+            self.client.post(
+                f"/api/payments/{deposit_id}/refund/",
+                {"amount": "30000.00", "reason": "Devolución"},
+                format="json",
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/payments/{deposit_id}/allocations/{alloc_id}/reverse/",
+                {"reason": "Ajuste de caja"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        refund1 = self.client.post(
+            f"/api/payments/{deposit_id}/refund/",
+            {"amount": "30000.00", "reason": "Cancelación acordada"},
+            format="json",
+        )
+        self.assertEqual(refund1.status_code, 201, refund1.data)
+        self.assertEqual(refund1.data["available_amount"], "0.00")
+
+        # Second refund fails (A08)
+        refund2 = self.client.post(
+            f"/api/payments/{deposit_id}/refund/",
+            {"amount": "1.00", "reason": "Duplicado"},
+            format="json",
+        )
+        self.assertEqual(refund2.status_code, 400)
+
+    def test_zero_close_requires_reason_and_isolation(self):
+        order = ServiceOrder.objects.create(
+            clinic=self.clinic, owner=self.owner, encounter=None, status="open", currency="ARS"
+        )
+        self.client.force_authenticate(self.reception)
+        self.assertEqual(
+            self.client.post(f"/api/orders/{order.id}/close/", {}, format="json").status_code, 400
+        )
+        ok = self.client.post(
+            f"/api/orders/{order.id}/close/",
+            {"reason": "Control postoperatorio sin cargo"},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, 200, ok.data)
+        self.assertEqual(ok.data["payment_status"], "no_charge")
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                clinic=self.clinic,
+                action="billing.order.close",
+                entity_id=order.pk,
+                reason="Control postoperatorio sin cargo",
+            ).exists()
+        )
+
+        # Tenant isolation
+        other_clinic = Clinic.objects.create(name="Otra Clínica")
+        other_admin = User.objects.create_user(
+            "other@vektop.test", clinic=other_clinic, role="admin", full_name="Other"
+        )
+        self.client.force_authenticate(other_admin)
+        self.assertEqual(self.client.get("/api/orders/").data, [])
+        self.assertEqual(self.client.get(f"/api/orders/{order.id}/").status_code, 404)
