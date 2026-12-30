@@ -8,7 +8,7 @@ import PatientPage from "./PatientPage"
 
 function profile(row) {
   return {
-    id: row.id, record: row.record_number, pet: row.name, species: row.species, breed: row.breed,
+    id: row.id, record: row.record_number, pet: row.name, species: row.species, breed: row.breed, color: row.coat_color || "",
     ownerId: row.owner_id, owner: row.owner.full_name, phone: row.owner.phone, email: row.owner.email,
     ownerDocument: row.owner.document || "",
     birth: row.birth_date || "", weight: row.reference_weight_kg || "",
@@ -20,7 +20,7 @@ function profile(row) {
 
 function payload(p, previous) {
   const data = {
-    name: p.pet, species: p.species, breed: p.breed, birth_date: p.birth || null,
+    name: p.pet, species: p.species, breed: p.breed, coat_color: p.color, birth_date: p.birth || null,
     reference_weight_kg: p.weight || null, alert: p.alert,
     sex: { Macho: "male", Hembra: "female" }[p.sex] || "unknown",
     neutered: p.neutered ? p.neutered === "Sí" : null,

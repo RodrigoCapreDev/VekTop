@@ -44,7 +44,7 @@ export default function NewPatientPage({ owners, update }) {
     save={data => update({ ...data, owner: data.full_name, ownerId: createClient ? "" : ownerId })}
     review={(data, edit) => <div className="grid gap-4 lg:grid-cols-2">
       <ReviewCard icon={PawPrint} title="Paciente" edit={() => edit(0)} rows={[
-        ["Nombre", data.pet], ["Especie", data.species], ["Raza", data.breed],
+        ["Nombre", data.pet], ["Especie", data.species], ["Raza", data.breed], ["Color", data.color],
         ["Sexo", data.sex], ["Castración", data.neutered],
         ["Nacimiento", data.birth?.split("-").reverse().join("/")],
         ["Peso", data.weight && data.weight + " kg"], ["Alerta", data.alert],

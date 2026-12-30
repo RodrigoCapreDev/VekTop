@@ -38,6 +38,7 @@ class Breed(ClinicRecord):
 
 
 class Pet(ClinicRecord):
+    coat_color = models.CharField(max_length=100, blank=True)
     record_number = models.CharField(max_length=180)
     owner = models.ForeignKey("patients.Owner", on_delete=models.PROTECT)
     name = models.CharField(max_length=180)

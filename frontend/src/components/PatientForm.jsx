@@ -8,11 +8,12 @@ export function PetFields({ patient = {} }) {
       <label>Nombre<input className="field" name="pet" required pattern=".*\S.*" defaultValue={patient.pet}/></label>
         <label>Especie<select className="field" name="species" defaultValue={patient.species}>{[...new Set(["Perro","Gato",patient.species].filter(Boolean))].map(s => <option key={s}>{s}</option>)}</select></label>
         <label>Raza<input className="field" name="breed" defaultValue={patient.breed}/></label>
+        <label>Color del pelaje<input className="field" name="color" maxLength={100} placeholder="Ej. Negro con manchas blancas" defaultValue={patient.color}/></label>
         <label>Fecha de nacimiento<input className="field" name="birth" type="date" max={localDay()} defaultValue={patient.birth}/></label>
         <label>Peso de referencia (kg)<input className="field" type="number" min="0.01" step="0.01" name="weight" defaultValue={patient.weight}/></label>
         <label>Sexo<select className="field" name="sex" defaultValue={patient.sex}><option value="">Sin dato</option><option>Macho</option><option>Hembra</option></select></label>
         <label>Castración<select className="field" name="neutered" defaultValue={patient.neutered}><option value="">Sin dato</option><option>Sí</option><option>No</option></select></label>
-      <label className="in-[.registration]:2xl:col-span-2">Alerta<input className="field" name="alert" placeholder="Opcional" maxLength={255} defaultValue={patient.alert}/></label>
+      <label className="sm:col-span-full in-[.registration]:2xl:col-span-1">Alerta<input className="field" name="alert" placeholder="Opcional" maxLength={255} defaultValue={patient.alert}/></label>
   </div>
 }
 

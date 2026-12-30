@@ -16,6 +16,17 @@ class DirectoryTests(APITestCase):
         self.client.force_authenticate(self.user)
         self.data = dict(name="Luna", species="Gato", owner=dict(full_name="Ana", phone="123"))
 
+    def test_coat_color(self):
+        data = dict(self.data, coat_color="Negro y blanco")
+        created = self.client.post("/api/patients/", data, format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["coat_color"], data["coat_color"])
+        path = f'/api/patients/{created.data["id"]}/'
+        for color in ["Atigrado", ""]:
+            response = self.client.patch(path, {"coat_color": color}, format="json")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.get(path).data["coat_color"], color)
+
     def test_shared_owner_and_archive(self):
         first = self.client.post("/api/patients/", self.data, format="json")
         self.assertEqual(first.status_code, 201, first.data)

@@ -50,7 +50,7 @@ export default function PatientsPage({ patients }) {
           <div className="flex min-w-0 items-center gap-2 pr-2">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700"><Icon size={18}/></span>
             <div className="min-w-0"><h2 className="truncate font-semibold">{p.pet}</h2>
-              <p className="truncate text-xs text-slate-600">{[p.species,p.breed].filter(Boolean).join(" · ")}</p></div>
+              <p className="truncate text-xs text-slate-600">{[p.species,p.breed,p.color].filter(Boolean).join(" · ")}</p></div>
           </div>
           <span>{ageWeight(p)}</span>
           <div className="min-w-0 pr-2">

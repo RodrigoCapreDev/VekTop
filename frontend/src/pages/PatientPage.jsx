@@ -83,6 +83,7 @@ function Profile({
   const carnetFields = [
     ["Especie", p.species || "Sin dato", ""],
     ["Raza", p.breed || "Sin dato", ""],
+    ["Color", p.color || "Sin dato", ""],
     ["Edad", ageLabel(p.birth), p.birth ? shortDate(p.birth) : ""],
     ["Peso de ref.", p.weight ? Number(p.weight).toLocaleString("es-AR") + " kg" : "Sin dato", ""],
     ["Sexo", p.sex || "Sin dato", ""],

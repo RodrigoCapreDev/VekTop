@@ -38,7 +38,7 @@ class PetSerializer(serializers.ModelSerializer):
     class Meta:
         model = Pet
         fields = [
-            "id", "record_number", "name", "owner", "owner_id", "species", "breed",
+            "id", "record_number", "name", "owner", "owner_id", "species", "breed", "coat_color",
             "birth_date", "estimated_birth", "sex", "neutered", "reference_weight_kg",
             "alert", "notes",
         ]
