@@ -3,6 +3,15 @@ import { Check, Stethoscope } from "lucide-react"
 import { shortDate } from "../../data/patients"
 import { authenticatedRequest as api } from "../../useSession"
 import { OverbookingBadge } from "../appointments/WaitTimer"
+import "./EvolutionForm.css"
+
+const clinicalFields = [
+  ["history", "Anamnesis y antecedentes", "Síntomas, evolución, alimentación y hábitos"],
+  ["general_exam", "Examen físico general", "Estado general, mucosas, hidratación y auscultación"],
+  ["specific_exam", "Examen particular", "Hallazgos por órgano o sistema"],
+  ["presumptive_diagnosis", "Diagnóstico presuntivo", "Impresión diagnóstica y diferenciales"],
+  ["treatment", "Tratamiento e indicaciones", "Medicación, dosis, pautas para el tutor y próximo control"],
+]
 
 export default function EvolutionForm({
   mode,
@@ -88,14 +97,14 @@ export default function EvolutionForm({
 
   return (
     <form onSubmit={e => handleSubmit(e, true, !isAmend)} onChange={onEdit}
-      aria-labelledby={idPrefix + "-title"} className="min-w-0 rounded-2xl border bg-white text-sm text-slate-900 shadow-sm [&_label+.field]:mt-1.5">
-      <header className="flex shrink-0 items-center gap-3 border-b px-4 py-4 sm:px-6">
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+      aria-labelledby={idPrefix + "-title"} className="min-w-0 text-sm text-slate-900 [&_label+.field]:mt-1.5">
+      <header className="flex shrink-0 items-center gap-2 px-4 py-3 text-teal-700 sm:px-6">
+        <div className="grid shrink-0 place-items-center">
           <Stethoscope size={20}/>
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight sm:text-xl">
+            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight">
               {isNew
                 ? "Nueva evolución clínica"
                 : isAmend
@@ -105,12 +114,12 @@ export default function EvolutionForm({
             {encounter?.appointment_is_overbooking && <OverbookingBadge compact/>}
           </div>
         </div>
-        {existingNote && !existingNote.signed_at && <span className="text-xs text-teal-800">Borrador</span>}
+        {existingNote && !existingNote.signed_at && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800">Borrador</span>}
       </header>
 
-      <fieldset disabled={busy} className="min-w-0 space-y-4 px-4 py-5 sm:px-6">
+      <fieldset disabled={busy} className="min-w-0 space-y-3 px-4 pb-4 sm:px-6">
         {isNew && (
-          <div className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor={idPrefix + "-appt"} className="block text-xs font-medium text-slate-700">
                 Origen de la atención
@@ -168,76 +177,32 @@ export default function EvolutionForm({
           </div>
         )}
 
-        {/* Constantes vitales */}
-        <fieldset className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-2">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Constantes vitales
-          </legend>
-          <div>
-            <label htmlFor={idPrefix + "-weight"} className="block text-xs font-medium text-slate-700">
-              Peso (kg)
-            </label>
-            <input id={idPrefix + "-weight"} name="weight_kg" type="number" step="0.01" min="0.01"
+        <div className="consultation-fields grid grid-cols-2 gap-3 sm:gap-x-5 md:grid-cols-[minmax(0,1fr)_9rem_10rem]">
+          <label className="col-span-2 md:col-span-1">
+            <span>Motivo de consulta *</span>
+            <input name="reason" required pattern=".*\S.*"
+              defaultValue={existingNote?.reason || encounter?.appointment_reason || selectedAppt?.reason || ""}
+              placeholder="Ej. Control anual"/>
+          </label>
+          <label>
+            <span>Peso (kg)</span>
+            <input name="weight_kg" type="number" step="0.01" min="0.01"
               defaultValue={existingNote?.weight_kg ?? patient.reference_weight_kg ?? ""}
-              placeholder="Ej. 18.0" className="field"/>
-          </div>
-          <div>
-            <label htmlFor={idPrefix + "-temp"} className="block text-xs font-medium text-slate-700">
-              Temperatura corporal (°C)
+              placeholder="Ej. 18,0"/>
+          </label>
+          <label>
+            <span>Temperatura (°C)</span>
+            <input name="temperature_c" type="number" step="0.1" min="25" max="45"
+              defaultValue={existingNote?.temperature_c ?? ""} placeholder="Ej. 38,5"/>
+          </label>
+        </div>
+        <div className="consultation-fields grid gap-3 sm:gap-x-5 md:grid-cols-2">
+          {clinicalFields.map(([name, title, hint]) => (
+            <label key={name} className={name === "treatment" ? "md:col-span-2" : ""}>
+              <span>{title}</span>
+              <textarea name={name} rows={3} defaultValue={existingNote?.[name] || ""} placeholder={hint}/>
             </label>
-            <input id={idPrefix + "-temp"} name="temperature_c" type="number" step="0.1" min="25" max="45"
-              defaultValue={existingNote?.temperature_c ?? ""}
-              placeholder="Ej. 38.5" className="field"/>
-          </div>
-        </fieldset>
-
-        <div>
-          <label htmlFor={idPrefix + "-reason"} className="block font-medium">Motivo de consulta</label>
-          <input id={idPrefix + "-reason"} name="reason" required pattern=".*\S.*"
-            defaultValue={existingNote?.reason || encounter?.appointment_reason || selectedAppt?.reason || ""}
-            placeholder="Ej. Control anual, decaimiento, vómitos, control dermatológico…"
-            className="field"/>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-history"} className="block font-medium">Anamnesis y antecedentes</label>
-          <textarea id={idPrefix + "-history"} name="history" rows={2}
-            defaultValue={existingNote?.history || ""}
-            placeholder="Qué refiere el cliente, evolución de síntomas, apetito, dieta, hábitos…"
-            className="field resize-y"/>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor={idPrefix + "-gen"} className="block font-medium">Examen físico general</label>
-            <textarea id={idPrefix + "-gen"} name="general_exam" rows={3}
-              defaultValue={existingNote?.general_exam || ""}
-              placeholder="Estado general, mucosas, TRC, hidratación, linfonódulos, auscultación…"
-              className="field resize-y"/>
-          </div>
-          <div>
-            <label htmlFor={idPrefix + "-spec"} className="block font-medium">Examen particular</label>
-            <textarea id={idPrefix + "-spec"} name="specific_exam" rows={3}
-              defaultValue={existingNote?.specific_exam || ""}
-              placeholder="Hallazgos por sistema: piel, oídos, cavidad oral, abdomen, locomotor…"
-              className="field resize-y"/>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-diag"} className="block font-medium">Diagnóstico presuntivo</label>
-          <input id={idPrefix + "-diag"} name="presumptive_diagnosis"
-            defaultValue={existingNote?.presumptive_diagnosis || ""}
-            placeholder="Impresión diagnóstica o diferenciales"
-            className="field"/>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-treat"} className="block font-medium">Tratamiento e indicaciones</label>
-          <textarea id={idPrefix + "-treat"} name="treatment" rows={3}
-            defaultValue={existingNote?.treatment || ""}
-            placeholder="Medicación aplicada en consultorio, receta, dosis, pautas al cliente y próximo control…"
-            className="field resize-y"/>
+          ))}
         </div>
       </fieldset>
 

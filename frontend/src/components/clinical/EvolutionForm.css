@@ -1,0 +1,37 @@
+.consultation-fields label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+  font-weight: 500;
+  color: #304960;
+}
+
+.consultation-fields label:focus-within {
+  color: #0f766e;
+}
+
+.consultation-fields :is(input, textarea) {
+  flex: 1 0 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #cedae4;
+  border-radius: 10px;
+  color: #102e43;
+  font-weight: 400;
+  line-height: 20px;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.consultation-fields textarea {
+  resize: none;
+  field-sizing: content;
+  width: 100%;
+  min-height: 78px;
+}
+
+.consultation-fields :is(input, textarea):focus {
+  outline: none;
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px #ccfbf1;
+}
