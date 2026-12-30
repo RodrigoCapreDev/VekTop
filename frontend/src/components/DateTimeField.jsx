@@ -25,7 +25,7 @@ function Calendar({ value, max, choose }) {
     requestAnimationFrame(() => grid.querySelector('[data-day="' + next + '"]')?.focus())
   }
   return <>
-    <div className="mb-2 flex items-center justify-between gap-1">
+    <div className="mb-2 grid grid-cols-[2.25rem_1fr_auto_2.25rem] items-center gap-1 text-center">
       <button type="button" aria-label="Mes anterior" onClick={() => setMonth(shift(first, -1).slice(0, 7))}><ChevronLeft size={16}/></button>
       <span className="text-sm font-semibold capitalize">{months[number - 1]}</span>
       <select aria-label="Año" className="rounded-md bg-slate-50 p-1 text-sm" value={year}
@@ -34,7 +34,7 @@ function Calendar({ value, max, choose }) {
       </select>
       <button type="button" aria-label="Mes siguiente" onClick={() => setMonth(shift(first, last).slice(0, 7))}><ChevronRight size={16}/></button>
     </div>
-    <div className="grid grid-cols-7 gap-0.5 text-center text-sm">
+    <div className="grid grid-cols-7 grid-rows-[auto_repeat(6,2.25rem)] gap-0.5 text-center text-sm">
       {["Lu","Ma","Mi","Ju","Vi","Sá","Do"].map(d => <span key={d} className="py-1 text-xs text-slate-500">{d}</span>)}
       {Array.from({ length: last }, (_, i) => {
         const day = month + "-" + pad(i + 1)

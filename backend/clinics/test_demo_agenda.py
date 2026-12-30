@@ -2,15 +2,16 @@ from io import StringIO
 
 from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
 
 from accounts.models import User
 from appointments.models import Appointment, Block, Room, Shift
-from billing.models import CashSession, Payment, ServiceOrder
+from billing.models import Allocation, CashSession, OrderLine, Payment, ServiceOrder
 from patients.models import Owner, Pet, Vaccination
 from surgery.models import Surgery
 from clinical.models import ClinicalNote
 from catalog.models import Item
-from rest_framework.test import APIClient
 from .models import Branch, Clinic
 from .management.commands.seed_demo import Command as SeedSanRoque
 
@@ -90,3 +91,26 @@ class DemoAgendaTests(TestCase):
         self.assertEqual(Shift.objects.count(), 14)
         self.assertEqual(Appointment.objects.count(), 12)
         self.assertFalse(Appointment.objects.filter(starts_at=first.starts_at).exists())
+
+    def test_upgrade_and_repair_partial_demo_through_api(self):
+        self.seed("--agenda", "--apply")
+        self.seed("--complete", "--apply")
+        self.assertEqual(Pet.objects.count(), 12)
+        self.assertEqual(Surgery.objects.count(), 1)
+        Surgery.objects.all().delete()
+        Allocation.objects.all().delete()
+        Payment.objects.all().delete()
+        OrderLine.objects.all().delete()
+        ServiceOrder.objects.all().delete()
+        self.seed("--complete")
+        self.assertFalse(Surgery.objects.exists())
+        self.assertFalse(ServiceOrder.objects.exists())
+        self.seed("--complete", "--apply")
+        self.seed("--complete", "--apply")
+        client = APIClient()
+        client.force_authenticate(User.objects.get(role="admin"))
+        day = timezone.localdate()
+        for path in (f"surgeries/?date_from={day}&date_to={day}", "orders/", "payments/", "cash-sessions/"):
+            response = client.get("/api/" + path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertEqual(len(response.json()), 1, path)

@@ -1,0 +1,111 @@
+# Actualizar VekTop en el VPS
+
+Para una instalación de Ubuntu que ya tiene `.env.prod`, PostgreSQL, Redis y Caddy funcionando. Para instalar desde cero seguí [la guía de Ubuntu](ubuntu.md).
+
+## 1. Actualizar el backend
+
+Entrá por SSH y abrí Bash en la raíz del repositorio. Ejecutá los bloques en la misma terminal para conservar la función `dc`. Si Git muestra cambios locales, revisalos antes de continuar.
+
+~~~bash
+git status -sb
+dc() { docker compose --env-file .env.prod -f docker-compose.prod.yml "$@"; }
+~~~
+
+El siguiente bloque se detiene si un paso falla. Actualiza la imagen que comparten Django y Celery. Mantiene en funcionamiento PostgreSQL, Redis y Caddy.
+
+~~~bash
+git switch main &&
+git pull --ff-only origin main &&
+git log -1 --oneline &&
+dc config --quiet &&
+dc build backend &&
+dc run --rm --no-deps backend python manage.py migrate --check &&
+dc up -d --no-deps --no-build --wait backend celery celery-beat &&
+dc ps
+~~~
+
+Si falla `migrate --check`, revisá el plan al final de esta guía. Los cambios de `12caa08` a `2b61d0b` no agregan migraciones.
+
+## 2. Verificar
+
+~~~bash
+dc exec backend python manage.py check --database default
+dc exec celery celery -A config.celery:app inspect ping
+read -r -p 'Origen de la API del frontend (https://... sin /api): ' API_ORIGIN
+curl -sS -o /dev/null -w '%{http_code}\n' "${API_ORIGIN%/}/api/clinic/"
+~~~
+
+Esperá una respuesta de Celery y un `401` de la API sin sesión. Si algo falla, revisá los registros con `dc logs --tail 80 backend celery celery-beat caddy`.
+
+El frontend se publica por separado. Verificá que Vercel haya desplegado el mismo commit y que el frontend use el dominio HTTPS de tu VPS como `VITE_API_URL` si debe consultar este VPS. Con la configuración raíz de Vercel, las solicitudes relativas a `/api` se dirigen al backend de Vercel.
+
+## 3. Opcional · Completar una clínica ficticia
+
+Omití esta sección si solo querés actualizar el código. La carga puede crear turnos, historias clínicas y movimientos de caja simulados. Usala únicamente en una clínica de demostración. El UUID del servidor puede ser distinto del local.
+
+~~~bash
+dc exec backend python manage.py seed_demo_patients --list
+read -r -p 'UUID de la clínica ficticia: ' CLINIC_ID
+dc exec backend python manage.py seed_demo_patients --clinic-id "$CLINIC_ID" --complete
+~~~
+
+La vista previa revierte las escrituras. Verificá el nombre, el UUID y las altas previstas. Si coinciden con la demo que querés completar, ejecutá este bloque aparte.
+
+~~~bash
+dc exec backend python manage.py seed_demo_patients --clinic-id "$CLINIC_ID" --complete --apply
+~~~
+
+El modo compacto conserva los registros anteriores. Evitá combinarlo con `--agenda` o programarlo a diario porque puede sumar turnos en nuevas fechas. Consultá [qué datos genera](demo-agenda.md).
+
+## Si Quirófano o Caja siguen vacíos
+
+En el navegador, abrí las herramientas de desarrollo y revisá la pestaña Red al entrar a cada sección. Confirmá que las solicitudes a `/api/surgeries/` y `/api/orders/` usen el host del servidor que estás actualizando. Compará la fecha de Quirófano y el nombre de la clínica con los de la carga.
+
+Con `dc` y `CLINIC_ID` definidos como arriba, este bloque consulta la base sin modificar registros. Funciona también con la versión anterior de la carga.
+
+~~~bash
+dc exec -T backend python manage.py shell -c '
+import sys
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+from django.utils import timezone
+from clinics.models import Clinic
+from surgery.models import Surgery
+from billing.models import ServiceOrder, Payment, CashSession
+c = Clinic.objects.get(pk=sys.stdin.readline().strip())
+start = timezone.now().astimezone(ZoneInfo(c.timezone)).replace(hour=0, minute=0, second=0, microsecond=0)
+end = start + timedelta(days=1)
+print(c.name, start.date())
+print("Cirugías hoy", Surgery.objects.filter(clinic=c, appointment__starts_at__gte=start, appointment__starts_at__lt=end).count())
+print("Comandas", ServiceOrder.objects.filter(clinic=c).count())
+print("Cobros hoy", Payment.objects.filter(clinic=c, paid_at__gte=start, paid_at__lt=end).count())
+print("Cajas abiertas", CashSession.objects.filter(clinic=c, status="open").count())
+' <<< "$CLINIC_ID"
+~~~
+
+Si hay registros en el servidor y la web sigue vacía, verificá el host, la cuenta, la fecha y los filtros antes de sumar más ejemplos. Si faltan los registros, usá la vista previa del paso 3. El modo `--agenda` no incluye cirugía ni caja.
+
+## Si hay migraciones pendientes
+
+~~~bash
+dc run --rm --no-deps backend python manage.py migrate --plan
+~~~
+
+Si el plan es el esperado, prepará un respaldo antes de aplicar cambios. Este ejemplo crea una copia privada fuera del repositorio y comprueba que su índice se pueda leer.
+
+~~~bash
+umask 077
+mkdir -p "$HOME/backups-vektop" &&
+backup="$HOME/backups-vektop/$(date +%Y%m%d-%H%M%S).dump" &&
+dc exec -T db sh -c 'pg_dump -U postgres -Fc "$POSTGRES_DB"' > "$backup" &&
+dc exec -T db pg_restore --list < "$backup" > /dev/null &&
+echo "Respaldo generado en $backup"
+~~~
+
+Después de revisar el respaldo y la compatibilidad del plan, aplicá las migraciones en la ventana de mantenimiento y repetí los controles del paso 2.
+
+~~~bash
+dc run --rm --no-deps backend python manage.py migrate --noinput &&
+dc up -d --no-deps --no-build --wait backend celery celery-beat &&
+dc ps
+~~~

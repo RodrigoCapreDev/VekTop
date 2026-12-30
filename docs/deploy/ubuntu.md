@@ -1,5 +1,7 @@
 # Backend de Vektop en Ubuntu
 
+Si el servidor ya está instalado, usá la [guía rápida de actualización y carga de la demo](actualizar.md).
+
 La rama de infraestructura incluye el backend y sus dependencias de Git. El despliegue usa Docker Engine con Compose v2 o superior, desde la raíz del repositorio. El frontend se publica por separado. Este procedimiento no aplica migraciones.
 
 ## Antes de publicar

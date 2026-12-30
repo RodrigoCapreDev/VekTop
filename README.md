@@ -1,5 +1,7 @@
 # Vektop · Vet Knowledge Top
 
+**[Comandos para actualizar el VPS y completar la demo](docs/deploy/actualizar.md)**
+
 Entorno local de recepción y agenda para clínicas veterinarias argentinas. Requiere Docker Desktop con contenedores Linux y Compose. Ejecutá desde la raíz.
 
 ## Inicio
