@@ -15,14 +15,38 @@ class ItemSerializer(serializers.ModelSerializer):
     code = serializers.CharField(max_length=180)
     name = serializers.CharField(max_length=180)
     kind = serializers.ChoiceField(choices=Item._meta.get_field("kind").choices)
-    unit = serializers.CharField(max_length=180)
+    unit = serializers.CharField(max_length=180, required=False, default="unidad")
     current_price = serializers.DecimalField(
-        max_digits=16, decimal_places=2, min_value=Decimal("0.00")
+        max_digits=16, decimal_places=2, min_value=Decimal("0.00"), required=False, default=Decimal("0.00")
+    )
+    discount_percent = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        max_value=Decimal("100.00"),
+        required=False,
+        allow_null=True,
+    )
+    applies_to_kind = serializers.ChoiceField(
+        choices=Item._meta.get_field("applies_to_kind").choices,
+        required=False,
+        allow_blank=True,
+        default="",
     )
 
     class Meta:
         model = Item
-        fields = ["id", "code", "name", "kind", "unit", "current_price", "active"]
+        fields = [
+            "id",
+            "code",
+            "name",
+            "kind",
+            "unit",
+            "current_price",
+            "discount_percent",
+            "applies_to_kind",
+            "active",
+        ]
         read_only_fields = ["active"]
 
     def validate_code(self, value):
@@ -49,6 +73,28 @@ class ItemSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Indicá la unidad (ej. unidad, dosis, consulta).")
         return unit
 
+    def validate(self, data):
+        kind = data.get("kind", self.instance.kind if self.instance else "product")
+        if kind != "discount":
+            data["discount_percent"] = None
+            data["applies_to_kind"] = ""
+        else:
+            if not data.get("unit") and not self.instance:
+                data["unit"] = "descuento"
+            pct = data.get(
+                "discount_percent",
+                self.instance.discount_percent if self.instance else None,
+            )
+            price = data.get(
+                "current_price",
+                self.instance.current_price if self.instance else Decimal("0.00"),
+            )
+            if pct is None and (price is None or price <= Decimal("0.00")):
+                raise serializers.ValidationError(
+                    "Indicá un porcentaje de descuento (1 a 100%) o un importe fijo mayor a cero."
+                )
+        return data
+
 
 class ItemViewSet(viewsets.ModelViewSet):
     serializer_class = ItemSerializer
@@ -73,7 +119,7 @@ class ItemViewSet(viewsets.ModelViewSet):
         if not include_inactive:
             qs = qs.filter(active=True)
         kind = (self.request.query_params.get("kind") or "").strip()
-        if kind in ("service", "supply", "product"):
+        if kind in ("service", "supply", "product", "discount"):
             qs = qs.filter(kind=kind)
         q = (self.request.query_params.get("q") or "").strip()
         if q:

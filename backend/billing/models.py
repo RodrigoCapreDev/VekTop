@@ -39,9 +39,6 @@ class OrderLine(ClinicRecord):
             models.CheckConstraint(
                 condition=models.Q(quantity__gt=0), name="orderline_quantity_range"
             ),
-            models.CheckConstraint(
-                condition=models.Q(unit_price__gte=0), name="orderline_unit_price_range"
-            ),
         ]
 
 

@@ -23,6 +23,24 @@ def round_money(value):
     return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+def order_subtotal_before_discounts(order):
+    total = Decimal("0.00")
+    for line in order.orderline_set.all():
+        sub = round_money(line.quantity * line.unit_price)
+        if sub > Decimal("0.00"):
+            total += sub
+    return round_money(total)
+
+
+def order_discount_total(order):
+    total = Decimal("0.00")
+    for line in order.orderline_set.all():
+        sub = round_money(line.quantity * line.unit_price)
+        if sub < Decimal("0.00"):
+            total += abs(sub)
+    return round_money(total)
+
+
 def order_total(order):
     total = Decimal("0.00")
     for line in order.orderline_set.all():
@@ -72,6 +90,7 @@ class OrderLineSerializer(serializers.ModelSerializer):
     item_code = serializers.CharField(source="item.code", read_only=True)
     item_kind = serializers.CharField(source="item.kind", read_only=True)
     item_unit = serializers.CharField(source="item.unit", read_only=True)
+    is_discount = serializers.SerializerMethodField()
     added_by_name = serializers.CharField(source="added_by.full_name", read_only=True)
     subtotal = serializers.SerializerMethodField()
 
@@ -83,6 +102,7 @@ class OrderLineSerializer(serializers.ModelSerializer):
             "item_code",
             "item_kind",
             "item_unit",
+            "is_discount",
             "description",
             "quantity",
             "unit_price",
@@ -90,6 +110,9 @@ class OrderLineSerializer(serializers.ModelSerializer):
             "added_by_name",
             "created_at",
         ]
+
+    def get_is_discount(self, obj):
+        return obj.item.kind == "discount" or obj.unit_price < Decimal("0.00")
 
     def get_subtotal(self, obj):
         return f"{round_money(obj.quantity * obj.unit_price):.2f}"
@@ -102,7 +125,7 @@ class OrderLineInputSerializer(serializers.Serializer):
         max_digits=12, decimal_places=3, min_value=Decimal("0.001"), default=Decimal("1")
     )
     unit_price = serializers.DecimalField(
-        max_digits=16, decimal_places=2, min_value=Decimal("0.00"), required=False, allow_null=True
+        max_digits=16, decimal_places=2, required=False, allow_null=True
     )
 
 
@@ -255,6 +278,8 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
     accepted_estimate_total = serializers.SerializerMethodField()
     estimate_diff = serializers.SerializerMethodField()
     lines = serializers.SerializerMethodField()
+    subtotal_before_discounts = serializers.SerializerMethodField()
+    discount_total = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
     allocations = serializers.SerializerMethodField()
     allocated_total = serializers.SerializerMethodField()
@@ -292,6 +317,8 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             "accepted_estimate_total",
             "estimate_diff",
             "lines",
+            "subtotal_before_discounts",
+            "discount_total",
             "total",
             "allocations",
             "allocated_total",
@@ -365,6 +392,12 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
     def get_lines(self, obj):
         rows = sorted(obj.orderline_set.all(), key=lambda line: (line.created_at, line.id))
         return OrderLineSerializer(rows, many=True).data
+
+    def get_subtotal_before_discounts(self, obj):
+        return f"{order_subtotal_before_discounts(obj):.2f}"
+
+    def get_discount_total(self, obj):
+        return f"{order_discount_total(obj):.2f}"
 
     def get_total(self, obj):
         return f"{order_total(obj):.2f}"
@@ -451,6 +484,7 @@ class CounterOrderCreateSerializer(serializers.Serializer):
     lines = OrderLineInputSerializer(many=True, min_length=1)
     close = serializers.BooleanField(required=False, default=False)
     payment = QuickPaymentInputSerializer(required=False, allow_null=True)
+    payments = QuickPaymentInputSerializer(many=True, required=False, default=list)
     issue_internal_document = serializers.BooleanField(required=False, default=False)
 
     def validate(self, data):
@@ -459,6 +493,14 @@ class CounterOrderCreateSerializer(serializers.Serializer):
                 "Para emitir el comprobante interno X debés cerrar la venta."
             )
         return data
+
+
+class CheckoutOrderInputSerializer(serializers.Serializer):
+    close = serializers.BooleanField(required=False, default=False)
+    reason = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+    payments = QuickPaymentInputSerializer(many=True, required=False, default=list)
+    issue_internal_document = serializers.BooleanField(required=False, default=False)
+    recipient = serializers.CharField(max_length=180, required=False, allow_blank=True, default="")
 
 
 class PaymentCreateSerializer(serializers.Serializer):

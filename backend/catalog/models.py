@@ -8,20 +8,48 @@ class Item(ClinicRecord):
     name = models.CharField(max_length=180)
     kind = models.CharField(
         max_length=24,
-        choices=[("service", "Servicio"), ("supply", "Insumo"), ("product", "Producto")],
+        choices=[
+            ("service", "Servicio"),
+            ("supply", "Insumo"),
+            ("product", "Producto"),
+            ("discount", "Descuento"),
+        ],
     )
     unit = models.CharField(max_length=180)
     current_price = models.DecimalField(max_digits=16, decimal_places=2)
+    discount_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    applies_to_kind = models.CharField(
+        max_length=24,
+        blank=True,
+        default="",
+        choices=[
+            ("", "Toda la venta"),
+            ("service", "Servicios"),
+            ("supply", "Insumos"),
+            ("product", "Productos"),
+        ],
+    )
     active = models.BooleanField(default=True)
 
     class Meta(ClinicRecord.Meta):
         constraints = ClinicRecord.Meta.constraints + [
             models.CheckConstraint(
-                condition=models.Q(kind__in=["service", "supply", "product"]),
+                condition=models.Q(kind__in=["service", "supply", "product", "discount"]),
                 name="item_kind_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(current_price__gte=0), name="item_current_price_range"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_percent__isnull=True)
+                | (models.Q(discount_percent__gt=0) & models.Q(discount_percent__lte=100)),
+                name="item_discount_percent_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(applies_to_kind__in=["", "service", "supply", "product"]),
+                name="item_applies_to_kind_valid",
             ),
             models.UniqueConstraint(fields=["clinic", "code"], name="item_code_key"),
         ]

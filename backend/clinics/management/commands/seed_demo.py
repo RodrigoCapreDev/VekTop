@@ -219,6 +219,24 @@ class Command(BaseCommand):
                     "current_price": price,
                 },
             )
+        for code, name, pct, applies_to, fixed_price in [
+            ("DESC-PROD10", "10% OFF en Productos", Decimal("10.00"), "product", Decimal("0.00")),
+            ("DESC-SERV10", "10% OFF en Servicios", Decimal("10.00"), "service", Decimal("0.00")),
+            ("DESC-TOT10", "10% OFF en toda la venta", Decimal("10.00"), "", Decimal("0.00")),
+            ("DESC-BONIF", "Bonificación fija", None, "", Decimal("5000.00")),
+        ]:
+            extra_items[code], _ = Item.objects.get_or_create(
+                clinic=clinic,
+                code=code,
+                defaults={
+                    "name": name,
+                    "kind": "discount",
+                    "unit": "descuento",
+                    "current_price": fixed_price,
+                    "discount_percent": pct,
+                    "applies_to_kind": applies_to,
+                },
+            )
 
         # Clientes y pacientes realistas (con múltiples mascotas por cliente, clientes de mostrador y alertas).
         species_map = {}

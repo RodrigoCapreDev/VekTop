@@ -70,3 +70,36 @@ class CatalogApiTests(APITestCase):
         # Soft archive
         self.assertEqual(self.client.delete(f"/api/items/{item_id}/").status_code, 204)
         self.assertEqual(self.client.get("/api/items/").data, [])
+
+        # Discount catalog item (10% OFF on products) + validation
+        bad_disc = self.client.post(
+            "/api/items/",
+            {
+                "code": "DESC-0",
+                "name": "Descuento vacío",
+                "kind": "discount",
+                "unit": "descuento",
+                "current_price": "0.00",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_disc.status_code, 400)
+
+        disc = self.client.post(
+            "/api/items/",
+            {
+                "code": "desc-prod10",
+                "name": "10% OFF en Productos",
+                "kind": "discount",
+                "unit": "descuento",
+                "current_price": "0.00",
+                "discount_percent": "10.00",
+                "applies_to_kind": "product",
+            },
+            format="json",
+        )
+        self.assertEqual(disc.status_code, 201, disc.data)
+        self.assertEqual(disc.data["code"], "DESC-PROD10")
+        self.assertEqual(disc.data["discount_percent"], "10.00")
+        self.assertEqual(disc.data["applies_to_kind"], "product")
+        self.assertEqual(len(self.client.get("/api/items/?kind=discount").data), 1)

@@ -441,3 +441,144 @@ class BillingApiTests(APITestCase):
             ).status_code,
             400,
         )
+
+    def test_discount_by_item_kind_and_multi_payment_checkout(self):
+        disc_prod10 = Item.objects.create(
+            clinic=self.clinic,
+            code="DESC-PROD10",
+            name="10% OFF en Productos",
+            kind="discount",
+            unit="descuento",
+            current_price=Decimal("0.00"),
+            discount_percent=Decimal("10.00"),
+            applies_to_kind="product",
+        )
+        disc_fixed = Item.objects.create(
+            clinic=self.clinic,
+            code="DESC-FIJO",
+            name="Bonificación fija",
+            kind="discount",
+            unit="descuento",
+            current_price=Decimal("5000.00"),
+        )
+        self.client.force_authenticate(self.reception)
+
+        # Open cash session to verify multi-payment breakdown by method
+        opened = self.client.post(
+            "/api/cash-sessions/open/", {"opening_amount": "10000.00"}, format="json"
+        )
+        self.assertEqual(opened.status_code, 201, opened.data)
+
+        # Create open order with 1 service ($100.000) and 2 products ($18.500 * 2 = $37.000)
+        order = ServiceOrder.objects.create(
+            clinic=self.clinic, owner=self.owner, encounter=None, status="open", currency="ARS"
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/orders/{order.id}/lines/",
+                {"item_id": str(self.item_surg.id), "quantity": "1"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        # Applying product-only discount before any products exist fails cleanly
+        no_prod = self.client.post(
+            f"/api/orders/{order.id}/lines/",
+            {"item_id": str(disc_prod10.id), "quantity": "1"},
+            format="json",
+        )
+        self.assertEqual(no_prod.status_code, 400)
+
+        # Add 2 products ($37.000) -> subtotal $137.000
+        self.assertEqual(
+            self.client.post(
+                f"/api/orders/{order.id}/lines/",
+                {"item_id": str(self.item_med.id), "quantity": "2"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        # Apply 10% OFF en Productos -> auto calculates -$3.700 (only on products, not service!)
+        disc_res = self.client.post(
+            f"/api/orders/{order.id}/lines/",
+            {"item_id": str(disc_prod10.id), "quantity": "1"},
+            format="json",
+        )
+        self.assertEqual(disc_res.status_code, 201, disc_res.data)
+        self.assertEqual(disc_res.data["subtotal_before_discounts"], "137000.00")
+        self.assertEqual(disc_res.data["discount_total"], "3700.00")
+        self.assertEqual(disc_res.data["total"], "133300.00")
+        self.assertTrue(
+            any(line["is_discount"] and line["subtotal"] == "-3700.00" for line in disc_res.data["lines"])
+        )
+
+        # Over-discounting beyond order total is rejected
+        too_big = self.client.post(
+            f"/api/orders/{order.id}/lines/",
+            {"item_id": str(disc_fixed.id), "quantity": "1", "unit_price": "200000.00"},
+            format="json",
+        )
+        self.assertEqual(too_big.status_code, 400)
+
+        # Reject multi-payment checkout that exceeds balance
+        overpay = self.client.post(
+            f"/api/orders/{order.id}/checkout/",
+            {
+                "close": True,
+                "payments": [
+                    {"method": "Efectivo", "amount": "100000.00"},
+                    {"method": "Transferencia", "amount": "50000.00"},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(overpay.status_code, 400)
+
+        # Atomic checkout: close + 2 payment methods ($50.000 Efectivo + $83.300 Transferencia) + Comprobante X
+        checked = self.client.post(
+            f"/api/orders/{order.id}/checkout/",
+            {
+                "close": True,
+                "payments": [
+                    {"method": "Efectivo", "amount": "50000.00", "reference": "CAJA-1"},
+                    {"method": "Transferencia", "amount": "83300.00", "reference": "TRF-2"},
+                ],
+                "issue_internal_document": True,
+            },
+            format="json",
+        )
+        self.assertEqual(checked.status_code, 200, checked.data)
+        self.assertEqual(checked.data["status"], "closed")
+        self.assertEqual(checked.data["balance"], "0.00")
+        self.assertEqual(checked.data["payment_status"], "paid")
+        self.assertEqual(len(checked.data["allocations"]), 2)
+        self.assertEqual(checked.data["active_internal_document"]["total"], "133300.00")
+
+        # Verify daily cash session reflects both methods separately
+        cur = self.client.get("/api/cash-sessions/current/").data["session"]
+        self.assertEqual(cur["expected_cash"], "60000.00")  # 10k opening + 50k cash
+        self.assertEqual(cur["expected_non_cash"], "83300.00")  # 83.3k transfer
+
+        # Counter sale in one request with discount + 2 payment methods
+        counter = self.client.post(
+            "/api/orders/",
+            {
+                "owner_id": str(self.counter_client.id),
+                "lines": [
+                    {"item_id": str(self.item_med.id), "quantity": "2"},  # 37.000
+                    {"item_id": str(disc_prod10.id), "quantity": "1"},   # -3.700
+                ],
+                "close": True,
+                "payments": [
+                    {"method": "Efectivo", "amount": "13300.00"},
+                    {"method": "Débito", "amount": "20000.00", "reference": "POS-77"},
+                ],
+                "issue_internal_document": True,
+            },
+            format="json",
+        )
+        self.assertEqual(counter.status_code, 201, counter.data)
+        self.assertEqual(counter.data["total"], "33300.00")
+        self.assertEqual(counter.data["discount_total"], "3700.00")
+        self.assertEqual(counter.data["balance"], "0.00")
+        self.assertEqual(len(counter.data["allocations"]), 2)

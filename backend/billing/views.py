@@ -33,6 +33,7 @@ from .serializers import (
     CashSessionCloseSerializer,
     CashSessionOpenSerializer,
     CashSessionSerializer,
+    CheckoutOrderInputSerializer,
     CloseOrderInputSerializer,
     CounterOrderCreateSerializer,
     InternalDocumentInputSerializer,
@@ -44,7 +45,6 @@ from .serializers import (
     SalesInvoiceInputSerializer,
     ServiceOrderSerializer,
     compute_cash_session_summary,
-    order_allocated,
     order_balance,
     order_surgery,
     order_total,
@@ -70,24 +70,156 @@ def clinic_today(clinic):
     return timezone.now().astimezone(ZoneInfo(clinic.timezone)).date()
 
 
+KIND_LABELS = {
+    "service": "Servicios",
+    "supply": "Insumos",
+    "product": "Productos",
+}
+
+
+def order_totals_from_db(order):
+    lines = list(OrderLine.objects.filter(order=order).select_related("item"))
+    total = round_money(
+        sum((round_money(line.quantity * line.unit_price) for line in lines), Decimal("0.00"))
+    )
+    allocated = round_money(
+        sum(
+            (a.amount for a in Allocation.objects.filter(order=order, reversed_at__isnull=True)),
+            Decimal("0.00"),
+        )
+    )
+    return lines, total, allocated, round_money(total - allocated)
+
+
 def create_order_line(clinic, order, line_data, actor):
     try:
         item = Item.objects.get(pk=line_data["item_id"], clinic=clinic, active=True)
     except Item.DoesNotExist:
         raise serializers.ValidationError("El ítem seleccionado no está disponible en el catálogo.")
     description = (line_data.get("description") or "").strip() or item.name
-    unit_price = (
-        line_data["unit_price"] if line_data.get("unit_price") is not None else item.current_price
-    )
+    quantity = line_data["quantity"]
+
+    if item.kind == "discount":
+        existing_lines, current_total, current_allocated, _ = order_totals_from_db(order)
+        raw_price = line_data.get("unit_price")
+        if raw_price is not None:
+            discount_mag = abs(round_money(raw_price))
+        elif item.discount_percent is not None:
+            base = Decimal("0.00")
+            for existing in existing_lines:
+                sub = round_money(existing.quantity * existing.unit_price)
+                if sub <= Decimal("0.00"):
+                    continue
+                if item.applies_to_kind and existing.item.kind != item.applies_to_kind:
+                    continue
+                base += sub
+            if base <= Decimal("0.00"):
+                target_label = KIND_LABELS.get(item.applies_to_kind, "consumos")
+                raise serializers.ValidationError(
+                    f"No hay ítems de tipo {target_label} en la comanda sobre los cuales aplicar este descuento."
+                )
+            discount_mag = round_money(base * item.discount_percent / Decimal("100"))
+        else:
+            discount_mag = abs(round_money(item.current_price))
+
+        if discount_mag <= Decimal("0.00"):
+            raise serializers.ValidationError("El importe del descuento debe ser mayor a cero.")
+
+        unit_price = -discount_mag
+        line_sub = round_money(quantity * unit_price)
+        next_total = round_money(current_total + line_sub)
+        if next_total < Decimal("0.00"):
+            raise serializers.ValidationError(
+                f"El descuento (${abs(line_sub):,.2f}) supera el total actual de la comanda (${current_total:,.2f})."
+            )
+        if next_total < current_allocated:
+            raise serializers.ValidationError(
+                "El descuento dejaría un total menor al importe ya cobrado. Revertí primero la imputación."
+            )
+    else:
+        unit_price = (
+            round_money(line_data["unit_price"])
+            if line_data.get("unit_price") is not None
+            else item.current_price
+        )
+        if unit_price < Decimal("0.00"):
+            raise serializers.ValidationError(
+                "El precio unitario no puede ser negativo. Para descontar, usá un ítem de tipo Descuento."
+            )
+
     return OrderLine.objects.create(
         clinic=clinic,
         order=order,
         item=item,
         description=description,
-        quantity=line_data["quantity"],
-        unit_price=round_money(unit_price),
+        quantity=quantity,
+        unit_price=unit_price,
         added_by=actor,
     )
+
+
+def apply_order_payments(clinic, order, payment_entries, actor):
+    if not payment_entries:
+        return []
+    if order.status == "void":
+        raise serializers.ValidationError("No se pueden registrar cobros en una operación anulada.")
+
+    _, _, _, balance = order_totals_from_db(order)
+    if balance <= Decimal("0.00"):
+        raise serializers.ValidationError("La operación ya está completamente saldada.")
+
+    resolved = []
+    for idx, entry in enumerate(payment_entries):
+        raw_amount = entry.get("amount")
+        if raw_amount is None:
+            if len(payment_entries) == 1:
+                amt = balance
+            else:
+                raise serializers.ValidationError(
+                    f"Indicá el importe de cada medio de pago (falta el monto en el medio #{idx + 1})."
+                )
+        else:
+            amt = round_money(raw_amount)
+        if amt <= Decimal("0.00"):
+            raise serializers.ValidationError("Cada medio de pago debe tener un importe mayor a cero.")
+        resolved.append(
+            {
+                "method": entry["method"],
+                "amount": amt,
+                "reference": (entry.get("reference") or "").strip(),
+            }
+        )
+
+    total_planned = round_money(sum((r["amount"] for r in resolved), Decimal("0.00")))
+    if total_planned > balance:
+        raise serializers.ValidationError(
+            f"La suma de los medios de pago (${total_planned:,.2f}) supera el saldo pendiente (${balance:,.2f})."
+        )
+
+    created_payments = []
+    for row in resolved:
+        payment = Payment.objects.create(
+            clinic=clinic,
+            owner=order.owner,
+            estimate=None,
+            kind="payment",
+            paid_at=timezone.now(),
+            method=row["method"],
+            currency=order.currency,
+            amount=row["amount"],
+            reference=row["reference"],
+            received_by=actor,
+        )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=actor,
+            action="billing.payment.create",
+            entity="Payment",
+            entity_id=payment.pk,
+        )
+        allocate_payment_to_order(clinic, payment, order, row["amount"], actor)
+        created_payments.append(payment)
+    return created_payments
 
 
 def allocate_payment_to_order(clinic, payment, order, amount, actor):
@@ -249,7 +381,15 @@ class ServiceOrderViewSet(
         order = ServiceOrder.objects.create(
             clinic=clinic, owner=owner, encounter=None, status="open", currency="ARS"
         )
-        for line_data in data["lines"]:
+        # Procesamos primero ítems regulares y luego descuentos para que los % calculen sobre la base.
+        item_ids = [line["item_id"] for line in data["lines"]]
+        kinds_by_id = dict(
+            Item.objects.filter(clinic=clinic, pk__in=item_ids).values_list("pk", "kind")
+        )
+        ordered_lines = sorted(
+            data["lines"], key=lambda row: 1 if kinds_by_id.get(row["item_id"]) == "discount" else 0
+        )
+        for line_data in ordered_lines:
             create_order_line(clinic, order, line_data, request.user)
 
         AuditEvent.objects.create(
@@ -261,7 +401,7 @@ class ServiceOrderViewSet(
         )
 
         if data.get("close"):
-            total = order_total(order)
+            _, total, _, _ = order_totals_from_db(order)
             if total == Decimal("0.00"):
                 raise serializers.ValidationError(
                     "Una venta de mostrador cerrada debe tener un importe mayor a cero."
@@ -271,36 +411,11 @@ class ServiceOrderViewSet(
             order.closed_by = request.user
             order.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
 
-        pay_data = data.get("payment")
-        if pay_data:
-            total = order_total(order)
-            pay_amount = (
-                round_money(pay_data["amount"]) if pay_data.get("amount") is not None else total
-            )
-            if pay_amount <= Decimal("0.00"):
-                raise serializers.ValidationError("El monto del cobro debe ser mayor a cero.")
-            payment = Payment.objects.create(
-                clinic=clinic,
-                owner=owner,
-                estimate=None,
-                kind="payment",
-                paid_at=timezone.now(),
-                method=pay_data["method"],
-                currency="ARS",
-                amount=pay_amount,
-                reference=pay_data.get("reference", "").strip(),
-                received_by=request.user,
-            )
-            AuditEvent.objects.create(
-                clinic=clinic,
-                actor=request.user,
-                action="billing.payment.create",
-                entity="Payment",
-                entity_id=payment.pk,
-            )
-            allocate_payment_to_order(
-                clinic, payment, order, min(pay_amount, order_balance(order)), request.user
-            )
+        payment_entries = list(data.get("payments") or [])
+        if not payment_entries and data.get("payment"):
+            payment_entries = [data["payment"]]
+        if payment_entries:
+            apply_order_payments(clinic, order, payment_entries, request.user)
 
         if data.get("issue_internal_document"):
             issue_internal_document_for_order(clinic, order, owner.full_name, request.user)
@@ -337,8 +452,13 @@ class ServiceOrderViewSet(
         except OrderLine.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
         line_sub = round_money(line.quantity * line.unit_price)
-        remaining_total = round_money(order_total(order) - line_sub)
-        if remaining_total < order_allocated(order):
+        _, current_total, current_allocated, _ = order_totals_from_db(order)
+        remaining_total = round_money(current_total - line_sub)
+        if remaining_total < Decimal("0.00"):
+            raise serializers.ValidationError(
+                "No podés quitar esta línea porque quedaría un total negativo por un descuento aplicado. Quitá primero el descuento."
+            )
+        if remaining_total < current_allocated:
             raise serializers.ValidationError(
                 "No podés quitar esta línea porque las imputaciones ya cubren un importe mayor. "
                 "Revertí primero la imputación."
@@ -410,6 +530,56 @@ class ServiceOrderViewSet(
             entity_id=order.pk,
             reason=reason,
         )
+        order = self.base_queryset().get(pk=order.pk)
+        return Response(ServiceOrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"], url_path="checkout")
+    @transaction.atomic
+    def checkout_order(self, request, pk=None):
+        require_cashier(request.user)
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        order = ServiceOrder.objects.select_for_update().select_related("owner").get(
+            pk=self.get_object().pk
+        )
+        if order.status == "void":
+            raise serializers.ValidationError("No se puede facturar ni cobrar una operación anulada.")
+
+        serializer = CheckoutOrderInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        if data.get("close") and order.status == "open":
+            reason = (data.get("reason") or "").strip()
+            _, total, _, _ = order_totals_from_db(order)
+            if total == Decimal("0.00") and not reason:
+                raise serializers.ValidationError("Un cierre sin cargo requiere indicar un motivo.")
+            order.status = "closed"
+            order.closed_at = timezone.now()
+            order.closed_by = request.user
+            order.save(update_fields=["status", "closed_at", "closed_by", "updated_at"])
+            AuditEvent.objects.create(
+                clinic=clinic,
+                actor=request.user,
+                action="billing.order.close",
+                entity="ServiceOrder",
+                entity_id=order.pk,
+                reason=reason,
+            )
+
+        payment_entries = list(data.get("payments") or [])
+        if payment_entries:
+            apply_order_payments(clinic, order, payment_entries, request.user)
+
+        if data.get("issue_internal_document"):
+            if order.status != "closed":
+                raise serializers.ValidationError(
+                    "Cerrá la comanda antes de emitir un comprobante interno."
+                )
+            if not order.internaldocument_set.filter(status="issued").exists():
+                issue_internal_document_for_order(
+                    clinic, order, data.get("recipient") or order.owner.full_name, request.user
+                )
+
         order = self.base_queryset().get(pk=order.pk)
         return Response(ServiceOrderSerializer(order).data)
 
