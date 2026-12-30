@@ -6,8 +6,23 @@ from django.test import TestCase
 from accounts.models import User
 from appointments.models import Appointment, Block, Room, Shift
 from billing.models import CashSession, Payment, ServiceOrder
-from patients.models import Owner, Pet
+from patients.models import Owner, Pet, Vaccination
+from surgery.models import Surgery
+from clinical.models import ClinicalNote
+from catalog.models import Item
+from rest_framework.test import APIClient
 from .models import Branch, Clinic
+from .management.commands.seed_demo import Command as SeedSanRoque
+
+
+class LocalDemoTests(TestCase):
+    def test_existing_examples_are_reused(self):
+        command = SeedSanRoque(stdout=StringIO())
+        command.populate()
+        before = [model.objects.count() for model in (User, Pet, Appointment, Surgery, Payment)]
+        self.assertEqual(command.populate(), [])
+        self.assertEqual(before, [model.objects.count() for model in (User, Pet, Appointment, Surgery, Payment)])
+        self.assertEqual(Vaccination.objects.get().pet.name, "Milo")
 
 
 class DemoAgendaTests(TestCase):
@@ -43,6 +58,27 @@ class DemoAgendaTests(TestCase):
         self.assertEqual(Appointment.objects.count(), 12)
         for model in (CashSession, Payment, ServiceOrder):
             self.assertFalse(model.objects.exists())
+
+    def test_small_complete_demo(self):
+        self.seed("--complete")
+        for model in (Pet, Appointment, Payment, User, Item):
+            self.assertEqual(model.objects.count(), int(model is User))
+        for _ in range(2):
+            self.seed("--complete", "--apply")
+            self.assertEqual(Pet.objects.count(), 6)
+            self.assertEqual(Owner.objects.count(), 4)
+            self.assertEqual(Appointment.objects.count(), 3)
+            self.assertEqual(Appointment.objects.filter(status="waiting").count(), 1)
+            self.assertEqual(Item.objects.count(), 3)
+            for model in (CashSession, Payment, ServiceOrder, ClinicalNote, Surgery, Vaccination):
+                self.assertEqual(model.objects.count(), 1)
+        client = APIClient()
+        client.force_authenticate(User.objects.get(role="admin"))
+        url = f"/api/patients/{Vaccination.objects.get().pet_id}/vaccinations/"
+        self.assertEqual(client.get(url).json()[0]["vaccine__name"], "Antirrábica")
+        other = Clinic.objects.create(name="Otra")
+        client.force_authenticate(User.objects.create_user("admin2@example.invalid", clinic=other, role="admin"))
+        self.assertEqual(client.get(url).status_code, 404)
 
     def test_uses_configured_shifts_and_respects_blocks(self):
         self.seed("--agenda", "--apply")

@@ -1,7 +1,6 @@
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from secrets import token_urlsafe
-from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -24,6 +23,7 @@ from billing.models import (
 )
 from catalog.models import Estimate, EstimateLine, Item
 from clinical.models import ClinicalNote, Encounter
+from clinics.demo_complete import SAN_ROQUE, sample_vaccination
 from clinics.models import Branch, Clinic
 from patients.models import Breed, Owner, Pet, Species
 from surgery.models import PreOp, Surgery, SurgeryReport, SurgeryType
@@ -58,7 +58,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def populate(self):
-        fixture_id = UUID("4d2cb6de-5555-4c0d-acc1-c7ed13e712cf")
+        fixture_id = SAN_ROQUE
         if Clinic.objects.exclude(pk=fixture_id).exists():
             raise CommandError("Ya existe otra clínica. No se modificó la base.")
 
@@ -319,6 +319,8 @@ class Command(BaseCommand):
                 )
             pets[name] = pet
 
+        sample_vaccination(clinic, pets["Milo"], users["recepcion"], today, self.stdout.write)
+
         # Turnos reales de consultorio para hoy (si la clínica aún no tiene turnos).
         if not Appointment.objects.filter(clinic=clinic).exists():
             sample_appts = [
@@ -326,12 +328,12 @@ class Command(BaseCommand):
                  "attended", "Control general y refuerzo antirrábico", "Peso estable de 18 kg. Sin novedades."),
                 ("Kira", "valeria", "Consultorio 1", workday0, time(9, 30), time(10, 0),
                  "waiting", "Control dermatológico", "Cliente ya llegó a recepción."),
-                ("Nina", "valeria", "Consultorio 1", workday0, time(10, 30), time(11, 0),
+                ("Nina", "valeria", "Consultorio 1", workday1, time(10, 30), time(11, 0),
                  "confirmed", "Desparasitación trimestral", ""),
                 ("Luna", "tomas", "Consultorio 2", workday0, time(9, 0), time(9, 30),
                  "confirmed", "Consulta prequirúrgica esterilización", "Traer resultados de laboratorio."),
-                ("Olivia", "sofia", "Ecografía", workday0, time(10, 0), time(10, 30),
-                 "waiting", "Ecografía abdominal de control", "Llegó en ayuno de 8 horas."),
+                ("Olivia", "sofia", "Ecografía", workday1, time(10, 0), time(10, 30),
+                 "confirmed", "Ecografía abdominal de control", ""),
                 ("Milo", "valeria", "Consultorio 1", workday1, time(11, 0), time(11, 30),
                  "pending", "Seguimiento clínico", "Confirmar por WhatsApp 24 h antes."),
             ]
@@ -528,8 +530,8 @@ class Command(BaseCommand):
                 owner=pets["Toby"].owner,
                 veterinarian=vets["martin"],
                 room=surgery_room,
-                starts_at=datetime.combine(workday0, time(11, 0), tzinfo=tz),
-                ends_at=datetime.combine(workday0, time(12, 0), tzinfo=tz),
+                starts_at=datetime.combine(workday1, time(11, 0), tzinfo=tz),
+                ends_at=datetime.combine(workday1, time(12, 0), tzinfo=tz),
                 status="pending",
                 reason="Limpieza dental con anestesia",
                 internal_notes="Pendiente ECG por soplo grado I.",

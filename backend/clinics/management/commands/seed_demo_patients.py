@@ -5,7 +5,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from clinics.models import Clinic
-from clinics.demo_agenda import EXTRA_CLIENTS, EXTRA_PETS, populate_agenda
+from clinics.demo_agenda import EXTRA_CLIENTS, EXTRA_PETS, enrich, populate_agenda
+from clinics.demo_complete import SAN_ROQUE, complete_demo, local_patients
 from patients.models import Owner, Pet, Species
 
 
@@ -34,14 +35,16 @@ class Command(BaseCommand):
         target = parser.add_mutually_exclusive_group(required=True)
         target.add_argument("--list", action="store_true", dest="list_clinics")
         target.add_argument("--clinic-id", type=UUID)
-        parser.add_argument("--agenda", action="store_true", help="Completar fichas y simular turnos.")
+        modes = parser.add_mutually_exclusive_group()
+        modes.add_argument("--agenda", action="store_true", help="Completar fichas y simular turnos.")
+        modes.add_argument("--complete", action="store_true", help="Todas las secciones de una clínica ficticia, incluida caja.")
         parser.add_argument("--apply", action="store_true", help="Confirmar la carga.")
 
     @transaction.atomic
     def handle(self, *args, **options):
         clinics = Clinic.objects.filter(active=True)
         if options["list_clinics"]:
-            if options["apply"] or options["agenda"]:
+            if options["apply"] or options["agenda"] or options["complete"]:
                 raise CommandError("Para confirmar la carga, indicá --clinic-id.")
             for clinic in clinics.order_by("name"):
                 self.stdout.write(f"{clinic.id}  {clinic.name}")
@@ -50,7 +53,8 @@ class Command(BaseCommand):
         agenda = options["agenda"]
         apply = options["apply"]
         # La vista previa de agenda usa las mismas validaciones y revierte la transacción.
-        write = apply or agenda
+        complete = options["complete"]
+        write = apply or agenda or complete
         if write:
             clinics = clinics.select_for_update()
         try:
@@ -63,6 +67,9 @@ class Command(BaseCommand):
         added_clients = added_pets = 0
         clients = {**CLIENTS, **EXTRA_CLIENTS} if agenda else CLIENTS
         entries = PETS + EXTRA_PETS if agenda else PETS
+        local = complete and clinic.pk == SAN_ROQUE
+        if local:
+            clients, entries = {}, []
         for code, name in clients.items():
             pk = uuid5(clinic.id, "vektop-demo-client-" + code)
             owner = Owner.objects.filter(clinic=clinic, pk=pk).first()
@@ -100,6 +107,11 @@ class Command(BaseCommand):
                     birth_date=date.fromisoformat(birth), reference_weight_kg=weight,
                     neutered=neutered, notes="Ficha ficticia de prueba. No contactar.",
                 )
+        if complete:
+            pets = local_patients(clinic) if local else [p for p, _ in enrich(clinic, owners, clients, entries).values()]
+            complete_demo(clinic, pets, self.stdout.write)
+            if not apply:
+                transaction.set_rollback(True)
         if agenda:
             populate_agenda(clinic, owners, clients, entries, self.stdout.write)
             if not apply:

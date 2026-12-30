@@ -1,5 +1,29 @@
 # Prueba de recepción y turnos
 
+## Demo completa y compacta
+
+Usá `--complete` únicamente en una clínica ficticia con una sede activa y una cuenta de administración o recepción. Este modo incluye datos clínicos y financieros simulados. No lo combines con `--agenda`. La primera ejecución muestra una vista previa y revierte las escrituras.
+
+~~~sh
+dc exec backend python manage.py seed_demo_patients --list
+read -r -p 'UUID de la clínica ficticia: ' CLINIC_ID
+dc exec backend python manage.py seed_demo_patients --clinic-id "$CLINIC_ID" --complete
+~~~
+
+Después de verificar la clínica y los ejemplos, confirmá con el siguiente comando.
+
+~~~sh
+dc exec backend python manage.py seed_demo_patients --clinic-id "$CLINIC_ID" --complete --apply
+~~~
+
+En una clínica vacía prepara cuatro clientes, seis pacientes, dos consultas de agenda y una cirugía. Busca horarios libres en los próximos siete días. Si no existen franjas, agrega salas y profesionales de prueba sin contraseña utilizable. La sala de espera muestra el turno en espera de hoy, cuando hay disponibilidad.
+
+La ficha de Mora incluye una consulta anterior y una vacuna informada. También se crean tres artículos y una comanda. Solo abre una caja con un cobro parcial cuando no existen sesiones ni cobros previos. En San Roque local reutiliza pacientes y conserva la caja, el catálogo y las historias del comando `seed_demo`. El carnet de ejemplo está en la ficha de Milo.
+
+Repetir la carga el mismo día conserva los ejemplos. Otro día puede agregar turnos nuevos. No elimina datos anteriores ni cambia contraseñas.
+
+## Solo agenda y pacientes
+
 Usá este modo solo en una clínica ficticia. Requiere una sede activa, un usuario de administración o recepción y las migraciones al día. Desde el repositorio del VPS con el código actualizado y la función dc configurada para producción, ejecutá en la misma terminal lo siguiente.
 
 ~~~sh

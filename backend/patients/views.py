@@ -1,11 +1,12 @@
 from django.db import transaction
 from django.db.models import Count, Q
 from rest_framework import serializers, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from clinics.models import Clinic
-from .models import Owner, Pet
+from .models import Owner, Pet, Vaccination
 from .serializers import OwnerSerializer, PetSerializer
 
 
@@ -61,6 +62,11 @@ class OwnerViewSet(DirectoryViewSet):
 
 class PetViewSet(DirectoryViewSet):
     serializer_class = PetSerializer
+
+    @action(detail=True, methods=["get"])
+    def vaccinations(self, request, pk=None):
+        rows = Vaccination.objects.for_user(request.user).filter(pet=self.get_object()).order_by("-administered_on", "id")
+        return Response(list(rows.values("id", "vaccine__name", "administered_on", "dose", "lot", "source", "next_due_on")))
 
     def get_queryset(self):
         qs = (

@@ -1,4 +1,5 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
+import { authenticatedRequest as api } from "../useSession"
 import { Link, useOutletContext, useParams } from "react-router-dom"
 import {
   ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
@@ -9,6 +10,32 @@ import { shortDate, summary } from "../data/patients"
 import PatientForm from "../components/PatientForm"
 import AppointmentModal from "../components/appointments/AppointmentModal"
 import ClinicalHistoryPanel from "../components/clinical/ClinicalHistoryPanel"
+
+function VaccinationHistory({ patientId }) {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState("")
+  useEffect(() => {
+    let active = true
+    api("patients/" + patientId + "/vaccinations")
+      .then(data => { if (active) setRows(data) })
+      .catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [patientId])
+  if (error) return <p role="alert" className="text-red-700">{error}</p>
+  if (!rows) return <p role="status">Cargando carnet…</p>
+  return <section className="rounded-xl border bg-white p-5">
+    <h2 className="mb-3 flex items-center gap-2 font-semibold"><Syringe size={18} className="text-teal-700"/>Carnet de vacunas</h2>
+    {!rows.length && <p className="text-slate-600">Sin dosis registradas.</p>}
+    {rows.map(row => <div key={row.id} className="flex flex-wrap justify-between gap-3 border-t py-3">
+      <div><strong>{row.vaccine__name}</strong>
+        <p className="text-xs text-slate-600">{[row.source === "clinic" ? "En clínica" : "Informada", row.dose, row.lot && "Lote " + row.lot].filter(Boolean).join(" · ")}</p>
+      </div>
+      <div>{shortDate(row.administered_on)}
+        {row.next_due_on && <p className="text-xs text-teal-800">Próxima dosis {shortDate(row.next_due_on)}</p>}
+      </div>
+    </div>)}
+  </section>
+}
 
 function ageLabel(birth) {
   if (!birth) return "Sin dato"
@@ -199,9 +226,6 @@ function Profile({
               {count !== null && (
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{count}</span>
               )}
-              {key === "vaccines" && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Próximamente</span>
-              )}
             </button>
           ))}
         </div>
@@ -220,13 +244,7 @@ function Profile({
           />
         )}
 
-        {activeTab === "vaccines" && (
-          <div className="rounded-lg border p-8 text-center">
-            <Syringe className="mx-auto mb-4 text-teal-700"/>
-            <h2 className="font-semibold">Carnet digital de vacunas</h2>
-            <p className="mt-2 text-slate-600">Próximamente vas a poder registrar dosis, lotes y vencimientos.</p>
-          </div>
-        )}
+        {activeTab === "vaccines" && <VaccinationHistory patientId={p.id}/>}
 
         {activeTab === "visits" && <>
           {!upcoming.length && <p className="rounded-lg border bg-slate-50 p-5 text-slate-600">Sin turno próximo programado.</p>}
