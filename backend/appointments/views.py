@@ -306,7 +306,8 @@ class AppointmentViewSet(
         super().check_permissions(request)
         self._branch = active_branch(request.user)
         if request.method == "POST" and request.user.role == User.Role.VETERINARIAN:
-            raise PermissionDenied("Solo recepción o administración pueden agendar turnos.")
+            if not request.data.get("is_overbooking"):
+                raise PermissionDenied("Solo recepción o administración pueden agendar turnos.")
 
     def base_queryset(self):
         return (
@@ -319,6 +320,7 @@ class AppointmentViewSet(
                 "veterinarian__user",
                 "room",
                 "surgery",
+                "encounter",
             )
             .order_by("starts_at", "id")
         )
@@ -367,6 +369,8 @@ class AppointmentViewSet(
             if appt_status not in ALLOWED_APPOINTMENT_TRANSITIONS:
                 raise serializers.ValidationError("Estado de turno inválido.")
             qs = qs.filter(status=appt_status)
+            if appt_status == "waiting":
+                qs = qs.order_by("waiting_since", "starts_at", "id")
 
         return qs
 
@@ -387,6 +391,12 @@ class AppointmentViewSet(
         except Veterinarian.DoesNotExist:
             raise serializers.ValidationError("El profesional seleccionado no está disponible.")
 
+        if request.user.role == User.Role.VETERINARIAN:
+            if not data["is_overbooking"]:
+                raise PermissionDenied("Solo recepción o administración pueden agendar turnos.")
+            if vet.user_id != request.user.id:
+                raise PermissionDenied("Solo podés registrar sobreturnos para vos mismo.")
+
         room = None
         if data.get("room_id"):
             try:
@@ -406,8 +416,10 @@ class AppointmentViewSet(
             end_local=data["end_local"],
             pet=pet,
             room=room,
+            is_overbooking=data["is_overbooking"],
         )
 
+        waiting_since = timezone.now() if data["status"] == "waiting" else None
         try:
             appt = Appointment.objects.create(
                 clinic=clinic,
@@ -418,6 +430,8 @@ class AppointmentViewSet(
                 starts_at=starts_at,
                 ends_at=ends_at,
                 status=data["status"],
+                is_overbooking=data["is_overbooking"],
+                waiting_since=waiting_since,
                 reason=data["reason"],
                 internal_notes=data["internal_notes"].strip(),
                 created_by=request.user,
@@ -430,7 +444,7 @@ class AppointmentViewSet(
         AuditEvent.objects.create(
             clinic=clinic,
             actor=request.user,
-            action="appointments.create",
+            action="appointments.overbooking" if data["is_overbooking"] else "appointments.create",
             entity="Appointment",
             entity_id=appt.pk,
         )
@@ -471,6 +485,8 @@ class AppointmentViewSet(
                 raise serializers.ValidationError(
                     "No se puede cancelar un turno con cirugía en curso."
                 )
+            if next_status == "waiting" and appt.waiting_since is None:
+                appt.waiting_since = timezone.now()
             appt.status = next_status
 
         if "internal_notes" in data:
@@ -524,6 +540,7 @@ class AppointmentViewSet(
                 room=room,
                 required_room_kind="surgery" if linked_surgery else None,
                 exclude_appointment_id=appt.pk,
+                is_overbooking=appt.is_overbooking,
             )
             appt.veterinarian = vet
             appt.room = room

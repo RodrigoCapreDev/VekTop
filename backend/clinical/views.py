@@ -253,7 +253,9 @@ class EncounterViewSet(
             kind = "surgery" if hasattr(appointment, "surgery") else data["kind"]
             if appointment.status in ("pending", "confirmed"):
                 appointment.status = "waiting"
-                appointment.save(update_fields=["status", "updated_at"])
+                if appointment.waiting_since is None:
+                    appointment.waiting_since = timezone.now()
+                appointment.save(update_fields=["status", "waiting_since", "updated_at"])
         else:
             try:
                 pet = (

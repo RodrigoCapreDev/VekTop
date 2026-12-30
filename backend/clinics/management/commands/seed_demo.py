@@ -350,6 +350,9 @@ class Command(BaseCommand):
                     starts_at=datetime.combine(d, st, tzinfo=tz),
                     ends_at=datetime.combine(d, en, tzinfo=tz),
                     status=st_val,
+                    waiting_since=(
+                        timezone.now() - timedelta(minutes=18) if st_val == "waiting" else None
+                    ),
                     reason=reason,
                     internal_notes=notes,
                     created_by=users["recepcion"],
@@ -1126,6 +1129,60 @@ class Command(BaseCommand):
                 occurred_at=now_ts - timedelta(hours=2),
                 recorded_by=users["recepcion"],
             )
+
+        # Backfill de relojito de espera y sobreturno de demostración para hoy.
+        now_ts = timezone.now()
+        missing_timer = list(
+            Appointment.objects.filter(
+                clinic=clinic, status="waiting", waiting_since__isnull=True
+            ).order_by("starts_at", "id")
+        )
+        for idx, appt in enumerate(missing_timer):
+            appt.waiting_since = now_ts - timedelta(minutes=18 - min(idx * 5, 12))
+            appt.save(update_fields=["waiting_since", "updated_at"])
+
+        day_start = datetime.combine(today, time.min, tzinfo=tz)
+        day_end = day_start + timedelta(days=1)
+        if not Appointment.objects.filter(
+            clinic=clinic,
+            is_overbooking=True,
+            starts_at__gte=day_start,
+            starts_at__lt=day_end,
+        ).exists():
+            ob_start = datetime.combine(today, time(9, 30), tzinfo=tz)
+            ob_end = datetime.combine(today, time(10, 0), tzinfo=tz)
+            candidate_pet = None
+            for pet_key in ("Nina", "Milo", "Olivia", "Toby", "Rocco"):
+                p = pets[pet_key]
+                has_conflict = (
+                    Appointment.objects.filter(
+                        clinic=clinic,
+                        pet=p,
+                        starts_at__lt=ob_end,
+                        ends_at__gt=ob_start,
+                    )
+                    .exclude(status="cancelled")
+                    .exists()
+                )
+                if not has_conflict:
+                    candidate_pet = p
+                    break
+            if candidate_pet is not None:
+                Appointment.objects.create(
+                    clinic=clinic,
+                    pet=candidate_pet,
+                    owner=candidate_pet.owner,
+                    veterinarian=vets["valeria"],
+                    room=rooms["Consultorio 1"],
+                    starts_at=ob_start,
+                    ends_at=ob_end,
+                    status="waiting",
+                    is_overbooking=True,
+                    waiting_since=now_ts - timedelta(minutes=11),
+                    reason="Sobreturno: control clínico sin turno previo",
+                    internal_notes="Ingresado desde recepción como sobreturno en sala de espera.",
+                    created_by=users["recepcion"],
+                )
 
         sample_followup(clinic, branch, users["recepcion"], pets["Luna"], timezone.now(), self.stdout.write)
         return credentials

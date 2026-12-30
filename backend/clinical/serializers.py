@@ -104,8 +104,11 @@ class EncounterCreateSerializer(serializers.Serializer):
 
 class EncounterSerializer(serializers.ModelSerializer):
     appointment_id = serializers.UUIDField(read_only=True)
+    appointment_reason = serializers.SerializerMethodField()
+    appointment_is_overbooking = serializers.SerializerMethodField()
     pet_id = serializers.UUIDField(read_only=True)
     pet_name = serializers.CharField(source="pet.name", read_only=True)
+    pet_alert = serializers.CharField(source="pet.alert", read_only=True)
     species = serializers.CharField(source="pet.species.name", read_only=True)
     record_number = serializers.CharField(source="pet.record_number", read_only=True)
     age_at_visit = serializers.SerializerMethodField()
@@ -136,8 +139,11 @@ class EncounterSerializer(serializers.ModelSerializer):
             "day",
             "opened_time",
             "appointment_id",
+            "appointment_reason",
+            "appointment_is_overbooking",
             "pet_id",
             "pet_name",
+            "pet_alert",
             "species",
             "record_number",
             "age_at_visit",
@@ -167,6 +173,12 @@ class EncounterSerializer(serializers.ModelSerializer):
 
     def get_age_at_visit(self, obj):
         return age_on_date(obj.pet.birth_date, self._opened_local(obj).date())
+
+    def get_appointment_reason(self, obj):
+        return obj.appointment.reason if obj.appointment_id else ""
+
+    def get_appointment_is_overbooking(self, obj):
+        return bool(obj.appointment.is_overbooking) if obj.appointment_id else False
 
     def _ordered_notes(self, obj):
         return sorted(obj.clinicalnote_set.all(), key=lambda n: n.version, reverse=True)

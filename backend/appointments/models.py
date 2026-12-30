@@ -97,6 +97,8 @@ class Appointment(ClinicRecord):
     )
     reason = models.TextField(blank=True)
     internal_notes = models.TextField(blank=True)
+    is_overbooking = models.BooleanField(default=False)
+    waiting_since = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
 
     class Meta(ClinicRecord.Meta):

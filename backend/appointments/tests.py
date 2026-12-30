@@ -633,3 +633,118 @@ class SchedulingApiTests(APITestCase):
         )
         self.assertEqual(rebooked.status_code, 201, rebooked.data)
         self.assertEqual(self.client.delete(f"/api/appointments/{rebooked.data['id']}/").status_code, 405)
+
+    def test_overbooking_and_waiting_timer(self):
+        monday = self.next_weekday(1)
+        today = timezone.now().astimezone(ZoneInfo(self.clinic.timezone)).date()
+        Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=self.vet1,
+            room=self.room1,
+            weekday=1,
+            start_local=time(8, 0),
+            end_local=time(13, 0),
+            slot_minutes=30,
+            valid_from=today - timedelta(days=7),
+        )
+        owner = Owner.objects.create(clinic=self.clinic, full_name="Ana", phone="1155500001")
+        species = Species.objects.create(clinic=self.clinic, name="Perro")
+        pet1 = Pet.objects.create(
+            clinic=self.clinic, record_number="HC-10", owner=owner, name="Rex", species=species
+        )
+        pet2 = Pet.objects.create(
+            clinic=self.clinic, record_number="HC-11", owner=owner, name="Lola", species=species
+        )
+
+        # Normal appointment fills 09:00-09:30
+        self.client.force_authenticate(self.reception)
+        normal = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(pet1.id),
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:00",
+                "end_local": "09:30",
+                "reason": "Control",
+            },
+            format="json",
+        )
+        self.assertEqual(normal.status_code, 201, normal.data)
+        self.assertIsNone(normal.data["waiting_since"])
+
+        # Transitioning to waiting stamps waiting_since automatically
+        moved = self.client.patch(
+            f"/api/appointments/{normal.data['id']}/", {"status": "waiting"}, format="json"
+        )
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertIsNotNone(moved.data["waiting_since"])
+
+        # Overbooking for pet2 in the EXACT same 09:00-09:30 slot succeeds and starts waiting clock
+        over = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(pet2.id),
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:00",
+                "end_local": "09:30",
+                "reason": "Urgencia leve",
+                "is_overbooking": True,
+                "status": "waiting",
+            },
+            format="json",
+        )
+        self.assertEqual(over.status_code, 201, over.data)
+        self.assertTrue(over.data["is_overbooking"])
+        self.assertIsNotNone(over.data["waiting_since"])
+
+        # Same pet2 cannot be double-booked even with is_overbooking=True
+        dup_pet = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(pet2.id),
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:00",
+                "end_local": "09:30",
+                "reason": "Duplicado",
+                "is_overbooking": True,
+            },
+            format="json",
+        )
+        self.assertEqual(dup_pet.status_code, 400)
+
+        # Vet can register own overbooking, but NOT another vet's overbooking
+        self.client.force_authenticate(self.vet1_user)
+        vet_other = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(pet2.id),
+                "veterinarian_id": str(self.vet2.id),
+                "day": monday.isoformat(),
+                "start_local": "10:00",
+                "end_local": "10:30",
+                "reason": "Otro vete",
+                "is_overbooking": True,
+                "status": "waiting",
+            },
+            format="json",
+        )
+        self.assertEqual(vet_other.status_code, 403)
+        vet_own = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(pet2.id),
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "10:00",
+                "end_local": "10:30",
+                "reason": "Sobreturno directo",
+                "is_overbooking": True,
+                "status": "waiting",
+            },
+            format="json",
+        )
+        self.assertEqual(vet_own.status_code, 201, vet_own.data)
+        self.assertTrue(vet_own.data["is_overbooking"])

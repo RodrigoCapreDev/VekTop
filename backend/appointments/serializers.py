@@ -46,6 +46,7 @@ def resolve_booking_slot(
     room=None,
     required_room_kind=None,
     exclude_appointment_id=None,
+    is_overbooking=False,
 ):
     if end_local <= start_local:
         raise serializers.ValidationError("El horario de fin debe ser posterior al inicio.")
@@ -64,23 +65,61 @@ def resolve_booking_slot(
         .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=day))
         .select_related("room")
     )
-    if room is not None:
-        shift = shifts.filter(room=room).first()
-        if shift is None:
-            if shifts.exists():
-                raise serializers.ValidationError(
-                    "El consultorio no coincide con el horario configurado."
+
+    if is_overbooking:
+        if room is None:
+            shift = shifts.first()
+            if shift is not None:
+                room = shift.room
+            else:
+                day_shift = (
+                    Shift.objects.filter(
+                        clinic=clinic,
+                        veterinarian=veterinarian,
+                        room__branch=branch,
+                        room__active=True,
+                        weekday=day.isoweekday(),
+                        valid_from__lte=day,
+                    )
+                    .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=day))
+                    .select_related("room")
+                    .first()
                 )
-            raise serializers.ValidationError(
-                "El turno completo debe quedar dentro de una franja del profesional."
-            )
+                if day_shift is not None:
+                    room = day_shift.room
+                else:
+                    room = (
+                        Room.objects.filter(
+                            clinic=clinic, branch=branch, active=True, kind="consultation"
+                        )
+                        .order_by("name", "id")
+                        .first()
+                        or Room.objects.filter(clinic=clinic, branch=branch, active=True)
+                        .order_by("name", "id")
+                        .first()
+                    )
+            if room is None:
+                raise serializers.ValidationError(
+                    "No hay un consultorio activo disponible para el sobreturno."
+                )
     else:
-        shift = shifts.first()
-        if shift is None:
-            raise serializers.ValidationError(
-                "El turno completo debe quedar dentro de una franja del profesional."
-            )
-        room = shift.room
+        if room is not None:
+            shift = shifts.filter(room=room).first()
+            if shift is None:
+                if shifts.exists():
+                    raise serializers.ValidationError(
+                        "El consultorio no coincide con el horario configurado."
+                    )
+                raise serializers.ValidationError(
+                    "El turno completo debe quedar dentro de una franja del profesional."
+                )
+        else:
+            shift = shifts.first()
+            if shift is None:
+                raise serializers.ValidationError(
+                    "El turno completo debe quedar dentro de una franja del profesional."
+                )
+            room = shift.room
 
     if required_room_kind and room.kind != required_room_kind:
         raise serializers.ValidationError("La sala seleccionada debe ser de tipo quirófano.")
@@ -89,23 +128,31 @@ def resolve_booking_slot(
     starts_at = datetime.combine(day, start_local, tzinfo=tz)
     ends_at = datetime.combine(day, end_local, tzinfo=tz)
 
-    if (
-        Block.objects.filter(clinic=clinic, starts_at__lt=ends_at, ends_at__gt=starts_at)
-        .filter(Q(veterinarian=veterinarian) | Q(room=room))
-        .exists()
-    ):
-        raise serializers.ValidationError(
-            "Hay un bloqueo horario para ese profesional o consultorio."
-        )
+    if not is_overbooking:
+        if (
+            Block.objects.filter(clinic=clinic, starts_at__lt=ends_at, ends_at__gt=starts_at)
+            .filter(Q(veterinarian=veterinarian) | Q(room=room))
+            .exists()
+        ):
+            raise serializers.ValidationError(
+                "Hay un bloqueo horario para ese profesional o consultorio."
+            )
 
+    conflict_filter = Q(pet=pet) if is_overbooking else (Q(veterinarian=veterinarian) | Q(room=room) | Q(pet=pet))
     conflicts = (
         Appointment.objects.filter(clinic=clinic, starts_at__lt=ends_at, ends_at__gt=starts_at)
         .exclude(status="cancelled")
-        .filter(Q(veterinarian=veterinarian) | Q(room=room) | Q(pet=pet))
+        .filter(conflict_filter)
     )
+    if not is_overbooking:
+        conflicts = conflicts.filter(Q(pet=pet) | Q(is_overbooking=False))
     if exclude_appointment_id is not None:
         conflicts = conflicts.exclude(pk=exclude_appointment_id)
     if conflicts.exists():
+        if is_overbooking:
+            raise serializers.ValidationError(
+                "Este paciente ya tiene un turno registrado en ese horario."
+            )
         raise serializers.ValidationError(
             "El profesional, el paciente o el consultorio ya tienen un turno en ese horario."
         )
@@ -240,6 +287,7 @@ class WeeklyScheduleInputSerializer(serializers.Serializer):
 class AppointmentSerializer(serializers.ModelSerializer):
     pet_id = serializers.UUIDField(read_only=True)
     pet_name = serializers.CharField(source="pet.name", read_only=True)
+    pet_alert = serializers.CharField(source="pet.alert", read_only=True)
     species = serializers.CharField(source="pet.species.name", read_only=True)
     record_number = serializers.CharField(source="pet.record_number", read_only=True)
     owner_id = serializers.UUIDField(read_only=True)
@@ -255,6 +303,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
     start_local = serializers.SerializerMethodField()
     end_local = serializers.SerializerMethodField()
     surgery_id = serializers.SerializerMethodField()
+    encounter_id = serializers.SerializerMethodField()
+    encounter_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Appointment
@@ -262,6 +312,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "id",
             "pet_id",
             "pet_name",
+            "pet_alert",
             "species",
             "record_number",
             "owner_id",
@@ -279,9 +330,13 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "starts_at",
             "ends_at",
             "status",
+            "is_overbooking",
+            "waiting_since",
             "reason",
             "internal_notes",
             "surgery_id",
+            "encounter_id",
+            "encounter_status",
         ]
 
     def _local(self, obj, field):
@@ -303,6 +358,18 @@ class AppointmentSerializer(serializers.ModelSerializer):
         except Appointment.surgery.RelatedObjectDoesNotExist:
             return None
 
+    def get_encounter_id(self, obj):
+        try:
+            return str(obj.encounter.id)
+        except Appointment.encounter.RelatedObjectDoesNotExist:
+            return None
+
+    def get_encounter_status(self, obj):
+        try:
+            return obj.encounter.status
+        except Appointment.encounter.RelatedObjectDoesNotExist:
+            return None
+
 
 class AppointmentCreateSerializer(serializers.Serializer):
     pet_id = serializers.UUIDField(required=False)
@@ -314,6 +381,7 @@ class AppointmentCreateSerializer(serializers.Serializer):
     end_local = serializers.TimeField(input_formats=["%H:%M", "%H:%M:%S"])
     reason = serializers.CharField(max_length=500)
     internal_notes = serializers.CharField(required=False, allow_blank=True, default="")
+    is_overbooking = serializers.BooleanField(required=False, default=False)
     status = serializers.ChoiceField(
         choices=[("pending", "Pendiente"), ("confirmed", "Confirmado"), ("waiting", "En espera")],
         default="pending",
