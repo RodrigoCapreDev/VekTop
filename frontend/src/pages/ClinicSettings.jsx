@@ -85,7 +85,7 @@ function VetSpecialtyRow({ vet, readOnly, onSaved }) {
 export default function ClinicSettings({ clinic, save, updateProfile }) {
   const { toggle } = useOutletContext()
   const readOnly = clinic.role !== "admin"
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const sections = { cuenta: "Mi cuenta", clinica: "Clínica", profesionales: "Profesionales" }
   if (!readOnly) sections.usuarios = "Usuarios"
   const section = Object.hasOwn(sections, params.get("seccion")) ? params.get("seccion") : "cuenta"
@@ -104,13 +104,6 @@ export default function ClinicSettings({ clinic, save, updateProfile }) {
 
   return <div className="mx-auto w-full max-w-[1440px] space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
-    <nav aria-label="Secciones de configuración" className={"grid gap-1 rounded-xl border bg-white p-1.5 shadow-sm " + (readOnly ? "sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4")}>
-      {Object.entries(sections).map(([key, title]) =>
-        <button key={key} type="button" aria-current={section === key ? "page" : undefined}
-          onClick={() => setParams({ seccion: key })}
-          className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 aria-[current=page]:bg-teal-800 aria-[current=page]:text-white aria-[current=page]:shadow-sm">{title}</button>
-      )}
-    </nav>
     {section === "cuenta" && <AccountSettings account={clinic}/>}
     {section === "usuarios" && !readOnly && <UserDirectory account={clinic} onUpdate={user => {
       if (user.role === "veterinarian") setRevision(n => n + 1)

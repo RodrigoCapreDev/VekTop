@@ -146,7 +146,7 @@ export default function BillingDirectory({ account }) {
       </div>
     )
   }
-  if (!data) return <LoadingState layout="billing">Cargando caja y comandas…</LoadingState>
+  if (!data) return <LoadingState layout="billing">Cargando facturación…</LoadingState>
 
   return (
     <BillingPage

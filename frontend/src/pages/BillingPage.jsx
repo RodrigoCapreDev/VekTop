@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react"
-import { Link, useOutletContext } from "react-router-dom"
+import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
-  ArrowLeftRight, CalendarCheck2, Check, Lock, Printer, Receipt,
+  ArrowLeftRight, Check, Lock, Printer,
   RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
 } from "lucide-react"
 import { localDay } from "../data/mockData"
@@ -217,14 +217,23 @@ export default function BillingPage({
   onVoidInvoice,
 }) {
   const { toggle } = useOutletContext()
-  const idPrefix = useId()
+  const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = account?.role === "admin"
 
-  const [tab, setTab] = useState("open")
+  const validViews = new Set(["open", "closed", "void", "payments", "sessions"])
+  const rawView = searchParams.get("vista")
+  const tab = validViews.has(rawView) ? rawView : "open"
   const [search, setSearch] = useState("")
   const [stateFilter, setStateFilter] = useState("all")
   const [kindFilter, setKindFilter] = useState("all")
   const [payFilter, setPayFilter] = useState("all")
+
+  useEffect(() => {
+    setSearch("")
+    setStateFilter("all")
+    setKindFilter("all")
+    setPayFilter("all")
+  }, [tab])
 
   const [selectedOrderId, setSelectedOrderId] = useState(null)
   const [creatingSale, setCreatingSale] = useState(false)
@@ -250,12 +259,17 @@ export default function BillingPage({
 
   const q = normalize(search)
   function showSection(key) {
-    setTab(key)
-    setSearch("")
-    setStateFilter("all")
-    setKindFilter("all")
-    setPayFilter("all")
+    setSearchParams({ vista: key }, { replace: true })
   }
+
+  const viewMeta = {
+    open: ["Comandas abiertas", "Consumos en curso pendientes de cierre para pasar a venta"],
+    closed: ["Ventas", "Comandas cerradas y ventas directas con importes congelados"],
+    void: ["Anuladas", "Operaciones anuladas con registro de auditoría"],
+    payments: ["Cobros y señas", "Ingresos registrados, señas quirúrgicas y devoluciones"],
+    sessions: ["Cierres diarios", "Arqueo de caja en vivo e historial de jornadas cerradas"],
+  }
+  const [viewTitle, viewSubtitle] = viewMeta[tab] || ["Facturación", ""]
 
   const filteredOrders = ordersForSection(orders, tab).filter(o => {
     if (kindFilter !== "all" && o.kind !== kindFilter) return false
@@ -289,7 +303,10 @@ export default function BillingPage({
     <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
       <div className="flex flex-wrap items-center gap-3">
         {toggle}
-        <h1 className="text-2xl font-semibold tracking-tight">Caja y ventas</h1>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{viewTitle}</h1>
+          <p className="text-xs text-slate-600">{viewSubtitle}</p>
+        </div>
         <div className="ml-auto flex flex-wrap gap-2">
           <button type="button" className="secondary" onClick={() => setCreatingPayment(true)}>
             <Wallet size={16}/>Registrar cobro
@@ -365,25 +382,6 @@ export default function BillingPage({
         </div>
       </div>
 
-      {/* Pestañas principales */}
-      <div role="tablist" aria-label="Vistas de caja" className="mb-4 flex gap-5 overflow-x-auto whitespace-nowrap border-b">
-        {[
-          ...Object.entries(orderSections).map(([key, title]) => [
-            key, `${title} (${orders.filter(o => o.status === key).length})`,
-            { open: Receipt, closed: ShoppingBag, void: X }[key],
-          ]),
-          ["payments", `Cobros y señas (${payments.length})`, Wallet],
-          ["sessions", `Cierres diarios (${cashSessions.length})`, CalendarCheck2],
-        ].map(([key, label, Icon]) => (
-          <button key={key} id={`${idPrefix}-tab-${key}`} type="button" role="tab"
-            aria-selected={tab === key}
-            onClick={() => { if (key !== tab) showSection(key) }}
-            className="flex items-center gap-1.5 border-b-2 border-transparent pb-3 text-sm font-semibold text-slate-600 aria-selected:border-teal-700 aria-selected:text-teal-800">
-            <Icon size={16}/>{label}
-          </button>
-        ))}
-      </div>
-
       {/* Filtros comunes */}
       {tab !== "sessions" && <div className="mb-4 flex flex-wrap items-center gap-3">
         <label className="relative w-full max-w-sm">
@@ -436,9 +434,9 @@ export default function BillingPage({
         )}
       </div>}
 
-      {/* PANEL 1: COMANDAS Y VENTAS */}
+      {/* PANEL 1: COMANDAS / VENTAS / ANULADAS */}
       {orderSections[tab] && (
-        <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-${tab}`}
+        <div role="region" aria-label={viewTitle}
           tabIndex={0} className="overflow-x-auto rounded-xl border bg-white">
           <table className="w-full min-w-[780px] border-collapse text-left text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -501,8 +499,10 @@ export default function BillingPage({
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <span className={"text-xs " + sBadge}>{sLabel}</span>
-                        {sLabel !== pLabel && <span className={"rounded-full px-2 py-1 text-xs font-medium " + pBadge}>{pLabel}</span>}
+                        {tab === "open" && <span className={"text-xs font-medium " + sBadge}>{sLabel}</span>}
+                        {(tab !== "open" || o.payment_status !== "unpaid") && (
+                          <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + pBadge}>{pLabel}</span>
+                        )}
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -528,7 +528,7 @@ export default function BillingPage({
 
       {/* PANEL 2: COBROS Y SEÑAS */}
       {tab === "payments" && (
-        <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-payments`}
+        <div role="region" aria-label="Cobros y señas"
           tabIndex={0} className="overflow-x-auto rounded-xl border bg-white">
           <table className="w-full min-w-[780px] border-collapse text-left text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -606,7 +606,7 @@ export default function BillingPage({
 
       {/* PANEL 3: CIERRES DIARIOS Y ARQUEOS */}
       {tab === "sessions" && (
-        <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-sessions`} className="space-y-5">
+        <div className="space-y-5">
           {openSession && (
             <section className="space-y-4 rounded-xl border bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">

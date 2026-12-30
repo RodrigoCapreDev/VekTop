@@ -200,7 +200,7 @@ export default function CounterSaleModal({
             })}
 
             <div className="flex items-center justify-between rounded-xl border border-teal-100 bg-teal-50/60 px-4 py-3">
-              <span className="font-medium text-teal-900">Total de la venta</span>
+              <span className="font-medium text-teal-900">{collectNow ? "Total de la venta" : "Total de la comanda"}</span>
               <strong className="text-lg tabular-nums text-teal-950">{ars(total)}</strong>
             </div>
           </div>
@@ -208,8 +208,13 @@ export default function CounterSaleModal({
           <div className="space-y-3 rounded-xl border p-4">
             <label className="flex items-center gap-2 font-medium text-slate-900">
               <input type="checkbox" checked={collectNow} onChange={e => setCollectNow(e.target.checked)}/>
-              Cerrar y cobrar en este momento
+              Cerrar y cobrar como venta ahora
             </label>
+            {!collectNow && (
+              <p className="text-xs text-slate-600">
+                Quedará guardada en <strong>Comandas</strong> abiertas hasta que la cierres y la pases a venta.
+              </p>
+            )}
             {collectNow && (
               <div className="space-y-3 pt-1">
                 <div className="grid gap-3 sm:grid-cols-3">
@@ -249,7 +254,7 @@ export default function CounterSaleModal({
             <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
             <button type="submit" disabled={busy || !items.length || !ownerId} className="primary disabled:opacity-50">
               <Check size={16}/>
-              {busy ? "Guardando…" : collectNow ? "Registrar venta y cobro" : "Guardar comanda abierta"}
+              {busy ? "Guardando…" : collectNow ? "Registrar venta y cobro" : "Guardar como comanda abierta"}
             </button>
           </div>
         </footer>

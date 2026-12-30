@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from "react-router-dom"
 import { LogOut, PanelLeft } from "lucide-react"
 import Sidebar from "./Sidebar"
 import GlobalSearch from "./GlobalSearch"
+import SectionNav from "./SectionNav"
 
 export default function AppLayout({ account, logout }) {
   const { pathname } = useLocation()
@@ -48,6 +49,7 @@ export default function AppLayout({ account, logout }) {
             </button>
           </div>
         </header>
+        <SectionNav account={account} mine={mine} />
         <main className="flex min-w-0 flex-1 flex-col overflow-auto p-4 sm:p-6">
           <Outlet context={{ mine, toggle: null }} />
         </main>

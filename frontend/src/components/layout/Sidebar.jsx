@@ -1,6 +1,9 @@
 import React from "react"
-import { Link, NavLink } from "react-router-dom"
-import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, PanelLeft, Settings, Activity, Users, Wallet, Package } from "lucide-react"
+import { Link, NavLink, useLocation } from "react-router-dom"
+import {
+  CalendarDays, ChevronDown, Ellipsis, PanelLeft, Receipt,
+  Settings, Stethoscope, Store,
+} from "lucide-react"
 import { clinic } from "../../data/mockData"
 import BrandLogo from "../Brand"
 
@@ -13,40 +16,39 @@ export function Brand() {
 }
 
 export default function Sidebar({ close, mine, account }) {
-  const sections = [
+  const { pathname } = useLocation()
+  const primarySections = [
     {
+      to: "/pacientes",
+      icon: Stethoscope,
       title: "Atención",
-      links: [
-        ["/pacientes", PawPrint, "Pacientes"],
-        ["/clientes", Users, "Clientes"],
-      ],
+      subtitle: "Pacientes y clientes",
+      active: pathname.startsWith("/pacientes") || pathname.startsWith("/clientes"),
     },
     {
+      to: mine ? "/mis-turnos" : "/turnos",
+      icon: CalendarDays,
       title: "Turnos",
-      links: mine
-        ? [
-            ["/mis-turnos", CalendarCheck, "Mis turnos"],
-            ["/quirofano", Activity, "Quirófano"],
-          ]
-        : [
-            ["/turnos", CalendarDays, "Agenda"],
-            ["/quirofano", Activity, "Quirófano"],
-            ["/horarios", CalendarClock, "Horarios y consultorios"],
-            ["/tv", Monitor, "Sala de espera"],
-          ],
+      subtitle: mine ? "Mis turnos y quirófano" : "Agenda, quirófano y horarios",
+      active:
+        pathname.startsWith("/turnos") ||
+        pathname.startsWith("/mis-turnos") ||
+        pathname.startsWith("/quirofano") ||
+        pathname.startsWith("/horarios"),
     },
     ...(!mine
       ? [
           {
-            title: "Caja y catálogo",
-            links: [
-              ["/caja", Wallet, "Caja y ventas"],
-              ["/catalogo", Package, "Catálogo"],
-            ],
+            to: "/caja?vista=open",
+            icon: Receipt,
+            title: "Facturación",
+            subtitle: "Comandas, ventas, caja y catálogo",
+            active: pathname.startsWith("/caja") || pathname.startsWith("/catalogo"),
           },
         ]
       : []),
   ]
+
   return (
     <aside className="flex h-full w-64 flex-col gap-5 overflow-auto border-r bg-white p-4 text-sm text-slate-800">
       <div className="flex items-center justify-between px-2 py-1.5 text-teal-950">
@@ -54,21 +56,27 @@ export default function Sidebar({ close, mine, account }) {
         <button type="button" aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
       <p className="truncate px-2 font-medium text-slate-700" title={account.name}>{account.name}</p>
-      <nav aria-label="Módulos" className="grid gap-4">
-        {sections.map(section => (
-          <section key={section.title} aria-label={section.title} className="grid gap-0.5">
-            <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-teal-800">{section.title}</h2>
-            {section.links.map(([path, Icon, title]) => (
-              <NavLink key={path} to={path} className={({ isActive }) =>
-                "flex items-center gap-2 rounded-md px-3 py-2 font-medium " +
-                (isActive ? "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-200" : "text-slate-700 hover:bg-slate-100")}>
-                <Icon size={17} className="shrink-0"/>{title}
-              </NavLink>
-            ))}
-          </section>
+      <nav aria-label="Secciones principales" className="grid gap-1.5">
+        {primarySections.map(({ to, icon: Icon, title, subtitle, active }) => (
+          <Link key={title} to={to} aria-current={active ? "page" : undefined}
+            className={
+              "flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors " +
+              (active
+                ? "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-200"
+                : "text-slate-700 hover:bg-slate-100")
+            }>
+            <Icon size={18} className="mt-0.5 shrink-0"/>
+            <span className="min-w-0">
+              <span className="block font-semibold leading-tight">{title}</span>
+              <span className={"mt-0.5 block truncate text-xs " + (active ? "text-teal-800" : "text-slate-500")}>
+                {subtitle}
+              </span>
+            </span>
+          </Link>
         ))}
-        <details className="group text-slate-700">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 font-medium hover:bg-slate-100">
+
+        <details className="group mt-2 text-slate-700">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2 font-medium hover:bg-slate-100">
             <Ellipsis size={17}/>Otros
             <ChevronDown size={15} className="ml-auto transition-transform group-open:rotate-180"/>
           </summary>
@@ -77,8 +85,8 @@ export default function Sidebar({ close, mine, account }) {
           </Link>
         </details>
       </nav>
-      <NavLink to="/configuracion" className={({isActive}) =>
-        "mt-auto flex items-center gap-3 rounded-lg px-3 py-2 font-medium " +
+      <NavLink to="/configuracion" className={({ isActive }) =>
+        "mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium " +
         (isActive ? "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-200" : "text-slate-700 hover:bg-slate-100")}>
         <Settings size={18}/>Configuración
       </NavLink>

@@ -208,11 +208,11 @@ export default function ClientPage({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Receipt size={18} className="text-teal-700"/>
-            <h2 className="text-lg font-semibold text-slate-900">Cuenta corriente y compras</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Facturación y cuenta corriente</h2>
           </div>
           {canBill && (
             <div className="flex flex-wrap gap-2">
-              <Link to="/caja" className="secondary text-xs">Ir a Caja</Link>
+              <Link to="/caja?vista=closed" className="secondary text-xs">Ir a Facturación</Link>
               <button type="button" className="primary text-xs" onClick={() => setCreatingSale(true)}>
                 <ShoppingBag size={14}/>Nueva venta mostrador
               </button>
@@ -257,8 +257,10 @@ export default function ClientPage({
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={"rounded-full px-2 py-0.5 text-xs font-semibold " + kBadge}>{kLabel}</span>
-                          <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + sBadge}>{sLabel}</span>
-                          <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + pBadge}>{pLabel}</span>
+                          {status === "open" && <span className={"rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium " + sBadge}>{sLabel}</span>}
+                          {(status !== "open" || o.payment_status !== "unpaid") && (
+                            <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + pBadge}>{pLabel}</span>
+                          )}
                           <span className="text-xs text-slate-500">{formatDateTime(o.closed_at || o.created_at)}</span>
                         </div>
                         <p className="truncate text-xs text-slate-700">

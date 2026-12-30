@@ -53,9 +53,9 @@ export function ordersForSection(orders, status) {
 }
 
 export const orderStatusStyles = {
-  open: ["Abierta", "text-slate-700"],
-  closed: ["Cerrada", "text-slate-700"],
-  void: ["Anulada", "text-slate-700"],
+  open: ["Comanda abierta", "text-amber-900"],
+  closed: ["Venta", "text-teal-800"],
+  void: ["Anulada", "text-slate-600"],
 }
 
 export const paymentStatusStyles = {

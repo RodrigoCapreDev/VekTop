@@ -263,9 +263,13 @@ export default function OrderModal({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={"text-xs font-semibold " + kindBadge}>{kindLabel}</span>
-              <span className={"border-l pl-2 text-xs " + statusBadge}>{statusLabel}</span>
-              {payLabel !== statusLabel && <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + payBadge}>{payLabel}</span>}
+              <span className={"rounded-full px-2.5 py-0.5 text-xs font-semibold " + (isClosed ? "bg-teal-100 text-teal-900" : isOpen ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700")}>
+                {statusLabel}
+              </span>
+              <span className={"text-xs font-medium " + kindBadge}>{kindLabel}</span>
+              {!isVoid && (!isOpen || order.payment_status !== "unpaid") && (
+                <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + payBadge}>{payLabel}</span>
+              )}
             </div>
             <h1 id={idPrefix + "-title"} className="mt-1 truncate text-lg font-semibold tracking-tight sm:text-xl">
               <Link to={"/clientes/" + order.owner_id} onClick={() => ref.current.close()}
@@ -284,10 +288,11 @@ export default function OrderModal({
               )}
             </h1>
             <p className="text-xs text-slate-600">
-              Creada {formatDateTime(order.created_at)}
+              {isClosed && order.closed_at
+                ? `Venta confirmada ${formatDateTime(order.closed_at)} (${order.closed_by_name})`
+                : `Abierta ${formatDateTime(order.created_at)}`}
               {order.surgery_type_name && ` · ${order.surgery_type_name}`}
               {order.veterinarian_name && ` · ${order.veterinarian_name}`}
-              {order.closed_at && ` · Cerrada ${formatDateTime(order.closed_at)} (${order.closed_by_name})`}
             </p>
           </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
@@ -441,9 +446,9 @@ export default function OrderModal({
               {isOpen && isCashier && (
                 <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border p-4">
                   <div className="min-w-56 flex-1">
-                    <p className="font-semibold text-slate-900">Cerrar comanda</p>
+                    <p className="font-semibold text-slate-900">Cerrar comanda y pasar a venta</p>
                     <p className="text-xs text-slate-600">
-                      Al cerrar se congelan los importes y se habilita la emisión de comprobantes.
+                      Al cerrar deja de ser comanda, se convierte en una venta con importes congelados y habilita la emisión de comprobantes.
                     </p>
                     {total === 0 && (
                       <div className="mt-2">
@@ -457,8 +462,8 @@ export default function OrderModal({
                     )}
                   </div>
                   <button type="button" disabled={busy} className="primary disabled:opacity-50"
-                    onClick={() => runAction(() => onCloseOrder(order.id, zeroReason.trim()), "Comanda cerrada. Ya figura en Ventas.")}>
-                    <Check size={15}/>Cerrar comanda
+                    onClick={() => runAction(() => onCloseOrder(order.id, zeroReason.trim()), "Comanda cerrada: pasó a ser una venta.")}>
+                    <Check size={15}/>Cerrar y pasar a venta
                   </button>
                 </div>
               )}
@@ -610,7 +615,7 @@ export default function OrderModal({
             <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-documents`} className="space-y-4">
               {!isClosed && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                  Cerrá la comanda primero para habilitar la emisión de comprobantes internos X o el registro de factura fiscal.
+                  Cerrá la comanda para pasarla a venta y habilitar el Comprobante interno X o el registro de factura fiscal.
                 </p>
               )}
 
