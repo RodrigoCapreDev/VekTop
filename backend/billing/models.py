@@ -7,7 +7,9 @@ class ServiceOrder(ClinicRecord):
     encounter = models.OneToOneField(
         "clinical.Encounter", on_delete=models.PROTECT, null=True, blank=True
     )
-    owner = models.ForeignKey("patients.Owner", on_delete=models.PROTECT)
+    owner = models.ForeignKey(
+        "patients.Owner", on_delete=models.PROTECT, null=True, blank=True
+    )
     status = models.CharField(
         max_length=24,
         choices=[("open", "Abierta"), ("closed", "Cerrada"), ("void", "Anulado")],
@@ -109,7 +111,9 @@ class SalesInvoice(ClinicRecord):
 
 
 class Payment(ClinicRecord):
-    owner = models.ForeignKey("patients.Owner", on_delete=models.PROTECT)
+    owner = models.ForeignKey(
+        "patients.Owner", on_delete=models.PROTECT, null=True, blank=True
+    )
     estimate = models.ForeignKey(
         "catalog.Estimate", on_delete=models.PROTECT, null=True, blank=True
     )

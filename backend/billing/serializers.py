@@ -193,9 +193,9 @@ class SalesInvoiceSerializer(serializers.ModelSerializer):
 
 
 class PaymentSerializer(serializers.ModelSerializer):
-    owner_id = serializers.UUIDField(read_only=True)
-    owner_name = serializers.CharField(source="owner.full_name", read_only=True)
-    owner_phone = serializers.CharField(source="owner.phone", read_only=True)
+    owner_id = serializers.UUIDField(read_only=True, allow_null=True)
+    owner_name = serializers.SerializerMethodField()
+    owner_phone = serializers.SerializerMethodField()
     estimate_id = serializers.UUIDField(read_only=True, allow_null=True)
     surgery_id = serializers.SerializerMethodField()
     surgery_label = serializers.SerializerMethodField()
@@ -230,6 +230,12 @@ class PaymentSerializer(serializers.ModelSerializer):
             "refunds",
         ]
 
+    def get_owner_name(self, obj):
+        return obj.owner.full_name if obj.owner_id else "Consumidor final"
+
+    def get_owner_phone(self, obj):
+        return obj.owner.phone if obj.owner_id else ""
+
     def get_surgery_id(self, obj):
         if obj.estimate_id:
             return str(obj.estimate.surgery_id)
@@ -261,10 +267,10 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 class ServiceOrderSerializer(serializers.ModelSerializer):
     kind = serializers.SerializerMethodField()
-    owner_id = serializers.UUIDField(read_only=True)
-    owner_name = serializers.CharField(source="owner.full_name", read_only=True)
-    owner_phone = serializers.CharField(source="owner.phone", read_only=True)
-    owner_document = serializers.CharField(source="owner.document", read_only=True)
+    owner_id = serializers.UUIDField(read_only=True, allow_null=True)
+    owner_name = serializers.SerializerMethodField()
+    owner_phone = serializers.SerializerMethodField()
+    owner_document = serializers.SerializerMethodField()
     closed_by_name = serializers.SerializerMethodField()
     encounter_id = serializers.UUIDField(read_only=True, allow_null=True)
     pet_id = serializers.SerializerMethodField()
@@ -335,6 +341,15 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         if obj.encounter_id is None:
             return "counter"
         return obj.encounter.kind
+
+    def get_owner_name(self, obj):
+        return obj.owner.full_name if obj.owner_id else "Consumidor final"
+
+    def get_owner_phone(self, obj):
+        return obj.owner.phone if obj.owner_id else ""
+
+    def get_owner_document(self, obj):
+        return obj.owner.document if obj.owner_id else ""
 
     def get_closed_by_name(self, obj):
         return obj.closed_by.full_name if obj.closed_by_id else ""
@@ -480,7 +495,8 @@ class QuickPaymentInputSerializer(serializers.Serializer):
 
 
 class CounterOrderCreateSerializer(serializers.Serializer):
-    owner_id = serializers.UUIDField()
+    owner_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    recipient = serializers.CharField(max_length=180, required=False, allow_blank=True, default="")
     lines = OrderLineInputSerializer(many=True, min_length=1)
     close = serializers.BooleanField(required=False, default=False)
     payment = QuickPaymentInputSerializer(required=False, allow_null=True)
@@ -504,7 +520,7 @@ class CheckoutOrderInputSerializer(serializers.Serializer):
 
 
 class PaymentCreateSerializer(serializers.Serializer):
-    owner_id = serializers.UUIDField()
+    owner_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     amount = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0.01"))
     method = serializers.CharField(max_length=180)
     reference = serializers.CharField(max_length=180, required=False, allow_blank=True, default="")

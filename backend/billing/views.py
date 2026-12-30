@@ -279,6 +279,10 @@ def allocate_payment_to_order(clinic, payment, order, amount, actor):
     return alloc
 
 
+def order_recipient_default(order):
+    return order.owner.full_name if order.owner_id else "Consumidor final"
+
+
 def issue_internal_document_for_order(clinic, order, recipient, actor):
     if order.status != "closed":
         raise serializers.ValidationError("Cerrá la comanda antes de emitir un comprobante interno.")
@@ -297,7 +301,7 @@ def issue_internal_document_for_order(clinic, order, recipient, actor):
         series=INTERNAL_DOC_SERIES,
         number=f"{last + 1:08d}",
         issued_at=timezone.now(),
-        recipient=(recipient or "").strip() or order.owner.full_name,
+        recipient=(recipient or "").strip() or order_recipient_default(order),
         total=order_total(order),
         status="issued",
     )
@@ -373,10 +377,12 @@ class ServiceOrderViewSet(
         data = serializer.validated_data
 
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
-        try:
-            owner = Owner.objects.for_user(request.user).get(pk=data["owner_id"], active=True)
-        except Owner.DoesNotExist:
-            raise serializers.ValidationError("El cliente seleccionado no está disponible.")
+        owner = None
+        if data.get("owner_id"):
+            try:
+                owner = Owner.objects.for_user(request.user).get(pk=data["owner_id"], active=True)
+            except Owner.DoesNotExist:
+                raise serializers.ValidationError("El cliente seleccionado no está disponible.")
 
         order = ServiceOrder.objects.create(
             clinic=clinic, owner=owner, encounter=None, status="open", currency="ARS"
@@ -418,7 +424,12 @@ class ServiceOrderViewSet(
             apply_order_payments(clinic, order, payment_entries, request.user)
 
         if data.get("issue_internal_document"):
-            issue_internal_document_for_order(clinic, order, owner.full_name, request.user)
+            issue_internal_document_for_order(
+                clinic,
+                order,
+                (data.get("recipient") or "").strip() or order_recipient_default(order),
+                request.user,
+            )
 
         order = self.base_queryset().get(pk=order.pk)
         return Response(ServiceOrderSerializer(order).data, status=status.HTTP_201_CREATED)
@@ -538,8 +549,10 @@ class ServiceOrderViewSet(
     def checkout_order(self, request, pk=None):
         require_cashier(request.user)
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
-        order = ServiceOrder.objects.select_for_update().select_related("owner").get(
-            pk=self.get_object().pk
+        order = (
+            ServiceOrder.objects.select_for_update(of=("self",))
+            .select_related("owner")
+            .get(pk=self.get_object().pk)
         )
         if order.status == "void":
             raise serializers.ValidationError("No se puede facturar ni cobrar una operación anulada.")
@@ -577,7 +590,7 @@ class ServiceOrderViewSet(
                 )
             if not order.internaldocument_set.filter(status="issued").exists():
                 issue_internal_document_for_order(
-                    clinic, order, data.get("recipient") or order.owner.full_name, request.user
+                    clinic, order, data.get("recipient") or order_recipient_default(order), request.user
                 )
 
         order = self.base_queryset().get(pk=order.pk)
@@ -686,7 +699,7 @@ class ServiceOrderViewSet(
                     point_of_sale=data["point_of_sale"],
                     number=data["number"],
                     issued_on=data.get("issued_on") or clinic_today(clinic),
-                    recipient=(data.get("recipient") or "").strip() or order.owner.full_name,
+                    recipient=(data.get("recipient") or "").strip() or order_recipient_default(order),
                     total=round_money(data["total"])
                     if data.get("total") is not None
                     else order_total(order),
@@ -789,10 +802,12 @@ class PaymentViewSet(
         data = serializer.validated_data
 
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
-        try:
-            owner = Owner.objects.for_user(request.user).get(pk=data["owner_id"], active=True)
-        except Owner.DoesNotExist:
-            raise serializers.ValidationError("El cliente seleccionado no está disponible.")
+        owner = None
+        if data.get("owner_id"):
+            try:
+                owner = Owner.objects.for_user(request.user).get(pk=data["owner_id"], active=True)
+            except Owner.DoesNotExist:
+                raise serializers.ValidationError("El cliente seleccionado no está disponible.")
 
         payment = Payment.objects.create(
             clinic=clinic,

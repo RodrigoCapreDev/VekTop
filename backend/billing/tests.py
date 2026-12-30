@@ -582,3 +582,64 @@ class BillingApiTests(APITestCase):
         self.assertEqual(counter.data["discount_total"], "3700.00")
         self.assertEqual(counter.data["balance"], "0.00")
         self.assertEqual(len(counter.data["allocations"]), 2)
+
+    def test_anonymous_counter_sale_and_payment_consumidor_final(self):
+        self.client.force_authenticate(self.reception)
+
+        # Quick counter sale without registering any client (Consumidor final)
+        anon_sale = self.client.post(
+            "/api/orders/",
+            {
+                "lines": [{"item_id": str(self.item_med.id), "quantity": "1"}],
+                "close": True,
+                "payments": [
+                    {"method": "Efectivo", "amount": "10000.00"},
+                    {"method": "Transferencia", "amount": "8500.00"},
+                ],
+                "issue_internal_document": True,
+            },
+            format="json",
+        )
+        self.assertEqual(anon_sale.status_code, 201, anon_sale.data)
+        self.assertIsNone(anon_sale.data["owner_id"])
+        self.assertEqual(anon_sale.data["owner_name"], "Consumidor final")
+        self.assertEqual(anon_sale.data["balance"], "0.00")
+        self.assertEqual(anon_sale.data["active_internal_document"]["recipient"], "Consumidor final")
+
+        # Open anonymous counter order paid later with anonymous payment
+        open_anon = self.client.post(
+            "/api/orders/",
+            {"lines": [{"item_id": str(self.item_med.id), "quantity": "1"}], "close": False},
+            format="json",
+        )
+        self.assertEqual(open_anon.status_code, 201, open_anon.data)
+        anon_order_id = open_anon.data["id"]
+
+        # Registered client payment cannot allocate to anonymous order
+        mismatch = self.client.post(
+            "/api/payments/",
+            {
+                "owner_id": str(self.owner.id),
+                "amount": "18500.00",
+                "method": "Efectivo",
+                "order_id": anon_order_id,
+            },
+            format="json",
+        )
+        self.assertEqual(mismatch.status_code, 400)
+
+        # Anonymous payment allocates cleanly to anonymous order
+        anon_pay = self.client.post(
+            "/api/payments/",
+            {
+                "amount": "18500.00",
+                "method": "Efectivo",
+                "order_id": anon_order_id,
+            },
+            format="json",
+        )
+        self.assertEqual(anon_pay.status_code, 201, anon_pay.data)
+        self.assertIsNone(anon_pay.data["owner_id"])
+        self.assertEqual(anon_pay.data["owner_name"], "Consumidor final")
+        refreshed = self.client.get(f"/api/orders/{anon_order_id}/").data
+        self.assertEqual(refreshed["balance"], "0.00")
