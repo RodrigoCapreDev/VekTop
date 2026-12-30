@@ -14,9 +14,12 @@ from accounts.models import AuditEvent, User
 from appointments.views import parse_uuid_param
 from catalog.models import Item
 from clinics.models import Clinic
+from clinics.views import active_branch
 from patients.models import Owner
 from .models import (
     Allocation,
+    CashMovement,
+    CashSession,
     InternalDocument,
     OrderLine,
     Payment,
@@ -26,6 +29,10 @@ from .models import (
 )
 from .serializers import (
     AllocateInputSerializer,
+    CashMovementInputSerializer,
+    CashSessionCloseSerializer,
+    CashSessionOpenSerializer,
+    CashSessionSerializer,
     CloseOrderInputSerializer,
     CounterOrderCreateSerializer,
     InternalDocumentInputSerializer,
@@ -36,6 +43,7 @@ from .serializers import (
     RefundInputSerializer,
     SalesInvoiceInputSerializer,
     ServiceOrderSerializer,
+    compute_cash_session_summary,
     order_allocated,
     order_balance,
     order_surgery,
@@ -738,3 +746,154 @@ class PaymentViewSet(
         )
         payment = self.base_queryset().get(pk=payment.pk)
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+
+class CashSessionViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = CashSessionSerializer
+    lookup_value_regex = UUID_REGEX
+
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        if not request.user.clinic.active:
+            raise PermissionDenied("La clínica está inactiva.")
+        require_cashier(request.user)
+
+    def base_queryset(self):
+        return (
+            CashSession.objects.for_user(self.request.user)
+            .select_related("branch", "opened_by", "closed_by")
+            .prefetch_related("cashmovement_set__recorded_by")
+        )
+
+    def get_queryset(self):
+        return self.base_queryset().order_by("-opened_at", "id")
+
+    @action(detail=False, methods=["get"], url_path="current")
+    def current(self, request):
+        session = self.base_queryset().filter(status="open").first()
+        if session is None:
+            return Response({"session": None})
+        return Response({"session": CashSessionSerializer(session).data})
+
+    @action(detail=False, methods=["post"], url_path="open")
+    @transaction.atomic
+    def open_session(self, request):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        branch = active_branch(request.user)
+        if CashSession.objects.filter(clinic=clinic, status="open").exists():
+            raise serializers.ValidationError(
+                "Ya hay una caja abierta. Cerrala antes de abrir una nueva jornada."
+            )
+        serializer = CashSessionOpenSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        session = CashSession.objects.create(
+            clinic=clinic,
+            branch=branch,
+            business_date=data.get("business_date") or clinic_today(clinic),
+            status="open",
+            opened_at=timezone.now(),
+            opened_by=request.user,
+            opening_amount=round_money(data["opening_amount"]),
+            opening_notes=data.get("opening_notes", "").strip(),
+        )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.cash_session.open",
+            entity="CashSession",
+            entity_id=session.pk,
+        )
+        session = self.base_queryset().get(pk=session.pk)
+        return Response(CashSessionSerializer(session).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="movements")
+    @transaction.atomic
+    def add_movement(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
+        if session.status != "open":
+            raise serializers.ValidationError(
+                "No se pueden cargar movimientos en una caja ya cerrada."
+            )
+        serializer = CashMovementInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        movement = CashMovement.objects.create(
+            clinic=clinic,
+            session=session,
+            kind=data["kind"],
+            amount=round_money(data["amount"]),
+            description=data["description"],
+            occurred_at=timezone.now(),
+            recorded_by=request.user,
+        )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.cash_movement.create",
+            entity="CashMovement",
+            entity_id=movement.pk,
+            reason=data["description"],
+        )
+        session = self.base_queryset().get(pk=session.pk)
+        return Response(CashSessionSerializer(session).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="close")
+    @transaction.atomic
+    def close_session(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
+        if session.status != "open":
+            raise serializers.ValidationError("Esta caja ya fue cerrada.")
+        serializer = CashSessionCloseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        closed_at = timezone.now()
+        summary = compute_cash_session_summary(session, until=closed_at)
+        expected_cash = Decimal(summary["expected_cash"])
+        expected_non_cash = Decimal(summary["expected_non_cash"])
+        expected_total = Decimal(summary["expected_total"])
+        counted_cash = round_money(data["counted_cash"])
+        difference = round_money(counted_cash - expected_cash)
+
+        session.status = "closed"
+        session.closed_at = closed_at
+        session.closed_by = request.user
+        session.counted_cash = counted_cash
+        session.expected_cash = expected_cash
+        session.expected_non_cash = expected_non_cash
+        session.expected_total = expected_total
+        session.difference = difference
+        session.closing_notes = data.get("closing_notes", "").strip()
+        session.summary_snapshot = summary
+        session.save(
+            update_fields=[
+                "status",
+                "closed_at",
+                "closed_by",
+                "counted_cash",
+                "expected_cash",
+                "expected_non_cash",
+                "expected_total",
+                "difference",
+                "closing_notes",
+                "summary_snapshot",
+                "updated_at",
+            ]
+        )
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="billing.cash_session.close",
+            entity="CashSession",
+            entity_id=session.pk,
+            reason=session.closing_notes,
+        )
+        session = self.base_queryset().get(pk=session.pk)
+        return Response(CashSessionSerializer(session).data)

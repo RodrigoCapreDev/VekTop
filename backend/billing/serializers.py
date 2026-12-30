@@ -1,9 +1,12 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import (
     Allocation,
+    CashMovement,
+    CashSession,
     InternalDocument,
     OrderLine,
     Payment,
@@ -526,3 +529,197 @@ class SalesInvoiceInputSerializer(serializers.Serializer):
                 raise serializers.ValidationError("Completá CUIT, tipo, punto de venta y número.")
             data[key] = cleaned
         return data
+
+
+def compute_cash_session_summary(session, until=None):
+    window_end = session.closed_at or until or timezone.now()
+    payments = list(
+        Payment.objects.filter(
+            clinic_id=session.clinic_id,
+            paid_at__gte=session.opened_at,
+            paid_at__lte=window_end,
+        )
+    )
+    refunds = list(
+        Refund.objects.filter(
+            clinic_id=session.clinic_id,
+            refunded_at__gte=session.opened_at,
+            refunded_at__lte=window_end,
+        ).select_related("payment")
+    )
+    movements = list(session.cashmovement_set.all())
+
+    methods = {}
+
+    def bucket(method_name):
+        label = (method_name or "Otro").strip() or "Otro"
+        key = label.lower()
+        if key not in methods:
+            methods[key] = {
+                "method": label,
+                "is_cash": key == "efectivo",
+                "payments": Decimal("0.00"),
+                "deposits": Decimal("0.00"),
+                "refunds": Decimal("0.00"),
+                "count": 0,
+            }
+        return methods[key]
+
+    for pay in payments:
+        row = bucket(pay.method)
+        if pay.kind == "deposit":
+            row["deposits"] += pay.amount
+        else:
+            row["payments"] += pay.amount
+        row["count"] += 1
+
+    for ref in refunds:
+        row = bucket(ref.payment.method)
+        row["refunds"] += ref.amount
+
+    by_method = []
+    cash_payments_net = Decimal("0.00")
+    non_cash_net = Decimal("0.00")
+    for row in sorted(methods.values(), key=lambda r: (not r["is_cash"], r["method"].lower())):
+        net = round_money(row["payments"] + row["deposits"] - row["refunds"])
+        if row["is_cash"]:
+            cash_payments_net += net
+        else:
+            non_cash_net += net
+        by_method.append(
+            {
+                "method": row["method"],
+                "is_cash": row["is_cash"],
+                "payments": f"{round_money(row['payments']):.2f}",
+                "deposits": f"{round_money(row['deposits']):.2f}",
+                "refunds": f"{round_money(row['refunds']):.2f}",
+                "net": f"{net:.2f}",
+                "count": row["count"],
+            }
+        )
+
+    cash_in = round_money(sum((m.amount for m in movements if m.kind == "in"), Decimal("0.00")))
+    cash_out = round_money(sum((m.amount for m in movements if m.kind == "out"), Decimal("0.00")))
+    expected_cash = round_money(session.opening_amount + cash_payments_net + cash_in - cash_out)
+    expected_non_cash = round_money(non_cash_net)
+    expected_total = round_money(expected_cash + expected_non_cash)
+    net_collected = round_money(cash_payments_net + expected_non_cash)
+
+    return {
+        "by_method": by_method,
+        "payments_count": len(payments),
+        "refunds_count": len(refunds),
+        "cash_payments_net": f"{round_money(cash_payments_net):.2f}",
+        "cash_in": f"{cash_in:.2f}",
+        "cash_out": f"{cash_out:.2f}",
+        "net_collected": f"{net_collected:.2f}",
+        "expected_cash": f"{expected_cash:.2f}",
+        "expected_non_cash": f"{expected_non_cash:.2f}",
+        "expected_total": f"{expected_total:.2f}",
+    }
+
+
+class CashMovementSerializer(serializers.ModelSerializer):
+    recorded_by_name = serializers.CharField(source="recorded_by.full_name", read_only=True)
+
+    class Meta:
+        model = CashMovement
+        fields = ["id", "kind", "amount", "description", "occurred_at", "recorded_by_name"]
+
+
+class CashSessionSerializer(serializers.ModelSerializer):
+    branch_name = serializers.CharField(source="branch.name", read_only=True)
+    opened_by_name = serializers.CharField(source="opened_by.full_name", read_only=True)
+    closed_by_name = serializers.SerializerMethodField()
+    movements = serializers.SerializerMethodField()
+    summary = serializers.SerializerMethodField()
+    expected_cash = serializers.SerializerMethodField()
+    expected_non_cash = serializers.SerializerMethodField()
+    expected_total = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CashSession
+        fields = [
+            "id",
+            "branch_name",
+            "business_date",
+            "status",
+            "opened_at",
+            "opened_by_name",
+            "opening_amount",
+            "opening_notes",
+            "closed_at",
+            "closed_by_name",
+            "counted_cash",
+            "expected_cash",
+            "expected_non_cash",
+            "expected_total",
+            "difference",
+            "closing_notes",
+            "summary",
+            "movements",
+        ]
+
+    def _summary(self, obj):
+        if obj.status == "closed" and obj.summary_snapshot:
+            return obj.summary_snapshot
+        cache_attr = "_computed_summary"
+        if not hasattr(obj, cache_attr):
+            setattr(obj, cache_attr, compute_cash_session_summary(obj))
+        return getattr(obj, cache_attr)
+
+    def get_closed_by_name(self, obj):
+        return obj.closed_by.full_name if obj.closed_by_id else ""
+
+    def get_movements(self, obj):
+        rows = sorted(obj.cashmovement_set.all(), key=lambda m: m.occurred_at, reverse=True)
+        return CashMovementSerializer(rows, many=True).data
+
+    def get_summary(self, obj):
+        return self._summary(obj)
+
+    def get_expected_cash(self, obj):
+        if obj.status == "closed" and obj.expected_cash is not None:
+            return f"{obj.expected_cash:.2f}"
+        return self._summary(obj)["expected_cash"]
+
+    def get_expected_non_cash(self, obj):
+        if obj.status == "closed" and obj.expected_non_cash is not None:
+            return f"{obj.expected_non_cash:.2f}"
+        return self._summary(obj)["expected_non_cash"]
+
+    def get_expected_total(self, obj):
+        if obj.status == "closed" and obj.expected_total is not None:
+            return f"{obj.expected_total:.2f}"
+        return self._summary(obj)["expected_total"]
+
+
+class CashSessionOpenSerializer(serializers.Serializer):
+    business_date = serializers.DateField(required=False, allow_null=True)
+    opening_amount = serializers.DecimalField(
+        max_digits=16, decimal_places=2, min_value=Decimal("0.00"), default=Decimal("0.00")
+    )
+    opening_notes = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True, default=""
+    )
+
+
+class CashMovementInputSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=[("in", "Ingreso"), ("out", "Egreso")])
+    amount = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0.01"))
+    description = serializers.CharField(max_length=240)
+
+    def validate_description(self, value):
+        text = value.strip()
+        if not text:
+            raise serializers.ValidationError("Describí el concepto del movimiento.")
+        return text
+
+
+class CashSessionCloseSerializer(serializers.Serializer):
+    counted_cash = serializers.DecimalField(
+        max_digits=16, decimal_places=2, min_value=Decimal("0.00")
+    )
+    closing_notes = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True, default=""
+    )

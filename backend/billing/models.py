@@ -165,3 +165,78 @@ class Refund(ClinicRecord):
         constraints = ClinicRecord.Meta.constraints + [
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="refund_amount_range"),
         ]
+
+
+class CashSession(ClinicRecord):
+    branch = models.ForeignKey("clinics.Branch", on_delete=models.PROTECT)
+    business_date = models.DateField()
+    status = models.CharField(
+        max_length=24,
+        choices=[("open", "Abierta"), ("closed", "Cerrada")],
+        default="open",
+    )
+    opened_at = models.DateTimeField()
+    opened_by = models.ForeignKey(
+        "accounts.User", on_delete=models.PROTECT, related_name="opened_cash_sessions"
+    )
+    opening_amount = models.DecimalField(max_digits=16, decimal_places=2, default=0)
+    opening_notes = models.TextField(blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="closed_cash_sessions",
+    )
+    counted_cash = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    expected_cash = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    expected_non_cash = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    expected_total = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    difference = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    closing_notes = models.TextField(blank=True)
+    summary_snapshot = models.JSONField(default=dict, blank=True)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["open", "closed"]),
+                name="cashsession_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(opening_amount__gte=0),
+                name="cashsession_opening_amount_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(counted_cash__isnull=True) | models.Q(counted_cash__gte=0),
+                name="cashsession_counted_cash_range",
+            ),
+            models.UniqueConstraint(
+                fields=["clinic"],
+                condition=models.Q(status="open"),
+                name="cashsession_single_open_key",
+            ),
+        ]
+
+
+class CashMovement(ClinicRecord):
+    session = models.ForeignKey("billing.CashSession", on_delete=models.PROTECT)
+    kind = models.CharField(
+        max_length=16, choices=[("in", "Ingreso"), ("out", "Egreso")]
+    )
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    description = models.CharField(max_length=240)
+    occurred_at = models.DateTimeField()
+    recorded_by = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["in", "out"]),
+                name="cashmovement_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="cashmovement_amount_range",
+            ),
+        ]

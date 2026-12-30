@@ -339,3 +339,88 @@ class BillingApiTests(APITestCase):
         self.client.force_authenticate(other_admin)
         self.assertEqual(self.client.get("/api/orders/").data, [])
         self.assertEqual(self.client.get(f"/api/orders/{order.id}/").status_code, 404)
+
+    def test_daily_cash_session_open_movements_arqueo_and_close(self):
+        # Vet cannot operate daily cash register
+        self.client.force_authenticate(self.vet_user)
+        self.assertEqual(self.client.get("/api/cash-sessions/").status_code, 403)
+
+        # Reception opens today's register with $10.000 initial cash
+        self.client.force_authenticate(self.reception)
+        opened = self.client.post(
+            "/api/cash-sessions/open/",
+            {"opening_amount": "10000.00", "opening_notes": "Fondo mañana"},
+            format="json",
+        )
+        self.assertEqual(opened.status_code, 201, opened.data)
+        session_id = opened.data["id"]
+        self.assertEqual(opened.data["status"], "open")
+
+        # Second open session blocked while first is open
+        self.assertEqual(
+            self.client.post("/api/cash-sessions/open/", {"opening_amount": "0"}, format="json").status_code,
+            400,
+        )
+
+        # Collect $18.500 cash + $25.000 transfer + manual cash out $3.500
+        self.assertEqual(
+            self.client.post(
+                "/api/payments/",
+                {"owner_id": str(self.counter_client.id), "amount": "18500.00", "method": "Efectivo"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/payments/",
+                {"owner_id": str(self.owner.id), "amount": "25000.00", "method": "Transferencia"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        mov = self.client.post(
+            f"/api/cash-sessions/{session_id}/movements/",
+            {"kind": "out", "amount": "3500.00", "description": "Compra insumos limpieza"},
+            format="json",
+        )
+        self.assertEqual(mov.status_code, 201, mov.data)
+        # Expected cash = 10000 + 18500 - 3500 = 25000; expected non-cash = 25000; total = 50000
+        self.assertEqual(mov.data["expected_cash"], "25000.00")
+        self.assertEqual(mov.data["expected_non_cash"], "25000.00")
+        self.assertEqual(mov.data["expected_total"], "50000.00")
+
+        # Close with $24.500 counted -> difference = -500.00 (faltante)
+        closed = self.client.post(
+            f"/api/cash-sessions/{session_id}/close/",
+            {"counted_cash": "24500.00", "closing_notes": "Faltante $500 por cambio"},
+            format="json",
+        )
+        self.assertEqual(closed.status_code, 200, closed.data)
+        self.assertEqual(closed.data["status"], "closed")
+        self.assertEqual(closed.data["difference"], "-500.00")
+        self.assertEqual(len(closed.data["summary"]["by_method"]), 2)
+
+        # Cannot add movement or close again once closed
+        self.assertEqual(
+            self.client.post(
+                f"/api/cash-sessions/{session_id}/movements/",
+                {"kind": "in", "amount": "100.00", "description": "Tarde"},
+                format="json",
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/cash-sessions/{session_id}/close/",
+                {"counted_cash": "24500.00"},
+                format="json",
+            ).status_code,
+            400,
+        )
+
+        # Can open a new session after closing previous one
+        reopened = self.client.post(
+            "/api/cash-sessions/open/", {"opening_amount": "5000.00"}, format="json"
+        )
+        self.assertEqual(reopened.status_code, 201, reopened.data)

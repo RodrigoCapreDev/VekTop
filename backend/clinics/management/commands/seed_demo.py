@@ -13,7 +13,15 @@ from django.utils import timezone
 
 from accounts.models import User, Veterinarian
 from appointments.models import Appointment, Room, Shift
-from billing.models import Allocation, InternalDocument, OrderLine, Payment, ServiceOrder
+from billing.models import (
+    Allocation,
+    CashMovement,
+    CashSession,
+    InternalDocument,
+    OrderLine,
+    Payment,
+    ServiceOrder,
+)
 from catalog.models import Estimate, EstimateLine, Item
 from clinical.models import ClinicalNote, Encounter
 from clinics.models import Branch, Clinic
@@ -1034,5 +1042,87 @@ class Command(BaseCommand):
                         amount=simon_deposit.amount,
                         applied_at=now_ts - timedelta(hours=4),
                     )
+
+        # Cierre de caja de ayer + caja diaria abierta de hoy.
+        if not CashSession.objects.filter(clinic=clinic).exists():
+            now_ts = timezone.now()
+            yesterday = today - timedelta(days=1)
+            CashSession.objects.create(
+                clinic=clinic,
+                branch=branch,
+                business_date=yesterday,
+                status="closed",
+                opened_at=datetime.combine(yesterday, time(8, 30), tzinfo=tz),
+                opened_by=users["recepcion"],
+                opening_amount=Decimal("15000.00"),
+                opening_notes="Fondo de cambio inicial.",
+                closed_at=datetime.combine(yesterday, time(19, 30), tzinfo=tz),
+                closed_by=users["admin"],
+                counted_cash=Decimal("52500.00"),
+                expected_cash=Decimal("52500.00"),
+                expected_non_cash=Decimal("84000.00"),
+                expected_total=Decimal("136500.00"),
+                difference=Decimal("0.00"),
+                closing_notes="Cierre diario cuadrado sin diferencias.",
+                summary_snapshot={
+                    "by_method": [
+                        {
+                            "method": "Efectivo",
+                            "is_cash": True,
+                            "payments": "42000.00",
+                            "deposits": "0.00",
+                            "refunds": "0.00",
+                            "net": "42000.00",
+                            "count": 2,
+                        },
+                        {
+                            "method": "Débito",
+                            "is_cash": False,
+                            "payments": "34000.00",
+                            "deposits": "0.00",
+                            "refunds": "0.00",
+                            "net": "34000.00",
+                            "count": 1,
+                        },
+                        {
+                            "method": "Transferencia",
+                            "is_cash": False,
+                            "payments": "50000.00",
+                            "deposits": "0.00",
+                            "refunds": "0.00",
+                            "net": "50000.00",
+                            "count": 1,
+                        },
+                    ],
+                    "payments_count": 4,
+                    "refunds_count": 0,
+                    "cash_payments_net": "42000.00",
+                    "cash_in": "0.00",
+                    "cash_out": "4500.00",
+                    "net_collected": "126000.00",
+                    "expected_cash": "52500.00",
+                    "expected_non_cash": "84000.00",
+                    "expected_total": "136500.00",
+                },
+            )
+            open_session = CashSession.objects.create(
+                clinic=clinic,
+                branch=branch,
+                business_date=today,
+                status="open",
+                opened_at=now_ts - timedelta(hours=5),
+                opened_by=users["recepcion"],
+                opening_amount=Decimal("15000.00"),
+                opening_notes="Apertura de caja turno mañana.",
+            )
+            CashMovement.objects.create(
+                clinic=clinic,
+                session=open_session,
+                kind="out",
+                amount=Decimal("4500.00"),
+                description="Compra de bolsas y rollos de cocina para recepción",
+                occurred_at=now_ts - timedelta(hours=2),
+                recorded_by=users["recepcion"],
+            )
 
         return credentials
