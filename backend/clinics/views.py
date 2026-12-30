@@ -28,6 +28,7 @@ class ClinicSettingsView(APIView):
         branch = active_branch(request.user)
         license_number = None
         veterinarian_id = None
+        veterinarian_specialty = None
         if request.user.role == User.Role.VETERINARIAN:
             try:
                 vet = Veterinarian.objects.for_user(request.user).get(user=request.user, active=True)
@@ -35,6 +36,7 @@ class ClinicSettingsView(APIView):
                 raise PermissionDenied("No hay un profesional activo asociado a esta cuenta.")
             license_number = vet.license
             veterinarian_id = str(vet.pk)
+            veterinarian_specialty = vet.specialty
         return Response(
             {
                 "name": branch.clinic.name,
@@ -44,6 +46,7 @@ class ClinicSettingsView(APIView):
                 "role": request.user.role,
                 "veterinarian_id": veterinarian_id,
                 "veterinarian_license": license_number,
+                "veterinarian_specialty": veterinarian_specialty,
             }
         )
 

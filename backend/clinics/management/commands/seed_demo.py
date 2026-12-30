@@ -10,6 +10,7 @@ from accounts.models import User, Veterinarian
 from appointments.models import Room, Shift
 from clinics.models import Clinic, Branch
 from patients.models import Owner, Pet, Species
+from surgery.models import SurgeryType
 
 
 class Command(BaseCommand):
@@ -43,14 +44,14 @@ class Command(BaseCommand):
         )
         credentials = []
         team = [
-            ("admin", "Administración", User.Role.ADMIN),
-            ("recepcion", "Camila Méndez", User.Role.RECEPTIONIST),
-            ("valeria", "Valeria Gómez", User.Role.VETERINARIAN),
-            ("tomas", "Tomás Alarcón", User.Role.VETERINARIAN),
-            ("sofia", "Sofía Roldán", User.Role.VETERINARIAN),
+            ("admin", "Administración", User.Role.ADMIN, ""),
+            ("recepcion", "Camila Méndez", User.Role.RECEPTIONIST, ""),
+            ("valeria", "Valeria Gómez", User.Role.VETERINARIAN, "Clínica médica"),
+            ("tomas", "Tomás Alarcón", User.Role.VETERINARIAN, "Cirugía"),
+            ("sofia", "Sofía Roldán", User.Role.VETERINARIAN, "Diagnóstico"),
         ]
         vets = []
-        for username, name, role in team:
+        for username, name, role, specialty in team:
             email = username + "@sanroque.example"
             user = User.objects.filter(clinic=clinic, email=email).first()
             if user is None:
@@ -63,8 +64,15 @@ class Command(BaseCommand):
                 vet, _ = Veterinarian.objects.get_or_create(
                     clinic=clinic,
                     user=user,
-                    defaults={"license": "DEMO-" + username, "jurisdiction": "CABA"},
+                    defaults={
+                        "license": "DEMO-" + username,
+                        "jurisdiction": "CABA",
+                        "specialty": specialty,
+                    },
                 )
+                if not vet.specialty and specialty:
+                    vet.specialty = specialty
+                    vet.save(update_fields=["specialty", "updated_at"])
                 vets.append(vet)
         for i, name in enumerate(["Consultorio 1", "Consultorio 2", "Ecografía"]):
             room, created = Room.objects.get_or_create(
@@ -89,6 +97,32 @@ class Command(BaseCommand):
                             valid_from=timezone.localdate(),
                             slot_minutes=30,
                         )
+        surgery_room, created = Room.objects.get_or_create(
+            clinic=clinic,
+            branch=branch,
+            name="Quirófano 1",
+            defaults={"kind": "surgery"},
+        )
+        if created and len(vets) > 1:
+            Shift.objects.create(
+                clinic=clinic,
+                room=surgery_room,
+                veterinarian=vets[1],
+                weekday=6,
+                start_local="09:00",
+                end_local="13:00",
+                valid_from=timezone.localdate(),
+                slot_minutes=60,
+            )
+        for code, name in [
+            ("EST", "Esterilización"),
+            ("DENT", "Limpieza dental con anestesia"),
+            ("TEJ", "Cirugía de tejidos blandos"),
+            ("TRAU", "Traumatología"),
+        ]:
+            SurgeryType.objects.get_or_create(
+                clinic=clinic, code=code, defaults={"name": name}
+            )
         for number, pet, species, tutor in [
             ("HC-1084", "Milo", "Perro", "Lucía Fernández"),
             ("HC-1085", "Luna", "Gato", "Martín Gómez"),

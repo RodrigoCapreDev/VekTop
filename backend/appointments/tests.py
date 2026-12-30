@@ -32,7 +32,11 @@ class SchedulingApiTests(APITestCase):
             full_name="Valeria Gómez",
         )
         self.vet1 = Veterinarian.objects.create(
-            clinic=self.clinic, user=self.vet1_user, license="MN-101", jurisdiction="CABA"
+            clinic=self.clinic,
+            user=self.vet1_user,
+            license="MN-101",
+            jurisdiction="CABA",
+            specialty="Clínica médica",
         )
         self.vet2_user = User.objects.create_user(
             "tomas@norte.example",
@@ -41,7 +45,11 @@ class SchedulingApiTests(APITestCase):
             full_name="Tomás Alarcón",
         )
         self.vet2 = Veterinarian.objects.create(
-            clinic=self.clinic, user=self.vet2_user, license="MN-102", jurisdiction="CABA"
+            clinic=self.clinic,
+            user=self.vet2_user,
+            license="MN-102",
+            jurisdiction="CABA",
+            specialty="Cirugía",
         )
         self.room1 = Room.objects.create(
             clinic=self.clinic, branch=self.branch, name="Consultorio 1", kind="consultation"
@@ -417,3 +425,200 @@ class SchedulingApiTests(APITestCase):
         cleared = self.client.put("/api/shifts/", {"shifts": []}, format="json")
         self.assertEqual(cleared.status_code, 200, cleared.data)
         self.assertEqual(cleared.data, [])
+
+    def test_veterinarian_specialty_update_and_permissions(self):
+        self.client.force_authenticate(self.reception)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/veterinarians/{self.vet1.id}/", {"specialty": "Cardiología"}, format="json"
+            ).status_code,
+            403,
+        )
+        self.client.force_authenticate(self.admin)
+        res = self.client.patch(
+            f"/api/veterinarians/{self.vet1.id}/", {"specialty": "Cardiología"}, format="json"
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["specialty"], "Cardiología")
+        self.client.force_authenticate(self.vet1_user)
+        self.assertEqual(self.client.get("/api/clinic/").data["veterinarian_specialty"], "Cardiología")
+
+    def test_appointments_booking_atomic_quick_create_and_transitions(self):
+        monday = self.next_weekday(1)
+        today = timezone.now().astimezone(ZoneInfo(self.clinic.timezone)).date()
+        Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=self.vet1,
+            room=self.room1,
+            weekday=1,
+            start_local=time(8, 0),
+            end_local=time(13, 0),
+            valid_from=today,
+        )
+        Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=self.vet2,
+            room=self.room1,
+            weekday=1,
+            start_local=time(13, 0),
+            end_local=time(18, 0),
+            valid_from=today,
+        )
+
+        # Atomic quick-pet booking fails cleanly when outside shift -> no Owner/Pet left behind.
+        bad_quick = self.client.post(
+            "/api/appointments/",
+            {
+                "quick_pet": {
+                    "name": "Bono",
+                    "species": "Perro",
+                    "owner": {"full_name": "Diego", "phone": "1155509999"},
+                },
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "12:45",
+                "end_local": "13:15",
+                "reason": "Control",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_quick.status_code, 400)
+        self.assertFalse(Pet.objects.filter(clinic=self.clinic, name="Bono").exists())
+        self.assertFalse(Owner.objects.filter(clinic=self.clinic, full_name="Diego").exists())
+
+        # Valid quick-pet booking creates Owner + Pet + Appointment atomically.
+        self.client.force_authenticate(self.reception)
+        first = self.client.post(
+            "/api/appointments/",
+            {
+                "quick_pet": {
+                    "name": "Bono",
+                    "species": "Perro",
+                    "owner": {"full_name": "Diego", "phone": "1155509999"},
+                },
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:00",
+                "end_local": "09:30",
+                "reason": "Vacunación",
+                "internal_notes": "Trae libreta",
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(first.data["room_name"], "Consultorio 1")
+        self.assertEqual(first.data["veterinarian_specialty"], "Clínica médica")
+        pet_id = first.data["pet_id"]
+
+        # Contiguous appointment at 09:30-10:00 succeeds; overlapping 09:15-09:45 fails.
+        contiguous = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": pet_id,
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:30",
+                "end_local": "10:00",
+                "reason": "Control",
+            },
+            format="json",
+        )
+        self.assertEqual(contiguous.status_code, 201, contiguous.data)
+        overlap = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": pet_id,
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:15",
+                "end_local": "09:45",
+                "reason": "Choque",
+            },
+            format="json",
+        )
+        self.assertEqual(overlap.status_code, 400)
+
+        # Query filters work.
+        self.assertEqual(
+            len(self.client.get(f"/api/appointments/?date={monday.isoformat()}&pet_id={pet_id}").data),
+            2,
+        )
+
+        # Reschedule first appointment to 10:00-10:30.
+        appt_id = first.data["id"]
+        rescheduled = self.client.patch(
+            f"/api/appointments/{appt_id}/",
+            {"start_local": "10:00", "end_local": "10:30"},
+            format="json",
+        )
+        self.assertEqual(rescheduled.status_code, 200, rescheduled.data)
+        self.assertEqual(rescheduled.data["start_local"], "10:00")
+
+        # Vet role: cannot POST or edit another vet's appointment, CAN transition own appointment.
+        self.client.force_authenticate(self.vet1_user)
+        self.assertEqual(
+            self.client.post(
+                "/api/appointments/",
+                {
+                    "pet_id": pet_id,
+                    "veterinarian_id": str(self.vet1.id),
+                    "day": monday.isoformat(),
+                    "start_local": "11:00",
+                    "end_local": "11:30",
+                    "reason": "No permitido",
+                },
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/appointments/{appt_id}/", {"start_local": "11:00", "end_local": "11:30"}, format="json"
+            ).status_code,
+            403,
+        )
+        # Valid status progression: pending -> waiting -> attended.
+        self.assertEqual(
+            self.client.patch(
+                f"/api/appointments/{appt_id}/", {"status": "waiting"}, format="json"
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/appointments/{appt_id}/",
+                {"status": "attended", "internal_notes": "Sin novedades"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        # Terminal attended cannot move back to confirmed.
+        self.assertEqual(
+            self.client.patch(
+                f"/api/appointments/{appt_id}/", {"status": "confirmed"}, format="json"
+            ).status_code,
+            400,
+        )
+
+        # Cancel second appointment frees slot 09:30-10:00 for a new booking.
+        self.client.force_authenticate(self.reception)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/appointments/{contiguous.data['id']}/", {"status": "cancelled"}, format="json"
+            ).status_code,
+            200,
+        )
+        rebooked = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": pet_id,
+                "veterinarian_id": str(self.vet1.id),
+                "day": monday.isoformat(),
+                "start_local": "09:30",
+                "end_local": "10:00",
+                "reason": "Reemplazo",
+            },
+            format="json",
+        )
+        self.assertEqual(rebooked.status_code, 201, rebooked.data)
+        self.assertEqual(self.client.delete(f"/api/appointments/{rebooked.data['id']}/").status_code, 405)

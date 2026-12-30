@@ -60,6 +60,7 @@ class Veterinarian(ClinicRecord):
     user = models.OneToOneField(User, on_delete=models.PROTECT, limit_choices_to={"role": "veterinarian"})
     license = models.CharField(max_length=64)
     jurisdiction = models.CharField(max_length=100)
+    specialty = models.CharField(max_length=120, blank=True)
     active = models.BooleanField(default=True)
 
     class Meta(ClinicRecord.Meta):
