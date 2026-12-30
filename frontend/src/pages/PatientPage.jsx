@@ -25,7 +25,7 @@ export default function PatientPage(props) {
   const { id } = useParams()
   const { toggle, mine } = useOutletContext()
   const patient = props.patients.find(p => p.id === id)
-  return <>
+  return <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
     <div className="mb-4 flex items-center gap-3 text-sm text-slate-600">
       {toggle}
       <Link className="flex items-center gap-2 hover:text-teal-700" to="/pacientes">
@@ -34,7 +34,7 @@ export default function PatientPage(props) {
       {patient && <span className="truncate">/ {patient.pet}</span>}
     </div>
     {patient ? <Profile mine={mine} key={id} p={patient} {...props}/> : <p>Paciente no encontrado.</p>}
-  </>
+  </div>
 }
 
 function Profile({ mine, p, patients, items, vets = [], shifts = [], save, update, owners, archive }) {
@@ -63,17 +63,17 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
   }
 
   const carnetFields = [
-    ["Especie", p.species || "Sin dato"],
-    ["Raza", p.breed || "Sin dato"],
-    ["Edad", ageLabel(p.birth) + (p.birth ? " · " + shortDate(p.birth) : "")],
-    ["Peso de ref.", p.weight ? Number(p.weight).toLocaleString("es-AR") + " kg" : "Sin dato"],
-    ["Sexo", p.sex || "Sin dato"],
-    ["Castración", p.neutered || "Sin dato"],
+    ["Especie", p.species || "Sin dato", ""],
+    ["Raza", p.breed || "Sin dato", ""],
+    ["Edad", ageLabel(p.birth), p.birth ? shortDate(p.birth) : ""],
+    ["Peso de ref.", p.weight ? Number(p.weight).toLocaleString("es-AR") + " kg" : "Sin dato", ""],
+    ["Sexo", p.sex || "Sin dato", ""],
+    ["Castración", p.neutered || "Sin dato", ""],
   ]
 
   return <>
     {/* Header tipo carnet del paciente */}
-    <header className="mb-6 overflow-hidden rounded-2xl border bg-white shadow-sm">
+    <header className="mb-6 shrink-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-teal-700 to-teal-800 px-5 py-2.5 text-xs text-teal-50">
         <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider">
           <IdCard size={15}/>Carnet del paciente
@@ -90,7 +90,7 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
           </div>
           <div className="min-w-0 flex-1 basis-56">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="break-all text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              <h1 className="break-words text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
                 {p.pet}
               </h1>
               {p.alert && (
@@ -116,11 +116,14 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
           </div>
         </div>
 
-        <dl className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          {carnetFields.map(([label, value]) => (
+        <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3 border-t pt-4 text-sm">
+          {carnetFields.map(([label, value, sub]) => (
             <div key={label} className="rounded-lg bg-slate-50 px-3 py-2">
               <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</dt>
-              <dd className="mt-0.5 font-semibold text-slate-900">{value}</dd>
+              <dd className="mt-0.5 font-semibold text-slate-900">
+                {value}
+                {sub && <span className="block text-xs font-normal text-slate-500">{sub}</span>}
+              </dd>
             </div>
           ))}
         </dl>
