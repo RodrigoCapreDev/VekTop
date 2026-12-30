@@ -137,18 +137,18 @@
     background: rgb(15 23 42 / 38%);
     backdrop-filter: blur(4px);
   }
-  dialog .field, .patient-steps .field {
+  dialog .field, .registration .field {
     @apply min-h-10 rounded-lg border-slate-200 font-normal shadow-xs;
   }
-  dialog label, .patient-steps label { @apply block text-sm font-medium text-slate-700; }
+  dialog label, .registration label { @apply block text-sm font-medium text-slate-700; }
   dialog label + .field, dialog label + div:has([role="combobox"]) { @apply mt-1.5; }
   dialog button[aria-label="Cerrar"] { @apply grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200; }
-  dialog :is(.primary, .secondary), .patient-steps :is(.primary, .secondary) {
+  dialog :is(.primary, .secondary), .registration :is(.primary, .secondary) {
     @apply min-h-10 rounded-lg px-4;
   }
   :is(.primary, .secondary):disabled { @apply cursor-not-allowed opacity-50; }
   @media (max-width: 640px) {
-    dialog .field, .patient-steps .field { font-size: 16px; }
+    dialog .field, .registration .field { font-size: 16px; }
   }
   @media (prefers-reduced-motion: no-preference) {
     dialog[open] { animation: show-dialog .16s ease-out; }

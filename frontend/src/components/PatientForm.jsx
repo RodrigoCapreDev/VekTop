@@ -1,31 +1,19 @@
+import ClientFields from "./ClientFields"
 import React, { useRef, useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { localDay } from "../data/mockData"
 
 export function PetFields({ patient = {} }) {
-  return <>
+  return <div className="grid gap-5 sm:grid-cols-2 in-[.registration]:2xl:grid-cols-3">
       <label>Nombre<input className="field" name="pet" required pattern=".*\S.*" defaultValue={patient.pet}/></label>
-      <div className="grid grid-cols-2 gap-3">
         <label>Especie<select className="field" name="species" defaultValue={patient.species}>{[...new Set(["Perro","Gato",patient.species].filter(Boolean))].map(s => <option key={s}>{s}</option>)}</select></label>
         <label>Raza<input className="field" name="breed" defaultValue={patient.breed}/></label>
         <label>Fecha de nacimiento<input className="field" name="birth" type="date" max={localDay()} defaultValue={patient.birth}/></label>
         <label>Peso de referencia (kg)<input className="field" type="number" min="0.01" step="0.01" name="weight" defaultValue={patient.weight}/></label>
         <label>Sexo<select className="field" name="sex" defaultValue={patient.sex}><option value="">Sin dato</option><option>Macho</option><option>Hembra</option></select></label>
         <label>Castración<select className="field" name="neutered" defaultValue={patient.neutered}><option value="">Sin dato</option><option>Sí</option><option>No</option></select></label>
-      </div>
-      <label>Alerta<input className="field" name="alert" defaultValue={patient.alert}/></label>
-  </>
-}
-
-export function ClientFields({ patient = {} }) {
-  return <>
-      <label>Cliente<input className="field" name="owner" required pattern=".*\S.*" defaultValue={patient.owner}/></label>
-      <div className="grid grid-cols-2 gap-3">
-        <label>Teléfono<input className="field" name="phone" type="tel" required pattern=".*[0-9].*" defaultValue={patient.phone}/></label>
-        <label>DNI / CUIT<input className="field" name="document" defaultValue={patient.ownerDocument} placeholder="Opcional"/></label>
-      </div>
-      <label>Correo electrónico<input className="field" name="email" type="email" defaultValue={patient.email}/></label>
-  </>
+      <label className="in-[.registration]:2xl:col-span-2">Alerta<input className="field" name="alert" placeholder="Opcional" maxLength={255} defaultValue={patient.alert}/></label>
+  </div>
 }
 
 export default function PatientForm({ patient, close, submit, owners }) {
@@ -52,7 +40,7 @@ export default function PatientForm({ patient, close, submit, owners }) {
         <button type="button" aria-label="Cerrar" onClick={close}><X size={18}/></button>
       </div>
       <PetFields patient={patient}/>
-      <ClientFields patient={patient}/>
+      <ClientFields nameField="owner" client={{ ...patient, full_name: patient.owner, document: patient.ownerDocument }}/>
       {owners && <p className="text-xs text-slate-600">Los cambios del cliente se aplican a todas sus mascotas.</p>}
       {!owners && <p className="text-xs text-slate-600">Demo local. Usá datos ficticios.</p>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
