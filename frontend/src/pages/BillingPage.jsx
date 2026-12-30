@@ -1,15 +1,16 @@
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
-  Check, Lock, Receipt, RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
+  Lock, Receipt, RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
 } from "lucide-react"
 import { localDay } from "../data/mockData"
 import { shortDate } from "../data/patients"
 import {
   ars, formatDateTime, localDayOf, orderKindLabels, orderStatusStyles,
-  paymentMethods, paymentStatusStyles, orderSections, ordersForSection,
+  paymentStatusStyles, orderSections, ordersForSection,
 } from "../data/billing"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
+import NewPaymentModal from "../components/billing/NewPaymentModal"
 import OrderModal from "../components/billing/OrderModal"
 import PaymentDetailModal from "../components/billing/PaymentDetailModal"
 import CashRegisterPanel from "../components/billing/CashRegisterPanel"
@@ -19,113 +20,6 @@ import {
 
 const normalize = value =>
   (value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-
-function NewPaymentModal({ clients, orders, onSubmit, close }) {
-  const ref = useRef(null)
-  const idPrefix = useId()
-  useEffect(() => { ref.current.showModal() }, [])
-
-  const [ownerId, setOwnerId] = useState(clients[0]?.id || "")
-  const [orderId, setOrderId] = useState("")
-  const [amount, setAmount] = useState("")
-  const [method, setMethod] = useState("Efectivo")
-  const [reference, setReference] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-
-  const clientPendingOrders = orders.filter(
-    o => o.owner_id === ownerId && o.status !== "void" && Number(o.balance) > 0
-  )
-
-  async function save(e) {
-    e.preventDefault()
-    setBusy(true)
-    setError("")
-    try {
-      await onSubmit({
-        owner_id: ownerId,
-        amount,
-        method,
-        reference: reference.trim(),
-        order_id: orderId || null,
-      })
-      ref.current.close()
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
-      className="panel m-auto w-[min(94vw,500px)] backdrop:bg-slate-900/35">
-      <form className="grid gap-4 text-sm" onSubmit={save}>
-        <div className="flex items-center justify-between">
-          <h1 id={idPrefix + "-title"} className="text-xl font-semibold">Registrar cobro</h1>
-          <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            onClick={() => ref.current.close()}><X size={18}/></button>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-client"} className="block font-medium">Cliente</label>
-          <select id={idPrefix + "-client"} required autoFocus className="field" value={ownerId}
-            onChange={e => { setOwnerId(e.target.value); setOrderId("") }}>
-            {clients.map(c => (
-              <option key={c.id} value={c.id}>{c.full_name} · {c.phone}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-order"} className="block font-medium">Aplicar a comanda o venta (opcional)</label>
-          <select id={idPrefix + "-order"} className="field" value={orderId}
-            onChange={e => {
-              setOrderId(e.target.value)
-              const selected = clientPendingOrders.find(o => o.id === e.target.value)
-              if (selected) setAmount(String(selected.balance))
-            }}>
-            <option value="">Dejar como saldo a favor del cliente</option>
-            {clientPendingOrders.map(o => (
-              <option key={o.id} value={o.id}>
-                {o.status === "closed" ? "Venta" : "Comanda"} · {orderKindLabels[o.kind]?.[0] || o.kind}{o.pet_name ? " · " + o.pet_name : ""} · Saldo {ars(o.balance)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor={idPrefix + "-amt"} className="block font-medium">Importe (ARS)</label>
-            <input id={idPrefix + "-amt"} type="number" step="0.01" min="0.01" required
-              className="field tabular-nums" value={amount} onChange={e => setAmount(e.target.value)}/>
-          </div>
-          <div>
-            <label htmlFor={idPrefix + "-method"} className="block font-medium">Medio de pago</label>
-            <select id={idPrefix + "-method"} className="field" value={method} onChange={e => setMethod(e.target.value)}>
-              {paymentMethods.map(m => <option key={m}>{m}</option>)}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-ref"} className="block font-medium">Referencia / comprobante</label>
-          <input id={idPrefix + "-ref"} className="field" value={reference}
-            onChange={e => setReference(e.target.value)} placeholder="Opcional"/>
-        </div>
-
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-
-        <div className="flex justify-end gap-2 border-t pt-3">
-          <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
-          <button type="submit" disabled={busy || !ownerId} className="primary disabled:opacity-50">
-            <Check size={16}/>{busy ? "Guardando…" : "Registrar cobro"}
-          </button>
-        </div>
-      </form>
-    </dialog>
-  )
-}
 
 function RefundModal({ payment, onSubmit, close }) {
   const ref = useRef(null)
@@ -664,7 +558,15 @@ export default function BillingPage({
           clients={clients}
           orders={orders}
           close={() => setCreatingPayment(false)}
-          onSubmit={onCreatePayment}
+          onCreatePayment={onCreatePayment}
+          onCheckoutOrder={async (orderId, payload) => {
+            const updated = await onCheckoutOrder(orderId, payload)
+            if (payload?.close && updated?.status === "closed" && tab === "open") {
+              showSection("closed")
+            }
+            return updated
+          }}
+          onOpenOrder={id => setSelectedOrderId(id)}
         />
       )}
 

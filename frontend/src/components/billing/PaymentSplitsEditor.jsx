@@ -8,7 +8,7 @@ export function makePaymentRow(method = "Efectivo", amount = "", reference = "")
   return { key: `pay-${rowSeq}`, method, amount: amount === "" ? "" : String(amount), reference }
 }
 
-export function summarizePaymentRows(rows, balance) {
+export function summarizePaymentRows(rows, balance, freeAmount = false) {
   const safeBalance = roundMoney(Math.max(0, Number(balance) || 0))
   const validRows = []
   let plannedTotal = 0
@@ -25,8 +25,8 @@ export function summarizePaymentRows(rows, balance) {
     }
   }
 
-  const remaining = roundMoney(safeBalance - plannedTotal)
-  const overpaid = plannedTotal > safeBalance + 0.001
+  const remaining = freeAmount ? 0 : roundMoney(safeBalance - plannedTotal)
+  const overpaid = freeAmount ? false : plannedTotal > safeBalance + 0.001
   return { validRows, plannedTotal, remaining, overpaid }
 }
 
@@ -36,9 +36,10 @@ export default function PaymentSplitsEditor({
   balance,
   idPrefix,
   disabled = false,
+  freeAmount = false,
 }) {
   const safeBalance = roundMoney(Math.max(0, Number(balance) || 0))
-  const { validRows, plannedTotal, remaining, overpaid } = summarizePaymentRows(rows, safeBalance)
+  const { validRows, plannedTotal, remaining, overpaid } = summarizePaymentRows(rows, safeBalance, freeAmount)
 
   function updateRow(key, patch) {
     setRows(current => current.map(r => (r.key === key ? { ...r, ...patch } : r)))
@@ -47,7 +48,7 @@ export default function PaymentSplitsEditor({
   function addSplit() {
     const used = new Set(rows.map(r => r.method))
     const nextMethod = paymentMethods.find(m => !used.has(m)) || paymentMethods[0]
-    const nextAmount = remaining > 0 ? String(remaining) : ""
+    const nextAmount = !freeAmount && remaining > 0 ? String(remaining) : ""
     setRows(current => [...current, makePaymentRow(nextMethod, nextAmount, "")])
   }
 
@@ -154,7 +155,7 @@ export default function PaymentSplitsEditor({
           <Plus size={14}/>Agregar otro medio de pago
         </button>
 
-        {remaining > 0 && (
+        {!freeAmount && remaining > 0 && (
           <button
             type="button"
             disabled={disabled}
@@ -169,12 +170,12 @@ export default function PaymentSplitsEditor({
         className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
           overpaid
             ? "border-red-200 bg-red-50 text-red-900"
-            : remaining === 0 && plannedTotal > 0
+            : !freeAmount && remaining === 0 && plannedTotal > 0
               ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
               : "border-slate-200 bg-slate-50 text-slate-700"
         }`}>
         <span className="inline-flex items-center gap-1.5 font-medium">
-          {remaining === 0 && plannedTotal > 0 ? (
+          {!freeAmount && remaining === 0 && plannedTotal > 0 ? (
             <CheckCircle2 size={14} className="text-emerald-700"/>
           ) : (
             <Wallet size={14} className={overpaid ? "text-red-700" : "text-slate-500"}/>
@@ -183,13 +184,15 @@ export default function PaymentSplitsEditor({
           <strong className="tabular-nums">{ars(plannedTotal)}</strong>
         </span>
         <span className="font-semibold tabular-nums">
-          {overpaid
-            ? `Excede el saldo en ${ars(plannedTotal - safeBalance)}`
-            : remaining === 0 && plannedTotal > 0
-              ? "Cubre el 100% del saldo"
-              : plannedTotal > 0
-                ? `Quedarán ${ars(remaining)} pendientes`
-                : `Saldo pendiente: ${ars(safeBalance)}`}
+          {freeAmount
+            ? "Quedará como saldo a favor del cliente"
+            : overpaid
+              ? `Excede el saldo en ${ars(plannedTotal - safeBalance)}`
+              : remaining === 0 && plannedTotal > 0
+                ? "Cubre el 100% del saldo"
+                : plannedTotal > 0
+                  ? `Quedarán ${ars(remaining)} pendientes`
+                  : `Saldo pendiente: ${ars(safeBalance)}`}
         </span>
       </div>
     </div>
