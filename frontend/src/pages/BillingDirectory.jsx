@@ -14,8 +14,9 @@ export default function BillingDirectory({ account }) {
       api("payments"),
       api("clients"),
       api("items"),
-    ]).then(([orders, payments, clients, items]) => {
-      if (active) setData({ orders, payments, clients, items })
+      api("cash-sessions"),
+    ]).then(([orders, payments, clients, items, cashSessions]) => {
+      if (active) setData({ orders, payments, clients, items, cashSessions })
     }).catch(err => {
       if (active) setError(err.message)
     })
@@ -23,8 +24,12 @@ export default function BillingDirectory({ account }) {
   }, [refresh])
 
   async function reload() {
-    const [orders, payments] = await Promise.all([api("orders"), api("payments")])
-    setData(current => current ? { ...current, orders, payments } : current)
+    const [orders, payments, cashSessions] = await Promise.all([
+      api("orders"),
+      api("payments"),
+      api("cash-sessions"),
+    ])
+    setData(current => current ? { ...current, orders, payments, cashSessions } : current)
   }
 
   async function createCounterSale(body) {
@@ -112,6 +117,24 @@ export default function BillingDirectory({ account }) {
     return updated
   }
 
+  async function openCashSession(body) {
+    const created = await api("cash-sessions/open", body)
+    await reload()
+    return created
+  }
+
+  async function addCashMovement(sessionId, body) {
+    const updated = await api(`cash-sessions/${sessionId}/movements`, body)
+    await reload()
+    return updated
+  }
+
+  async function closeCashSession(sessionId, body) {
+    const updated = await api(`cash-sessions/${sessionId}/close`, body)
+    await reload()
+    return updated
+  }
+
   if (error) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
@@ -131,6 +154,10 @@ export default function BillingDirectory({ account }) {
       payments={data.payments}
       clients={data.clients}
       items={data.items}
+      cashSessions={data.cashSessions}
+      onOpenCash={openCashSession}
+      onAddCashMovement={addCashMovement}
+      onCloseCash={closeCashSession}
       onCreateCounterSale={createCounterSale}
       onAddLine={addLine}
       onDeleteLine={deleteLine}
