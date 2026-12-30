@@ -1,116 +1,49 @@
-import React, { useEffect, useState } from "react"
+import React from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
 import AppLayout from "./components/layout/AppLayout"
 import LandingPage from "./pages/LandingPage"
 import LoginPage from "./pages/LoginPage"
-import AgendaPage from "./pages/AgendaPage"
+import AgendaDirectory from "./pages/AgendaDirectory"
 import ConfirmPage from "./pages/ConfirmPage"
 import TvPage from "./pages/TvPage"
 import ClinicPage from "./pages/ClinicPage"
 import ClinicSettings from "./pages/ClinicSettings"
-import { useSession } from "./useSession"
-import { initial, localDay, clinic } from "./data/mockData"
 import PatientDirectory from "./pages/PatientDirectory"
-import PatientPage from "./pages/PatientPage"
-import { patientFixtures, newProfile } from "./data/patients"
 import ScheduleDirectory from "./pages/ScheduleDirectory"
-import { ShiftContext } from "./data/ShiftContext"
-import { defaultShifts, rooms, shiftKey } from "./data/shifts"
+import SurgeryDirectory from "./pages/SurgeryDirectory"
+import { useSession } from "./useSession"
+import { clinic } from "./data/mockData"
 import "./style.css"
-
-const storageKey = "vektop-schedule-v2"
-const profileKey = "vektop-profiles-v2"
-function readItems() {
-  return loadBookings().map(a => ({ ...a, room: a.room ?? rooms[a.vet] }))
-}
-
-function loadBookings() {
-  const stored = JSON.parse(localStorage.getItem(storageKey))
-  if (stored) return stored
-  const previous = JSON.parse(localStorage.getItem("vektop-demo-" + localDay())) ?? initial
-  const entries = previous.some(a => a.vet === 0 && a.start < "12:00" && a.end > "11:30") ? previous : [...previous, { id: 'milo-demo', pet: 'Milo', species: 'Perro', owner: 'Lucía Fernández', day: localDay(), start: '11:30', end: '12:00', vet: 0, reason: 'Control general y vacunación', status: 'confirmed' }]
-  return entries.map(item => ({
-    ...item, patientId: patientFixtures.find(p => p.pet === item.pet && p.owner === item.owner)?.id || item.id,
-  }))
-}
 
 function App() {
   const { account, loading, login, logout, savePractice } = useSession()
   const practice = account ? { ...clinic, ...account } : clinic
   const mine = account?.role === "veterinarian"
-  // Las reservas de demostración todavía identifican al profesional por posición.
-  const vet = mine ? ["DEMO-valeria", "DEMO-tomas", "DEMO-sofia"].indexOf(account.veterinarian_license) : -1
   const home = mine ? "/mis-turnos" : "/agenda"
 
-  const [schedule, setItems] = useState(readItems)
-  const [shifts, setShifts] = useState(() =>
-    JSON.parse(localStorage.getItem(shiftKey)) ?? defaultShifts(schedule))
-
-  function saveShifts(rows) {
-    // Fijar el día y la sala de las reservas de ejemplo antes de cambiar la plantilla.
-    if (!localStorage.getItem(storageKey)) localStorage.setItem(storageKey, JSON.stringify(schedule))
-    localStorage.setItem(shiftKey, JSON.stringify(rows))
-    setShifts(rows)
-  }
-
-  const [patients, setPatients] = useState(() => {
-    const data = JSON.parse(localStorage.getItem(profileKey)) ?? patientFixtures
-    for (const item of schedule) {
-      if (!data.some(p => p.id === item.patientId)) data.push(newProfile(item, data))
-    }
-    return data
-  })
-  const items = schedule.map(a => {
-    const profile = patients.find(p => p.id === a.patientId)
-    return profile ? { ...a, pet: profile.pet, owner: profile.owner, species: profile.species } : a
-  })
-
-  function update(profile) {
-    const next = patients.some(p => p.id === profile.id)
-      ? patients.map(p => p.id === profile.id ? profile : p)
-      : [...patients, profile]
-    localStorage.setItem(profileKey, JSON.stringify(next))
-    setPatients(next)
-  }
-  useEffect(() => {
-    function sync(event) {
-      if (event.key === shiftKey && event.newValue) setShifts(JSON.parse(event.newValue))
-      if (event.key === profileKey && event.newValue) setPatients(JSON.parse(event.newValue))
-      if (event.key === storageKey) setItems(readItems())
-    }
-    window.addEventListener("storage", sync)
-    return () => window.removeEventListener("storage", sync)
-  }, [])
-
-  function save(item) {
-    if (!localStorage.getItem(shiftKey)) saveShifts(shifts)
-    if (!patients.some(p => p.id === item.patientId)) update(newProfile(item, patients))
-    const next = [...readItems().filter(a => a.id !== item.id), item]
-    localStorage.setItem(storageKey, JSON.stringify(next))
-    setItems(next)
-  }
-
   if (loading) return <main className="p-8">Verificando sesión…</main>
-  return <ShiftContext.Provider value={shifts}><Routes>
-    <Route path="/" element={<LandingPage/>}/>
-    <Route path="/cuenta" element={<Navigate to="/configuracion" replace/>}/>
-    <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
-    <Route element={account ? <AppLayout account={account} vet={vet} logout={logout}/> : <Navigate to="/login" replace/>}>
-      <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
-      <Route path="/horarios" element={!mine
-        ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
-        : <Navigate to={home} replace/>}/>
-      <Route path="/pacientes/:id?" element={<PatientDirectory/>}/>
-      <Route path="/demo/pacientes/:id" element={<PatientPage patients={patients} items={items} update={update} save={save}/>}/>
-      <Route path={home} element={mine && vet < 0 ? <p>Este profesional todavía no tiene agenda de demostración.</p> : <AgendaPage patients={patients} items={items} save={save}/>}/>
-      <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
-    </Route>
-    <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={items} save={save}/>}/>
-    <Route path="/tv" element={<TvPage clinic={practice} items={items}/>}/>
-    <Route path="/c/:slug" element={<ClinicPage clinic={practice}/>}/>
-    <Route path="*" element={<Navigate to="/" replace/>}/>
-  </Routes></ShiftContext.Provider>
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage/>}/>
+      <Route path="/cuenta" element={<Navigate to="/configuracion" replace/>}/>
+      <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
+      <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" replace/>}>
+        <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
+        <Route path="/horarios" element={!mine
+          ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
+          : <Navigate to={home} replace/>}/>
+        <Route path="/pacientes/:id?" element={<PatientDirectory/>}/>
+        <Route path="/quirofano" element={account ? <SurgeryDirectory account={account}/> : null}/>
+        <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
+        <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
+      </Route>
+      <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={[]} save={() => {}}/>}/>
+      <Route path="/tv" element={<TvPage clinic={practice}/>}/>
+      <Route path="/c/:slug" element={<ClinicPage clinic={practice}/>}/>
+      <Route path="*" element={<Navigate to="/" replace/>}/>
+    </Routes>
+  )
 }
 
 createRoot(document.getElementById("root")).render(<BrowserRouter><App/></BrowserRouter>)

@@ -2,9 +2,10 @@
 
 Este entorno tiene su propio proyecto Compose y volumen `vektop-dev_pgdata`. Requiere Docker Compose 2.24.4 o posterior. La demo habitual de 5173 y su base son independientes.
 
-- [Inicio de sesión](http://localhost:5174/login) usa Django, JWT y PostgreSQL. Administración y recepción ingresan a Agenda general. Cada profesional entra a Mis turnos. Solo administración edita la clínica en Configuración.
-- [Pacientes](http://localhost:5174/pacientes) guarda fichas y tutores en PostgreSQL mediante /api/patients/ y /api/owners/. El archivado conserva los registros.
-- [Horarios y consultorios](http://localhost:5174/horarios) guarda consultorios y horarios semanales en PostgreSQL mediante /api/veterinarians/, /api/rooms/ y /api/shifts/. Solo administración edita consultorios y horarios; recepción los consulta en solo lectura. La agenda y sus fichas de demostración siguen separadas en el navegador.
+- [Inicio de sesión](http://localhost:5174/login) usa Django, JWT y PostgreSQL. Administración y recepción ingresan a Agenda general. Cada profesional entra a Mis turnos. Solo administración edita la clínica y las especialidades profesionales en Configuración.
+- [Pacientes](http://localhost:5174/pacientes) guarda fichas y tutores en PostgreSQL mediante /api/patients/ y /api/owners/. El archivado conserva los registros y cada ficha muestra sus turnos e historial real.
+- [Horarios y consultorios](http://localhost:5174/horarios) guarda consultorios y horarios semanales en PostgreSQL mediante /api/veterinarians/, /api/rooms/ y /api/shifts/. Solo administración edita consultorios y horarios; recepción los consulta en solo lectura.
+- [Agenda](http://localhost:5174/agenda) y [Quirófano](http://localhost:5174/quirofano) persisten turnos, cirugías, tipos de procedimiento y evaluaciones prequirúrgicas en PostgreSQL mediante /api/appointments/, /api/surgeries/ y /api/surgery-types/.
 - El backend escucha en http://localhost:8001. La base no publica un puerto del host.
 
 ## Arrancar un entorno ya inicializado

@@ -61,6 +61,26 @@ export const roomKinds = {
   diagnostic: "Diagnóstico",
 }
 
+export function shiftsForDay(rows, day, vetId) {
+  const isoDay = weekdayOf(day) + 1
+  return rows
+    .filter(r =>
+      r.weekday === isoDay &&
+      r.veterinarian_id === vetId &&
+      (!r.valid_from || r.valid_from <= day) &&
+      (!r.valid_to || r.valid_to >= day)
+    )
+    .sort((a, b) => a.start_local.localeCompare(b.start_local))
+}
+
+export function shiftAssignment(rows, vetId, day, start, end, roomId = null) {
+  return shiftsForDay(rows, day, vetId).find(r =>
+    r.start_local <= start &&
+    end <= r.end_local &&
+    (!roomId || r.room_id === roomId)
+  )
+}
+
 export function validateWeeklyShifts(rows, vetList, roomList) {
   const vetNames = new Map(vetList.map(v => [v.id, v.full_name]))
   const roomNames = new Map(roomList.map(r => [r.id, r.name]))

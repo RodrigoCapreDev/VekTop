@@ -75,7 +75,7 @@ export default function ShiftsPage({
   const rows = draft ?? shifts
   const validationError = readOnly ? "" : validateWeeklyShifts(rows, vets, rooms)
   const current = rows.filter(r => r.weekday === weekday)
-  const vetNames = new Map(vets.map(v => [v.id, v.full_name]))
+  const vetById = new Map(vets.map(v => [v.id, v]))
 
   function change(next) {
     setSaved(false)
@@ -200,12 +200,16 @@ export default function ShiftsPage({
             const durations = slotOptions.includes(Number(r.slot_minutes))
               ? slotOptions
               : [...slotOptions, Number(r.slot_minutes)].sort((a, b) => a - b)
+            const vetInfo = vetById.get(r.veterinarian_id)
             if (readOnly) {
               return <div key={rowKey} className="flex flex-wrap items-center justify-between gap-2 bg-white p-4">
                 <div>
                   <p className="font-medium text-slate-900">
-                    {vetNames.get(r.veterinarian_id) || r.veterinarian_name}
+                    {vetInfo?.full_name || r.veterinarian_name}
                   </p>
+                  {(vetInfo?.specialty || r.veterinarian_specialty) && (
+                    <p className="text-xs text-teal-700">{vetInfo?.specialty || r.veterinarian_specialty}</p>
+                  )}
                   <p className="text-xs text-slate-600">Turnos cada {r.slot_minutes} min</p>
                 </div>
                 <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium tabular-nums text-teal-800">
@@ -227,8 +231,15 @@ export default function ShiftsPage({
                 <label htmlFor={"vet-" + rowKey} className="block font-medium">Profesional</label>
                 <select id={"vet-" + rowKey} className="field" value={r.veterinarian_id}
                   onChange={e => updateRow(r, "veterinarian_id", e.target.value)}>
-                  {vets.map(v => <option key={v.id} value={v.id}>{v.full_name}</option>)}
+                  {vets.map(v => (
+                    <option key={v.id} value={v.id}>
+                      {v.full_name}{v.specialty ? " · " + v.specialty : ""}
+                    </option>
+                  ))}
                 </select>
+                {vetInfo?.specialty && (
+                  <p className="mt-1 text-xs text-teal-700">{vetInfo.specialty}</p>
+                )}
               </div>
               <div>
                 <label htmlFor={"start-" + rowKey} className="block font-medium">Desde</label>

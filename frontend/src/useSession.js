@@ -3,8 +3,13 @@ import { useEffect, useState } from "react"
 const key = "vektop.refresh"
 const base = import.meta.env.VITE_API_URL || ""
 
+function apiUrl(path) {
+  const [route, query] = path.split("?")
+  return base + "/api/" + route.replace(/\/+$/, "") + "/" + (query ? "?" + query : "")
+}
+
 async function request(path, body, token, method = body ? "POST" : "GET") {
-  const response = await fetch(base + "/api/" + path + "/", {
+  const response = await fetch(apiUrl(path), {
     method,
     headers: {
       "Content-Type": "application/json",

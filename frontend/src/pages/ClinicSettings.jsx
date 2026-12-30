@@ -1,6 +1,7 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { Building2, Check } from "lucide-react"
+import { Building2, Check, Stethoscope } from "lucide-react"
+import { authenticatedRequest as api } from "../useSession"
 
 export function ClinicForm({ clinic, save, readOnly = false }) {
   const [busy, setBusy] = useState(false)
@@ -23,18 +24,91 @@ export function ClinicForm({ clinic, save, readOnly = false }) {
     <label>Nombre<input className="field" name="name" required maxLength={160} readOnly={readOnly} defaultValue={clinic.name}/></label>
     <label>Dirección<input className="field" name="address" required maxLength={255} readOnly={readOnly} defaultValue={clinic.address}/></label>
     <label>Teléfono<input className="field" name="phone" type="tel" required maxLength={40} readOnly={readOnly} defaultValue={clinic.phone}/></label>
-    {readOnly ? <p>Solo administración puede editar estos datos.</p> :
+    {readOnly ? <p className="text-slate-600">Solo administración puede editar estos datos.</p> :
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
         <span role="status" className="text-xs text-slate-600">{result}</span>
-        <button className="primary" disabled={busy}><Check size={16}/>{busy ? "Guardando…" : "Guardar cambios"}</button>
+        <button type="submit" className="primary" disabled={busy}><Check size={16}/>{busy ? "Guardando…" : "Guardar cambios"}</button>
       </div>}
   </form>
 }
 
+function VetSpecialtyRow({ vet, readOnly, onSaved }) {
+  const [specialty, setSpecialty] = useState(vet.specialty || "")
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState("")
+  const dirty = specialty.trim() !== (vet.specialty || "")
+
+  async function save(e) {
+    e.preventDefault()
+    setBusy(true)
+    setStatus("")
+    try {
+      const updated = await api("veterinarians/" + vet.id, { specialty: specialty.trim() }, "PATCH")
+      onSaved(updated)
+      setSpecialty(updated.specialty || "")
+      setStatus("Guardado")
+    } catch (err) {
+      setStatus(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="grid gap-3 border-t pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div>
+        <p className="font-medium text-slate-900">{vet.full_name}</p>
+        <p className="text-xs text-slate-600">{vet.license} · {vet.jurisdiction}</p>
+      </div>
+      <div>
+        <label htmlFor={"spec-" + vet.id} className="block text-xs font-medium text-slate-600">Especialidad</label>
+        <input id={"spec-" + vet.id} className="field" maxLength={120} readOnly={readOnly}
+          placeholder="Ej. Clínica médica, Cirugía, Diagnóstico"
+          value={specialty} onChange={e => { setSpecialty(e.target.value); setStatus("") }}/>
+      </div>
+      {!readOnly && (
+        <div className="flex items-center gap-2">
+          <button type="submit" disabled={!dirty || busy} className="secondary disabled:opacity-50">
+            <Check size={15}/>{busy ? "Guardando…" : "Guardar"}
+          </button>
+          {status && <span role="status" className="text-xs text-teal-700">{status}</span>}
+        </div>
+      )}
+    </form>
+  )
+}
+
 export default function ClinicSettings({ clinic, save }) {
   const { toggle } = useOutletContext()
+  const readOnly = clinic.role !== "admin"
+  const [vets, setVets] = useState([])
+  const [vetError, setVetError] = useState("")
+
+  useEffect(() => {
+    let active = true
+    api("veterinarians").then(rows => {
+      if (active) setVets(rows)
+    }).catch(err => { if (active) setVetError(err.message) })
+    return () => { active = false }
+  }, [])
+
   return <div className="mx-auto w-full max-w-2xl space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
-    <ClinicForm clinic={clinic} save={save} readOnly={clinic.role !== "admin"}/>
+    <ClinicForm clinic={clinic} save={save} readOnly={readOnly}/>
+    <section className="grid gap-4 rounded-xl border bg-white p-5 text-sm">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <Stethoscope className="text-teal-700" size={18}/>Equipo profesional y especialidades
+      </h2>
+      <p className="text-xs text-slate-600">
+        La especialidad se muestra debajo del nombre de cada veterinario en Agenda, Horarios y Quirófano.
+      </p>
+      {vetError && <p role="alert" className="text-red-700">{vetError}</p>}
+      {!vets.length && !vetError && <p className="text-slate-600">No hay profesionales activos registrados.</p>}
+      {vets.map(v => (
+        <VetSpecialtyRow key={v.id} vet={v} readOnly={readOnly} onSaved={updated =>
+          setVets(list => list.map(item => item.id === updated.id ? updated : item))
+        }/>
+      ))}
+    </section>
   </div>
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { authenticatedRequest as api } from "../useSession"
+import { normalizeAppointment } from "../data/appointments"
 import PatientsPage from "./PatientsPage"
 import PatientPage from "./PatientPage"
 
@@ -37,16 +38,32 @@ export default function PatientDirectory() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [directory, setDirectory] = useState(null)
+  const [items, setItems] = useState([])
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
+  const [apptRefresh, setApptRefresh] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([api("patients"), api("owners")]).then(([rows, owners]) => {
-      if (active) setDirectory({ patients: rows.map(profile), owners })
-    }).catch(err => { if (active) setError(err.message) })
+    Promise.all([api("patients"), api("owners"), api("veterinarians"), api("shifts")]).then(
+      ([rows, owners, vets, shifts]) => {
+        if (active) setDirectory({ patients: rows.map(profile), owners, vets, shifts })
+      }
+    ).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [retry])
+
+  useEffect(() => {
+    if (!id || !directory) {
+      setItems([])
+      return
+    }
+    let active = true
+    api("appointments?pet_id=" + id).then(rows => {
+      if (active) setItems(rows.map(normalizeAppointment))
+    }).catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [id, directory, apptRefresh])
 
   async function update(values) {
     const previous = directory.patients.find(p => p.id === values.id)
@@ -60,11 +77,20 @@ export default function PatientDirectory() {
         p.ownerId === saved.ownerId ? { ...p, owner: saved.owner, phone: saved.phone, email: saved.email } : p)
       const owners = current.owners.filter(o => o.id !== saved.ownerId)
       return {
-        patients: [...patients, saved].sort((a,b) => a.pet.localeCompare(b.pet, "es")),
-        owners: [...owners, row.owner].sort((a,b) => a.full_name.localeCompare(b.full_name, "es")),
+        ...current,
+        patients: [...patients, saved].sort((a, b) => a.pet.localeCompare(b.pet, "es")),
+        owners: [...owners, row.owner].sort((a, b) => a.full_name.localeCompare(b.full_name, "es")),
       }
     })
     return saved
+  }
+
+  async function saveAppointment({ id: apptId, create, patch }) {
+    const row = apptId
+      ? await api("appointments/" + apptId, patch, "PATCH")
+      : await api("appointments", create)
+    setApptRefresh(n => n + 1)
+    return normalizeAppointment(row)
   }
 
   async function archive() {
@@ -73,12 +99,16 @@ export default function PatientDirectory() {
     navigate("/pacientes", { replace: true })
   }
 
-  if (error) return <div role="alert">{error} <button className="secondary" onClick={() => {
-    setError("")
-    setRetry(n => n + 1)
-  }}>Reintentar</button></div>
-  if (!directory) return <p role="status">Cargando pacientes…</p>
+  if (error) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+    <span>{error}</span>
+    <button type="button" className="secondary" onClick={() => {
+      setError("")
+      setRetry(n => n + 1)
+      setApptRefresh(n => n + 1)
+    }}>Reintentar</button>
+  </div>
+  if (!directory) return <p role="status" className="text-sm text-slate-600">Cargando pacientes…</p>
   return id
-    ? <PatientPage {...directory} items={[]} update={update} archive={archive}/>
+    ? <PatientPage {...directory} items={items} update={update} save={saveAppointment} archive={archive}/>
     : <PatientsPage {...directory} update={update}/>
 }

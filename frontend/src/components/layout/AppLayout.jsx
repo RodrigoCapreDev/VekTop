@@ -3,7 +3,7 @@ import { Outlet, useLocation } from "react-router-dom"
 import { PanelLeft } from "lucide-react"
 import Sidebar from "./Sidebar"
 
-export default function AppLayout({ vet, account, logout }) {
+export default function AppLayout({ account, logout }) {
   const { pathname } = useLocation()
   const mine = account.role === "veterinarian"
   const [open, setOpen] = useState(false)
@@ -16,8 +16,8 @@ export default function AppLayout({ vet, account, logout }) {
         <Sidebar account={account} mine={mine} logout={logout} close={() => { setOpen(false); setCollapsed(true) }} />
       </div>
       <main className="flex min-w-0 flex-1 flex-col overflow-auto p-4 sm:p-6">
-        <Outlet context={{ mine, vet, toggle: (
-          <button className={collapsed ? "" : "lg:hidden"} aria-label="Abrir menú"
+        <Outlet context={{ mine, toggle: (
+          <button type="button" className={collapsed ? "" : "lg:hidden"} aria-label="Abrir menú"
             onClick={() => { setCollapsed(false); setOpen(true) }}><PanelLeft size={20} /></button>
         ) }} />
       </main>

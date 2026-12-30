@@ -18,7 +18,12 @@ export default function AppointmentCard({ item, compact, onSelect }) {
       </div>
       {!compact && <div className="mt-1 truncate text-slate-600">Tutor: {item.owner}</div>}
       <div className="mt-1 truncate text-slate-600">{item.reason}</div>
-      {onSelect && <p className="mt-2 truncate border-t pt-1.5 text-[11px] text-slate-500">{item.room}</p>}
+      {onSelect && <div className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5 text-[11px] text-slate-500">
+        <span className="truncate">{item.room}</span>
+        {(item.surgeryId || item.roomKind === "surgery") && (
+          <span className="shrink-0 rounded bg-teal-50 px-1.5 py-0.5 font-medium text-teal-800">Quirófano</span>
+        )}
+      </div>}
     </Tag>
   )
 }
