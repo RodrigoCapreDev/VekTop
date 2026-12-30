@@ -20,6 +20,8 @@ export default function AgendaDirectory({ account }) {
       const patients = rows.map(row => ({
         id: row.id,
         pet: row.name,
+        phone: row.owner.phone,
+        record: row.record_number,
         owner: row.owner.full_name,
         species: row.species,
       }))
@@ -52,7 +54,7 @@ export default function AgendaDirectory({ account }) {
         ...current,
         patients: [
           ...current.patients.filter(p => p.id !== saved.patientId),
-          { id: saved.patientId, pet: saved.pet, owner: saved.owner, species: saved.species },
+          { id: saved.patientId, pet: saved.pet, phone: create.quick_pet.owner.phone, owner: saved.owner, species: saved.species },
         ].sort((a, b) => a.pet.localeCompare(b.pet, "es")),
       } : current)
     }

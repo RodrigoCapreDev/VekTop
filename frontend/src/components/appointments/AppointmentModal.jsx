@@ -1,3 +1,4 @@
+import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -39,6 +40,7 @@ export default function AppointmentModal({
   const dayShifts = shiftsForDay(shifts, date, professional)
   const slot = start && end && shiftAssignment(shifts, professional, date, start, end)
 
+  const [chosen, setChosen] = useState("")
   const [quick, setQuick] = useState(false)
   const [notes, setNotes] = useState(item.notes ?? "")
   const [status, setStatus] = useState(item.status || "pending")
@@ -47,7 +49,10 @@ export default function AppointmentModal({
   const [discard, setDiscard] = useState(false)
   const [formDirty, markDirty] = useState(false)
 
-  useEffect(() => { ref.current.showModal() }, [])
+  useEffect(() => {
+    ref.current.showModal()
+    ref.current.querySelector('[role="combobox"]')?.focus()
+  }, [])
 
   const selectedPatient = patients.find(p => p.id === (patientId || item.patientId))
   const allowedStatuses = item.status ? (appointmentTransitions[item.status] || [item.status]) : ["pending"]
@@ -254,11 +259,14 @@ export default function AppointmentModal({
                   </select>
                 </div>
               </div> : <div>
-                <label htmlFor={idPrefix + "-patient"} className="sr-only">Paciente</label>
                 {patients.length ? (
-                  <select id={idPrefix + "-patient"} name="patient" className="field" defaultValue={patients[0]?.id}>
-                    {patients.map(a => <option value={a.id} key={a.id}>{a.pet} · {a.owner}</option>)}
-                  </select>
+                  <SearchPicker label="Paciente" name="patient" value={chosen}
+                    placeholder="Mascota, cliente, teléfono o ficha"
+                    onChange={id => { setChosen(id); markDirty(true); setError("") }}
+                    options={patients.map(p => ({
+                      id: p.id, title: p.pet + " · " + p.owner,
+                      detail: [p.species, p.record, p.phone].filter(Boolean).join(" · "),
+                    }))}/>
                 ) : (
                   <p className="rounded-lg border bg-amber-50 p-3 text-xs text-amber-900">
                     Todavía no hay pacientes registrados. Usá <strong>+ Alta rápida</strong> para crear el cliente y la mascota junto con el turno.
@@ -266,8 +274,8 @@ export default function AppointmentModal({
                 )}
               </div>}
             </div>}
-            <div className="grid grid-cols-3 gap-3 rounded-xl border bg-slate-50 p-4">
-              <div className="col-span-3">
+            <div className="grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 border bg-slate-50 p-4">
+              <div className="col-span-full">
                 <label htmlFor={idPrefix + "-vet"} className="block font-medium">Profesional</label>
                 <select id={idPrefix + "-vet"} className="field" name="vet" value={professional}
                   onChange={e => choose(e.target.value)}>
@@ -278,7 +286,7 @@ export default function AppointmentModal({
                   ))}
                 </select>
               </div>
-              <div className="col-span-3 sm:col-span-1">
+              <div className="col-span-full sm:col-span-1">
                 <label htmlFor={idPrefix + "-day"} className="block font-medium">Fecha</label>
                 <input id={idPrefix + "-day"} className="field" required type="date" name="day"
                   value={date} onChange={e => setDate(e.target.value)}/>
@@ -295,7 +303,7 @@ export default function AppointmentModal({
                   {durationOptions.map(min => <option key={min} value={min}>{min} min</option>)}
                 </select>
               </div>
-              <div className="col-span-3 text-xs" aria-live="polite">
+              <div className="col-span-full text-xs" aria-live="polite">
                 <p className={slot ? "font-medium text-teal-800" : "text-amber-900"}>
                   {slot
                     ? slot.room_name + " · " + start + "–" + end
