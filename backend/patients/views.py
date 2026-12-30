@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from rest_framework import serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -41,16 +42,36 @@ class OwnerViewSet(DirectoryViewSet):
     serializer_class = OwnerSerializer
 
     def get_queryset(self):
-        return Owner.objects.for_user(self.request.user).filter(active=True).order_by("full_name", "id")
+        qs = Owner.objects.for_user(self.request.user).filter(active=True).order_by("full_name", "id")
+        q = (self.request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(full_name__icontains=q)
+                | Q(phone__icontains=q)
+                | Q(email__icontains=q)
+                | Q(document__icontains=q)
+            )
+        return qs
 
 
 class PetViewSet(DirectoryViewSet):
     serializer_class = PetSerializer
 
     def get_queryset(self):
-        return (
+        qs = (
             Pet.objects.for_user(self.request.user)
             .filter(active=True)
             .select_related("owner", "species", "breed")
             .order_by("name", "id")
         )
+        q = (self.request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(name__icontains=q)
+                | Q(record_number__icontains=q)
+                | Q(owner__full_name__icontains=q)
+                | Q(owner__phone__icontains=q)
+                | Q(owner__email__icontains=q)
+                | Q(owner__document__icontains=q)
+            )
+        return qs

@@ -34,6 +34,9 @@ class DirectoryTests(APITestCase):
         self.assertEqual(self.client.delete(path).status_code, 204)
         self.assertEqual(self.client.get(path).status_code, 404)
         self.assertEqual(Pet.objects.filter(active=False).count(), 1)
+        self.assertEqual(len(self.client.get("/api/patients/?q=Milo").data), 1)
+        self.assertEqual(len(self.client.get("/api/patients/?q=456").data), 1)
+        self.assertEqual(len(self.client.get("/api/owners/?q=Ana").data), 1)
 
     def test_isolation(self):
         pet = Pet.objects.create(clinic=self.other, owner=self.foreign, record_number="HC-1",
