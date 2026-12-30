@@ -2,6 +2,8 @@
 
 [Administración general y alta del primer operador](docs/administracion-clinicas.md)
 
+[Cargar la demo de San Roque en local o en el VPS](docs/deploy/demo-agenda.md)
+
 **[Comandos para actualizar el VPS y completar la demo](docs/deploy/actualizar.md)**
 
 Entorno local de recepción y agenda para clínicas veterinarias argentinas. Requiere Docker Desktop con contenedores Linux y Compose. Ejecutá desde la raíz.
@@ -34,10 +36,10 @@ Al autorizar la inicialización, desde la raíz, con los valores de ejemplo solo
 docker compose --env-file .env.example up -d --build
 docker compose --env-file .env.example exec backend python manage.py migrate --plan
 docker compose --env-file .env.example exec backend python manage.py migrate
-docker compose --env-file .env.example exec backend python manage.py seed_demo
+docker compose --env-file .env.example exec backend python manage.py demo_san_roque
 ~~~
 
-El comando requiere DEBUG, rechaza producción y genera claves aleatorias solo para usuarios nuevos. Guardá las credenciales en un lugar privado. Crea San Roque y su sede Principal, dos tutores con sus mascotas, tres salas y horarios de lunes a viernes. Correos de prueba con dominio sanroque.example para admin, recepcion, valeria, tomas y sofia. Repetir la carga no restablece contraseñas. No usar datos reales en la demo del navegador.
+En una base de desarrollo vacía con DEBUG, el comando crea San Roque y muestra claves aleatorias para los usuarios nuevos. Guardá las credenciales en un lugar privado. En una demo existente completa ejemplos sin restablecer contraseñas. No uses datos reales en la demo.
 
 En http://localhost:5173/login seleccioná Cuenta de clínica. La API ofrece POST /api/auth/login/ con email y password, POST /api/auth/refresh/ y GET /api/clinic/ con Authorization Bearer. Solo el administrador de la clínica puede hacer PUT /api/clinic/ con name, address y phone. El servidor toma la clínica del usuario y requiere una única sede activa. La agenda y los pacientes de la demo siguen en el navegador. El correo está desactivado.
 

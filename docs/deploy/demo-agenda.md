@@ -1,5 +1,23 @@
 # Prueba de recepción y turnos
 
+## San Roque en un comando
+
+Con el backend actualizado y las migraciones aplicadas, ejecutá en el entorno local de desarrollo lo siguiente.
+
+~~~powershell
+docker exec -it vektop-dev-backend-1 python manage.py demo_san_roque
+~~~
+
+En el VPS, desde la raíz del repositorio, usá este comando.
+
+~~~bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend python manage.py demo_san_roque
+~~~
+
+Agregá `--preview` para simular la carga. Sin esa opción se guardan los cambios. El comando reconoce una única clínica activa llamada «Veterinaria San Roque» o «San Roque». Usalo solo donde ese nombre identifica a la clínica ficticia. Si hay coincidencias ambiguas, se detiene.
+
+En desarrollo con DEBUG y sin clínicas, crea la demo inicial y muestra las credenciales nuevas. En producción requiere que San Roque ya exista con una sede activa y un administrador o recepcionista habilitado. Para una clínica existente usa la carga compacta que se describe abajo. No borra registros ni reinicia la caja. Revisá el resumen de cirugías, comandas y cobros. No lo programes a diario.
+
 ## Demo completa y compacta
 
 Usá `--complete` únicamente en una clínica ficticia con una sede activa y una cuenta de administración o recepción. Este modo incluye datos clínicos y financieros simulados. No lo combines con `--agenda`. La primera ejecución muestra una vista previa y revierte las escrituras.

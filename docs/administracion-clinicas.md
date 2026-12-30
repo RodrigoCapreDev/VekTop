@@ -35,6 +35,8 @@ Con la opción activa, el alta muestra una clave para cargar en la app de autent
 3. Al definir su contraseña, el responsable activa la clínica y puede ingresar desde `/login`. La clínica empieza vacía.
 4. Desde la ficha podés editar los datos de la sede y el plan, consultar el historial, suspender con motivo y reactivar.
 
+El enlace de **Copiar enlace** corresponde al primer administrador. En una clínica pendiente, **Renovar invitación** invalida el enlace anterior. Generá el enlace desde la web publicada para que el destinatario pueda abrirlo fuera de tu equipo. Para sumar personal a una clínica activa, su administrador usa **Configuración → Usuarios** y asigna un rol y una contraseña. Ese flujo todavía no genera invitaciones.
+
 ## Diseño y próximos pasos
 
 La propuesta original se conserva abajo. Quedan pendientes el correo automático y la bienvenida guiada. Hoy el enlace se comparte manualmente.

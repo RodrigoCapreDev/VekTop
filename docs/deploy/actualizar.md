@@ -41,6 +41,16 @@ El frontend se publica por separado. Verificá que Vercel haya desplegado el mis
 
 ## 3. Opcional · Completar una clínica ficticia
 
+Para la demo de San Roque, con la función `dc` del paso 1, alcanza con este comando.
+
+~~~bash
+dc exec backend python manage.py demo_san_roque
+~~~
+
+Agregá `--preview` para simular. Si usaste este comando, omití la carga manual por UUID.
+
+### Alternativa manual por UUID
+
 Omití esta sección si solo querés actualizar el código. La carga puede crear turnos, historias clínicas y movimientos de caja simulados. Usala únicamente en una clínica de demostración. El UUID del servidor puede ser distinto del local.
 
 ~~~bash
