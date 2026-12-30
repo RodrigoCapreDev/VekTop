@@ -8,6 +8,7 @@ import { formatDay, localDay, states } from "../data/mockData"
 import { shortDate, summary } from "../data/patients"
 import PatientForm from "../components/PatientForm"
 import AppointmentModal from "../components/appointments/AppointmentModal"
+import ClinicalHistoryPanel from "../components/clinical/ClinicalHistoryPanel"
 
 function ageLabel(birth) {
   if (!birth) return "Sin dato"
@@ -37,11 +38,28 @@ export default function PatientPage(props) {
   </div>
 }
 
-function Profile({ mine, p, patients, items, vets = [], shifts = [], save, update, owners, archive }) {
+function Profile({
+  mine,
+  account,
+  p,
+  patients,
+  items,
+  encounters = [],
+  vets = [],
+  shifts = [],
+  rooms = [],
+  save,
+  update,
+  owners,
+  createEncounter,
+  saveClinicalNote,
+  closeEncounter,
+  archive,
+}) {
   const [editing, edit] = useState(false)
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
-  const [vaccines, showVaccines] = useState(false)
+  const [activeTab, setActiveTab] = useState("history")
   const [message, notify] = useState("")
   const { visits, upcoming } = summary(p, items)
   const others = patients.filter(a => a.id !== p.id && a.ownerId === p.ownerId)
@@ -164,24 +182,49 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
     {/* Contenido debajo del carnet */}
     <div className="grid gap-6 text-sm xl:grid-cols-[13fr_7fr]">
       <section className="min-w-0">
-        <div className="mb-5 flex flex-wrap gap-4 border-b">
-          {["Turnos y visitas", "Vacunas"].map((title, i) => (
-            <button key={title} type="button" aria-pressed={vaccines === !!i}
-              className="border-b-2 border-transparent pb-3 font-medium aria-pressed:border-teal-700 aria-pressed:text-teal-700"
-              onClick={() => showVaccines(!!i)}>
+        <div className="mb-5 flex flex-wrap gap-5 border-b">
+          {[
+            ["history", "Historia clínica", encounters.length],
+            ["visits", "Turnos y visitas", upcoming.length],
+            ["vaccines", "Vacunas", null],
+          ].map(([key, title, count]) => (
+            <button key={key} type="button" aria-pressed={activeTab === key}
+              className="flex items-center gap-1.5 border-b-2 border-transparent pb-3 font-medium text-slate-600 hover:text-slate-900 aria-pressed:border-teal-700 aria-pressed:text-teal-700"
+              onClick={() => setActiveTab(key)}>
               {title}
-              {i === 1 && <span className="ml-1 rounded bg-slate-100 p-1 text-xs text-slate-600">Próximamente</span>}
+              {count !== null && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{count}</span>
+              )}
+              {key === "vaccines" && (
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Próximamente</span>
+              )}
             </button>
           ))}
         </div>
 
-        {vaccines ? (
+        {activeTab === "history" && (
+          <ClinicalHistoryPanel
+            patient={p}
+            account={account}
+            encounters={encounters}
+            appointments={items}
+            vets={vets}
+            rooms={rooms}
+            onCreateEncounter={createEncounter}
+            onSaveNote={saveClinicalNote}
+            onCloseEncounter={closeEncounter}
+          />
+        )}
+
+        {activeTab === "vaccines" && (
           <div className="rounded-lg border p-8 text-center">
             <Syringe className="mx-auto mb-4 text-teal-700"/>
             <h2 className="font-semibold">Carnet digital de vacunas</h2>
             <p className="mt-2 text-slate-600">Próximamente vas a poder registrar dosis, lotes y vencimientos.</p>
           </div>
-        ) : <>
+        )}
+
+        {activeTab === "visits" && <>
           {!upcoming.length && <p className="rounded-lg border bg-slate-50 p-5 text-slate-600">Sin turno próximo programado.</p>}
           {upcoming.map((a, i) => (
             <div key={a.id} className="mb-3 space-y-2 rounded-lg border border-teal-100 bg-teal-50 p-5">

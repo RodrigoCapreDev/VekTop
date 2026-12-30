@@ -33,7 +33,7 @@ function App() {
         <Route path="/horarios" element={!mine
           ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
           : <Navigate to={home} replace/>}/>
-        <Route path="/pacientes/:id?" element={<PatientDirectory/>}/>
+        <Route path="/pacientes/:id?" element={<PatientDirectory account={account}/>}/>
         <Route path="/quirofano" element={account ? <SurgeryDirectory account={account}/> : null}/>
         <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
         <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>

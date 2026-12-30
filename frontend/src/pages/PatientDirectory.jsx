@@ -35,20 +35,21 @@ function payload(p, previous) {
   return data
 }
 
-export default function PatientDirectory() {
+export default function PatientDirectory({ account }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const [directory, setDirectory] = useState(null)
   const [items, setItems] = useState([])
+  const [encounters, setEncounters] = useState([])
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
   const [apptRefresh, setApptRefresh] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([api("patients"), api("owners"), api("veterinarians"), api("shifts")]).then(
-      ([rows, owners, vets, shifts]) => {
-        if (active) setDirectory({ patients: rows.map(profile), owners, vets, shifts })
+    Promise.all([api("patients"), api("owners"), api("veterinarians"), api("shifts"), api("rooms")]).then(
+      ([rows, owners, vets, shifts, rooms]) => {
+        if (active) setDirectory({ patients: rows.map(profile), owners, vets, shifts, rooms })
       }
     ).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
@@ -57,11 +58,18 @@ export default function PatientDirectory() {
   useEffect(() => {
     if (!id || !directory) {
       setItems([])
+      setEncounters([])
       return
     }
     let active = true
-    api("appointments?pet_id=" + id).then(rows => {
-      if (active) setItems(rows.map(normalizeAppointment))
+    Promise.all([
+      api("appointments?pet_id=" + id),
+      api("encounters?pet_id=" + id),
+    ]).then(([appts, encs]) => {
+      if (active) {
+        setItems(appts.map(normalizeAppointment))
+        setEncounters(encs)
+      }
     }).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [id, directory, apptRefresh])
@@ -94,6 +102,35 @@ export default function PatientDirectory() {
     return normalizeAppointment(row)
   }
 
+  function syncWeightFromEncounter(enc) {
+    const w = enc?.latest_note?.signed_at ? enc.latest_note.weight_kg : null
+    if (!w) return
+    setDirectory(current => current ? {
+      ...current,
+      patients: current.patients.map(p => p.id === enc.pet_id ? { ...p, weight: String(Number(w).toFixed(2)) } : p),
+    } : current)
+  }
+
+  async function createEncounter(body) {
+    const created = await api("encounters", body)
+    syncWeightFromEncounter(created)
+    setApptRefresh(n => n + 1)
+    return created
+  }
+
+  async function saveClinicalNote(encounterId, body) {
+    const updated = await api("encounters/" + encounterId + "/notes", body)
+    syncWeightFromEncounter(updated)
+    setApptRefresh(n => n + 1)
+    return updated
+  }
+
+  async function closeEncounter(encounterId) {
+    const closed = await api("encounters/" + encounterId + "/close", {})
+    setApptRefresh(n => n + 1)
+    return closed
+  }
+
   async function archive() {
     await api("patients/" + id, undefined, "DELETE")
     setDirectory(current => ({ ...current, patients: current.patients.filter(p => p.id !== id) }))
@@ -110,6 +147,17 @@ export default function PatientDirectory() {
   </div>
   if (!directory) return <p role="status" className="text-sm text-slate-600">Cargando pacientes…</p>
   return id
-    ? <PatientPage {...directory} items={items} update={update} save={saveAppointment} archive={archive}/>
+    ? <PatientPage
+        {...directory}
+        account={account}
+        items={items}
+        encounters={encounters}
+        update={update}
+        save={saveAppointment}
+        createEncounter={createEncounter}
+        saveClinicalNote={saveClinicalNote}
+        closeEncounter={closeEncounter}
+        archive={archive}
+      />
     : <PatientsPage {...directory} update={update}/>
 }
