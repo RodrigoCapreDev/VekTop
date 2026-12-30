@@ -1,5 +1,6 @@
 import React, { useState } from "react"
 import { Menu, X } from "lucide-react"
+import BrandLogo from "./Brand"
 
 export default function Navbar({ open }) {
   const [expanded, setExpanded] = useState(false)
@@ -10,13 +11,8 @@ export default function Navbar({ open }) {
       if (e.key === "Escape") setExpanded(false)
     }}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-        <a href="#" className="flex items-center gap-2 text-title-md" onClick={() => setExpanded(false)}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="2" y="2" width="20" height="20" rx="5" className="fill-primary-container" />
-            <path d="M7.5 8.5L12 16.5L16.5 8.5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="12" cy="8.5" r="1.25" fill="#BEFFF6" />
-          </svg>
-          VEKTOP
+        <a href="#" className="flex items-center rounded-md" onClick={() => setExpanded(false)}>
+          <BrandLogo variant="horizontal" className="h-10 w-auto sm:h-11" />
         </a>
         <nav id="nav" aria-label="Navegación principal" onClick={() => setExpanded(false)}
           className={`${expanded ? "flex" : "hidden"} absolute inset-x-0 top-full flex-col items-start gap-6 border-b bg-surface p-6 text-on-surface-variant lg:static lg:flex lg:flex-row lg:border-0 lg:p-0`}>

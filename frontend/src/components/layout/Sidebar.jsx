@@ -2,11 +2,14 @@ import React from "react"
 import { Link, NavLink } from "react-router-dom"
 import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings } from "lucide-react"
 import { clinic } from "../../data/mockData"
+import BrandLogo from "../Brand"
 
 export function Brand() {
-  return <Link to="/" className="inline-flex items-center gap-2 font-semibold tracking-tight">
-    <span className="grid size-6 place-items-center rounded-md bg-teal-700 text-white">V</span>VEKTOP
-  </Link>
+  return (
+    <Link to="/" className="inline-flex items-center rounded-md">
+      <BrandLogo variant="horizontal" className="h-10 w-auto" />
+    </Link>
+  )
 }
 
 export default function Sidebar({ close, mine, account, logout }) {
