@@ -64,4 +64,14 @@ function App() {
   )
 }
 
-createRoot(document.getElementById("root")).render(<BrowserRouter><App/></BrowserRouter>)
+const PlatformPage = React.lazy(() => import("./pages/PlatformPage"))
+
+createRoot(document.getElementById("root")).render(<BrowserRouter>
+  <React.Suspense fallback={<main className="m-6 h-48 animate-pulse rounded-xl bg-white"/>}>
+    <Routes>
+      <Route path="/plataforma" element={<PlatformPage/>}/>
+      <Route path="/activar" element={<PlatformPage activate/>}/>
+      <Route path="*" element={<App/>}/>
+    </Routes>
+  </React.Suspense>
+</BrowserRouter>)

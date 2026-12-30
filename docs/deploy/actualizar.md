@@ -24,7 +24,7 @@ dc up -d --no-deps --no-build --wait backend celery celery-beat &&
 dc ps
 ~~~
 
-Si falla `migrate --check`, revisá el plan al final de esta guía. Los cambios de `12caa08` a `2b61d0b` no agregan migraciones.
+El panel general incorpora la migración `clinics.0003`. Si falla `migrate --check`, seguí el apartado de migraciones pendientes al final de esta guía. Después del despliegue, [creá el primer operador](../administracion-clinicas.md).
 
 ## 2. Verificar
 

@@ -4,6 +4,8 @@ x-python: &python
     - ./backend:/app
   environment:
     DJANGO_DEBUG: "1"
+    PLATFORM_REQUIRE_TOTP: ${PLATFORM_REQUIRE_TOTP:-0}
+    PLATFORM_MIN_PASSWORD_LENGTH: ${PLATFORM_MIN_PASSWORD_LENGTH:-8}
     DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
     POSTGRES_HOST: db
     POSTGRES_SSLMODE: disable

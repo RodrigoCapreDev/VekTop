@@ -18,6 +18,8 @@ def csv(name, default=""):
 
 
 PRODUCTION = os.getenv("DJANGO_ENV") == "production"
+PLATFORM_REQUIRE_TOTP = os.getenv("PLATFORM_REQUIRE_TOTP", "0") == "1"
+PLATFORM_MIN_PASSWORD_LENGTH = max(8, int(os.getenv("PLATFORM_MIN_PASSWORD_LENGTH", "8")))
 DEBUG = not PRODUCTION and os.getenv("DJANGO_DEBUG") == "1"
 ALLOWED_HOSTS = csv("DJANGO_ALLOWED_HOSTS", "" if PRODUCTION else "localhost,127.0.0.1")
 CORS_ALLOWED_ORIGINS = csv("CORS_ALLOWED_ORIGINS")
@@ -112,7 +114,9 @@ EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "clinics.authentication.ClinicAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
+
+SIMPLE_JWT = {"USER_AUTHENTICATION_RULE": "clinics.authentication.active_user"}

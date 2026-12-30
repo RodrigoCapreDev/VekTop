@@ -8,6 +8,7 @@ from appointments.views import AppointmentViewSet, RoomViewSet, ShiftScheduleVie
 from billing.views import CashSessionViewSet, PaymentViewSet, ServiceOrderViewSet
 from catalog.views import ItemViewSet
 from clinical.views import EncounterViewSet
+from clinics import platform_api
 from clinics.views import ClinicSettingsView
 from patients.views import OwnerViewSet, PetViewSet
 from surgery.views import SurgeryTypeViewSet, SurgeryViewSet
@@ -28,6 +29,11 @@ router.register("surgery-types", SurgeryTypeViewSet, basename="surgery-type")
 router.register("surgeries", SurgeryViewSet, basename="surgery")
 
 urlpatterns = [
+    path("api/platform/login/", platform_api.OperatorLogin.as_view()),
+    path("api/platform/logout/", platform_api.Logout.as_view()),
+    path("api/platform/activate/", platform_api.Activate.as_view()),
+    path("api/platform/clinics/", platform_api.Directory.as_view()),
+    path("api/platform/clinics/<uuid:pk>/", platform_api.Detail.as_view()),
     path("api/", include(router.urls)),
     path("api/auth/login/", LoginView.as_view(), name="login"),
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="refresh"),
