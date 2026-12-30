@@ -195,9 +195,11 @@ export default function OrderModal({
   const [statusLabel] = orderStatusStyles[order.status] || [order.status, "bg-slate-100"]
   const [payLabel, payBadge] = paymentStatusStyles[order.payment_status] || [order.payment_status, "bg-slate-100"]
 
-  const usableCredits = clientCredits.filter(
-    p => p.owner_id === order.owner_id && p.kind === "payment" && Number(p.available_amount) > 0
-  )
+  const usableCredits = order.owner_id
+    ? clientCredits.filter(
+        p => p.owner_id === order.owner_id && p.kind === "payment" && Number(p.available_amount) > 0
+      )
+    : []
 
   function selectCatalogItem(nextId) {
     setItemId(nextId)
@@ -346,10 +348,14 @@ export default function OrderModal({
               )}
             </div>
             <h1 id={idPrefix + "-title"} className="mt-1 truncate text-lg font-semibold tracking-tight sm:text-xl">
-              <Link to={"/clientes/" + order.owner_id} onClick={() => ref.current.close()}
-                className="text-teal-900 hover:underline">
-                {order.owner_name}
-              </Link>
+              {order.owner_id ? (
+                <Link to={"/clientes/" + order.owner_id} onClick={() => ref.current.close()}
+                  className="text-teal-900 hover:underline">
+                  {order.owner_name}
+                </Link>
+              ) : (
+                <span className="text-slate-900">{order.owner_name || "Consumidor final"}</span>
+              )}
               {order.pet_name && (
                 <span className="font-normal text-slate-600">
                   {" · "}

@@ -1,5 +1,6 @@
+import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
-import { ArrowUpRight, Check, Receipt, User, Wallet, X } from "lucide-react"
+import { ArrowUpRight, Check, Receipt, User, UserRoundX, Wallet, X } from "lucide-react"
 import {
   ars, formatDateTime, orderKindLabels, roundMoney,
 } from "../../data/billing"
@@ -19,43 +20,55 @@ export default function NewPaymentModal({
   const idPrefix = useId()
   useEffect(() => { ref.current.showModal() }, [])
 
-  // Contar operaciones con saldo por cliente para facilitar la selección
   const pendingCountByClient = useMemo(() => {
     const map = new Map()
     for (const o of orders) {
-      if (o.status !== "void" && Number(o.balance) > 0) {
+      if (o.owner_id && o.status !== "void" && Number(o.balance) > 0) {
         map.set(o.owner_id, (map.get(o.owner_id) || 0) + 1)
       }
     }
     return map
   }, [orders])
 
-  const defaultClientId = useMemo(() => {
-    const withBalance = clients.find(c => pendingCountByClient.has(c.id))
-    return withBalance?.id || clients[0]?.id || ""
-  }, [clients, pendingCountByClient])
-
-  const [ownerId, setOwnerId] = useState(defaultClientId)
-  const clientPendingOrders = useMemo(
-    () => orders.filter(o => o.owner_id === ownerId && o.status !== "void" && Number(o.balance) > 0),
-    [orders, ownerId]
+  const clientOptions = useMemo(
+    () => clients.map(c => {
+      const pending = pendingCountByClient.get(c.id) || 0
+      return {
+        id: c.id,
+        title: c.full_name,
+        detail: [
+          c.phone,
+          c.document ? `DNI ${c.document}` : "",
+          pending ? `${pending} ${pending === 1 ? "operación con saldo" : "operaciones con saldo"}` : "",
+        ].filter(Boolean).join(" · "),
+        keywords: [c.email, c.document, c.phone].filter(Boolean).join(" "),
+      }
+    }),
+    [clients, pendingCountByClient]
   )
 
-  const [orderId, setOrderId] = useState(() => {
-    const first = orders.find(o => o.owner_id === defaultClientId && o.status !== "void" && Number(o.balance) > 0)
-    return first?.id || ""
-  })
+  // Arranca siempre vacío sin preseleccionar ningún cliente
+  const [targetMode, setTargetMode] = useState("client") // "client" | "anonymous"
+  const [ownerId, setOwnerId] = useState("")
+  const [orderId, setOrderId] = useState("")
   const [closeOpenOrder, setCloseOpenOrder] = useState(true)
   const [issueInternalDoc, setIssueInternalDoc] = useState(true)
-  const [paymentRows, setPaymentRows] = useState(() => {
-    const first = orders.find(o => o.owner_id === defaultClientId && o.status !== "void" && Number(o.balance) > 0)
-    return [makePaymentRow("Efectivo", first ? String(first.balance) : "", "")]
-  })
+  const [paymentRows, setPaymentRows] = useState(() => [makePaymentRow("Efectivo", "", "")])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
-  const selectedClient = clients.find(c => c.id === ownerId) || null
-  const selectedOrder = clientPendingOrders.find(o => o.id === orderId) || null
+  const isAnonymous = targetMode === "anonymous"
+  const selectedClient = !isAnonymous && ownerId ? clients.find(c => c.id === ownerId) || null : null
+
+  const pendingOrdersForTarget = useMemo(() => {
+    if (isAnonymous) {
+      return orders.filter(o => !o.owner_id && o.status !== "void" && Number(o.balance) > 0)
+    }
+    if (!ownerId) return []
+    return orders.filter(o => o.owner_id === ownerId && o.status !== "void" && Number(o.balance) > 0)
+  }, [orders, isAnonymous, ownerId])
+
+  const selectedOrder = pendingOrdersForTarget.find(o => o.id === orderId) || null
   const freeAmount = !selectedOrder
   const targetBalance = selectedOrder ? Number(selectedOrder.balance) : 0
 
@@ -64,9 +77,22 @@ export default function NewPaymentModal({
     [paymentRows, targetBalance, freeAmount]
   )
 
+  function switchMode(nextMode) {
+    setTargetMode(nextMode)
+    setOwnerId("")
+    setOrderId("")
+    setError("")
+    setPaymentRows([makePaymentRow("Efectivo", "", "")])
+  }
+
   function handleClientChange(nextOwnerId) {
     setOwnerId(nextOwnerId)
+    setOrderId("")
     setError("")
+    if (!nextOwnerId) {
+      setPaymentRows([makePaymentRow("Efectivo", "", "")])
+      return
+    }
     const nextOrders = orders.filter(
       o => o.owner_id === nextOwnerId && o.status !== "void" && Number(o.balance) > 0
     )
@@ -78,14 +104,14 @@ export default function NewPaymentModal({
   function handleOrderPick(nextOrderId) {
     setOrderId(nextOrderId)
     setError("")
-    const found = clientPendingOrders.find(o => o.id === nextOrderId) || null
+    const found = pendingOrdersForTarget.find(o => o.id === nextOrderId) || null
     setPaymentRows([makePaymentRow("Efectivo", found ? String(found.balance) : "", "")])
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!ownerId) {
-      setError("Seleccioná un cliente.")
+    if (!isAnonymous && !ownerId) {
+      setError("Buscá y seleccioná un cliente, o elegí Consumidor final.")
       return
     }
     if (!plannedPayments.length) {
@@ -106,12 +132,12 @@ export default function NewPaymentModal({
           close: shouldClose,
           payments: plannedPayments,
           issue_internal_document: Boolean(shouldClose && issueInternalDoc),
-          recipient: selectedClient?.full_name || selectedOrder.owner_name,
+          recipient: selectedClient?.full_name || selectedOrder.owner_name || "Consumidor final",
         })
       } else {
         for (const p of plannedPayments) {
           await onCreatePayment({
-            owner_id: ownerId,
+            owner_id: isAnonymous ? null : ownerId,
             amount: p.amount,
             method: p.method,
             reference: p.reference,
@@ -128,6 +154,7 @@ export default function NewPaymentModal({
   }
 
   const isClosingOpenComanda = Boolean(selectedOrder?.status === "open" && closeOpenOrder)
+  const readyToPickOrder = isAnonymous || Boolean(ownerId)
 
   return (
     <dialog
@@ -145,7 +172,7 @@ export default function NewPaymentModal({
               Registrar cobro
             </h1>
             <p className="text-xs text-slate-600">
-              Cobrá una comanda o venta pendiente en uno o varios medios de pago, o registrá un saldo a favor del cliente.
+              Buscá un cliente para cobrar una venta pendiente o adelanto, o registrá un cobro directo a Consumidor final.
             </p>
           </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
@@ -156,104 +183,129 @@ export default function NewPaymentModal({
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + OPERACIÓN + MEDIOS DE PAGO */}
             <div className="min-w-0 space-y-5">
-              {/* Cliente y destino */}
+              {/* Cliente / Consumidor final */}
               <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
-                <div>
-                  <label htmlFor={idPrefix + "-client"} className="flex items-center gap-1.5 font-semibold text-slate-900">
-                    <User size={15} className="text-teal-700"/>Cliente
-                  </label>
-                  <select
-                    id={idPrefix + "-client"}
-                    required
-                    autoFocus
-                    className="field mt-1.5"
-                    value={ownerId}
-                    onChange={e => handleClientChange(e.target.value)}>
-                    {clients.map(c => {
-                      const pending = pendingCountByClient.get(c.id) || 0
-                      return (
-                        <option key={c.id} value={c.id}>
-                          {c.full_name} · {c.phone}{pending ? ` (${pending} con saldo)` : ""}
-                        </option>
-                      )
-                    })}
-                  </select>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">¿A quién le cobrás?</span>
+                  <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
+                    <button
+                      type="button"
+                      aria-pressed={!isAnonymous}
+                      onClick={() => switchMode("client")}
+                      className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                      <User size={13}/>Cliente registrado
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isAnonymous}
+                      onClick={() => switchMode("anonymous")}
+                      className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                      <UserRoundX size={13}/>Consumidor final
+                    </button>
+                  </div>
                 </div>
 
-                <fieldset className="space-y-2">
-                  <legend className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Aplicar cobro a
-                  </legend>
-                  <div className="grid gap-2">
-                    {clientPendingOrders.map(o => {
-                      const active = orderId === o.id
-                      const [kLabel] = orderKindLabels[o.kind] || [o.kind]
-                      return (
-                        <label
-                          key={o.id}
-                          className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
-                            active
-                              ? "border-teal-500 bg-teal-50/60 ring-1 ring-teal-500/20"
-                              : "border-slate-200 bg-white hover:bg-slate-50"
-                          }`}>
-                          <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                            <input
-                              type="radio"
-                              name="target_order"
-                              checked={active}
-                              onChange={() => handleOrderPick(o.id)}
-                              className="mt-1 size-4 shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                <span className={`rounded-full px-2 py-0.5 font-semibold ${
-                                  o.status === "closed"
-                                    ? "bg-teal-100 text-teal-900"
-                                    : "bg-amber-100 text-amber-900"
-                                }`}>
-                                  {o.status === "closed" ? "Venta" : "Comanda abierta"}
-                                </span>
-                                <span className="font-semibold text-slate-900">{kLabel}</span>
-                                {o.pet_name && <span className="text-slate-600">· {o.pet_name}</span>}
-                                <span className="text-slate-500">· {formatDateTime(o.closed_at || o.created_at)}</span>
-                              </div>
-                              <p className="mt-1 truncate text-xs text-slate-600">
-                                {o.lines.length
-                                  ? o.lines.map(l => `${Number(l.quantity)}× ${l.description}`).join(" · ")
-                                  : "Sin ítems cargados"}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-[11px] text-slate-500">Saldo pendiente</p>
-                            <strong className="text-sm tabular-nums text-slate-950">{ars(o.balance)}</strong>
-                          </div>
-                        </label>
-                      )
-                    })}
+                {!isAnonymous ? (
+                  <SearchPicker
+                    id={idPrefix + "-client"}
+                    label="Cliente"
+                    placeholder="Buscar cliente por nombre, teléfono o DNI…"
+                    options={clientOptions}
+                    value={ownerId}
+                    onChange={handleClientChange}
+                  />
+                ) : (
+                  <p className="rounded-xl border bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                    Cobro de mostrador como <strong>Consumidor final</strong> sin ficha de cliente.
+                  </p>
+                )}
 
-                    <label
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-xs transition-colors ${
-                        !orderId
-                          ? "border-teal-500 bg-teal-50/60 ring-1 ring-teal-500/20"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
-                      }`}>
-                      <input
-                        type="radio"
-                        name="target_order"
-                        checked={!orderId}
-                        onChange={() => handleOrderPick("")}
-                        className="size-4 shrink-0"
-                      />
-                      <div>
-                        <p className="font-semibold text-slate-900">Dejar como saldo a favor del cliente</p>
-                        <p className="text-[11px] text-slate-600">
-                          Adelanto sin asociar todavía a una venta; después podés aplicarlo desde cualquier comanda o venta.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-                </fieldset>
+                {readyToPickOrder ? (
+                  <fieldset className="space-y-2 border-t pt-3">
+                    <legend className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Aplicar cobro a
+                    </legend>
+                    <div className="grid gap-2">
+                      {pendingOrdersForTarget.map(o => {
+                        const active = orderId === o.id
+                        const [kLabel] = orderKindLabels[o.kind] || [o.kind]
+                        return (
+                          <label
+                            key={o.id}
+                            className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
+                              active
+                                ? "border-teal-500 bg-teal-50/60 ring-1 ring-teal-500/20"
+                                : "border-slate-200 bg-white hover:bg-slate-50"
+                            }`}>
+                            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                              <input
+                                type="radio"
+                                name="target_order"
+                                checked={active}
+                                onChange={() => handleOrderPick(o.id)}
+                                className="mt-1 size-4 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span className={`rounded-full px-2 py-0.5 font-semibold ${
+                                    o.status === "closed"
+                                      ? "bg-teal-100 text-teal-900"
+                                      : "bg-amber-100 text-amber-900"
+                                  }`}>
+                                    {o.status === "closed" ? "Venta" : "Comanda abierta"}
+                                  </span>
+                                  <span className="font-semibold text-slate-900">{kLabel}</span>
+                                  {o.pet_name && <span className="text-slate-600">· {o.pet_name}</span>}
+                                  <span className="text-slate-500">· {formatDateTime(o.closed_at || o.created_at)}</span>
+                                </div>
+                                <p className="mt-1 truncate text-xs text-slate-600">
+                                  {o.lines.length
+                                    ? o.lines.map(l => `${Number(l.quantity)}× ${l.description}`).join(" · ")
+                                    : "Sin ítems cargados"}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-[11px] text-slate-500">Saldo pendiente</p>
+                              <strong className="text-sm tabular-nums text-slate-950">{ars(o.balance)}</strong>
+                            </div>
+                          </label>
+                        )
+                      })}
+
+                      <label
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-xs transition-colors ${
+                          !orderId
+                            ? "border-teal-500 bg-teal-50/60 ring-1 ring-teal-500/20"
+                            : "border-slate-200 bg-white hover:bg-slate-50"
+                        }`}>
+                        <input
+                          type="radio"
+                          name="target_order"
+                          checked={!orderId}
+                          onChange={() => handleOrderPick("")}
+                          className="size-4 shrink-0"
+                        />
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            {isAnonymous
+                              ? "Cobro directo sin venta asociada"
+                              : "Dejar como saldo a favor del cliente"}
+                          </p>
+                          <p className="text-[11px] text-slate-600">
+                            {isAnonymous
+                              ? "Ingresa directo a la caja diaria como Consumidor final."
+                              : "Adelanto sin asociar todavía a una venta; después podés aplicarlo desde cualquier comanda o venta."}
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+                  </fieldset>
+                ) : (
+                  <p className="rounded-xl border border-dashed bg-slate-50/70 px-4 py-3 text-xs text-slate-600">
+                    Buscá un cliente arriba para ver si tiene comandas o ventas con saldo pendiente, o cambiá a <strong>Consumidor final</strong> para un cobro rápido de mostrador.
+                  </p>
+                )}
               </section>
 
               {/* Medios de pago múltiples */}
@@ -273,7 +325,7 @@ export default function NewPaymentModal({
                   balance={targetBalance}
                   freeAmount={freeAmount}
                   idPrefix={idPrefix + "-split"}
-                  disabled={busy}
+                  disabled={busy || !readyToPickOrder}
                 />
               </section>
             </div>
@@ -295,7 +347,11 @@ export default function NewPaymentModal({
                 )}
               </div>
 
-              {selectedOrder ? (
+              {!readyToPickOrder ? (
+                <p className="rounded-xl border border-dashed bg-slate-50 p-4 text-xs text-slate-600">
+                  Seleccioná un cliente o elegí <strong>Consumidor final</strong> para ver el resumen del cobro.
+                </p>
+              ) : selectedOrder ? (
                 <div className="space-y-3">
                   <div className="rounded-xl border bg-slate-50 p-3 text-xs">
                     <p className="flex items-center gap-1.5 font-semibold text-slate-900">
@@ -375,9 +431,13 @@ export default function NewPaymentModal({
               ) : (
                 <div className="space-y-3">
                   <div className="rounded-xl border bg-slate-50 p-3 text-xs text-slate-700">
-                    <p className="font-semibold text-slate-900">{selectedClient?.full_name || "Cliente"}</p>
+                    <p className="font-semibold text-slate-900">
+                      {isAnonymous ? "Consumidor final" : selectedClient?.full_name}
+                    </p>
                     <p className="mt-0.5 text-slate-600">
-                      Se registrará como <strong>saldo a favor</strong> disponible para imputar más adelante.
+                      {isAnonymous
+                        ? "Se registrará como cobro directo de mostrador en caja diaria."
+                        : "Se registrará como saldo a favor disponible para imputar más adelante."}
                     </p>
                   </div>
                   <div className="flex items-baseline justify-between border-t pt-2.5">
@@ -401,7 +461,7 @@ export default function NewPaymentModal({
 
               <button
                 type="submit"
-                disabled={busy || !ownerId || !plannedPayments.length || overpaid}
+                disabled={busy || !readyToPickOrder || !plannedPayments.length || overpaid}
                 className="primary w-full justify-center py-2.5 text-sm font-semibold disabled:opacity-50">
                 <Check size={16}/>
                 {busy

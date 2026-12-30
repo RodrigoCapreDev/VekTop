@@ -30,9 +30,13 @@ export default function PaymentDetailModal({
   const allocations = payment.allocations || []
   const activeAllocations = allocations.filter(a => !a.reversed_at)
 
-  // Órdenes pendientes del mismo cliente (para aplicar saldo disponible directo desde acá)
+  // Órdenes pendientes del mismo cliente (o sin cliente si el cobro es de Consumidor final)
   const pendingClientOrders = available > 0 && payment.kind === "payment"
-    ? orders.filter(o => o.owner_id === payment.owner_id && o.status !== "void" && Number(o.balance) > 0)
+    ? orders.filter(o =>
+        (payment.owner_id ? o.owner_id === payment.owner_id : !o.owner_id) &&
+        o.status !== "void" &&
+        Number(o.balance) > 0
+      )
     : []
 
   async function handleQuickAllocate(orderId) {
@@ -78,12 +82,16 @@ export default function PaymentDetailModal({
               )}
             </div>
             <h1 id={idPrefix + "-title"} className="mt-1 truncate text-lg font-semibold tracking-tight text-slate-900">
-              <Link
-                to={"/clientes/" + payment.owner_id}
-                onClick={() => ref.current.close()}
-                className="text-teal-900 hover:underline">
-                {payment.owner_name}
-              </Link>
+              {payment.owner_id ? (
+                <Link
+                  to={"/clientes/" + payment.owner_id}
+                  onClick={() => ref.current.close()}
+                  className="text-teal-900 hover:underline">
+                  {payment.owner_name}
+                </Link>
+              ) : (
+                <span>{payment.owner_name || "Consumidor final"}</span>
+              )}
               <span className="ml-2 font-bold tabular-nums text-emerald-800">{ars(payment.amount)}</span>
             </h1>
             <p className="text-xs text-slate-600">

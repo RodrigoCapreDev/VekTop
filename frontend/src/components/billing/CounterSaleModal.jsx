@@ -1,5 +1,6 @@
+import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
-import { Check, Percent, Plus, ShoppingBag, Tag, Trash2, Wallet, X } from "lucide-react"
+import { Check, Percent, Plus, ShoppingBag, Tag, Trash2, User, UserRoundX, Wallet, X } from "lucide-react"
 import {
   ars, computeDiscountPreview, formatDiscountRule, itemKindLabels, roundMoney,
 } from "../../data/billing"
@@ -22,16 +23,15 @@ export default function CounterSaleModal({
   const discountItems = useMemo(() => items.filter(i => i.kind === "discount"), [items])
   const itemsById = useMemo(() => new Map(items.map(i => [i.id, i])), [items])
 
-  const [ownerId, setOwnerId] = useState(lockedClient?.id || clients[0]?.id || "")
-  const [lines, setLines] = useState(() => {
-    const firstProduct = regularItems.find(i => i.kind === "product") || regularItems[0]
-    return [{
-      item_id: firstProduct?.id || "",
-      description: firstProduct?.name || "",
-      quantity: "1",
-      unit_price: firstProduct ? String(firstProduct.current_price) : "",
-    }]
-  })
+  const [clientMode, setClientMode] = useState(lockedClient ? "registered" : "anonymous")
+  const [ownerId, setOwnerId] = useState(lockedClient?.id || "")
+  const [recipientName, setRecipientName] = useState("")
+  const [lines, setLines] = useState(() => [{
+    item_id: "",
+    description: "",
+    quantity: "1",
+    unit_price: "",
+  }])
   const [discounts, setDiscounts] = useState([])
   const [selectedDiscountId, setSelectedDiscountId] = useState("")
 
@@ -40,6 +40,9 @@ export default function CounterSaleModal({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
+  const selectedClient = lockedClient || (ownerId ? clients.find(c => c.id === ownerId) : null)
+  const isAnonymous = !lockedClient && clientMode === "anonymous"
+
   const subtotalBeforeDiscounts = useMemo(() => {
     return lines.reduce((sum, l) => {
       const sub = roundMoney(Number(l.quantity || 0) * Number(l.unit_price || 0))
@@ -47,7 +50,6 @@ export default function CounterSaleModal({
     }, 0)
   }, [lines])
 
-  // Recalcular montos de descuentos porcentuales dinámicamente cuando cambian las líneas
   const resolvedDiscounts = useMemo(() => {
     return discounts.map(d => {
       const item = itemsById.get(d.item_id)
@@ -88,18 +90,17 @@ export default function CounterSaleModal({
     setLines(rows => rows.map((row, i) => i === index ? {
       ...row,
       item_id: itemId,
-      description: found ? found.name : row.description,
-      unit_price: found ? String(found.current_price) : row.unit_price,
+      description: found ? found.name : "",
+      unit_price: found ? String(found.current_price) : "",
     } : row))
   }
 
   function addRow() {
-    const fallback = regularItems.find(i => i.kind === "product") || regularItems[0]
     setLines(rows => [...rows, {
-      item_id: fallback?.id || "",
-      description: fallback?.name || "",
+      item_id: "",
+      description: "",
       quantity: "1",
-      unit_price: fallback ? String(fallback.current_price) : "",
+      unit_price: "",
     }])
   }
 
@@ -124,8 +125,8 @@ export default function CounterSaleModal({
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!ownerId) {
-      setError("Seleccioná un cliente.")
+    if (!isAnonymous && !ownerId) {
+      setError("Buscá y seleccioná un cliente, o elegí Consumidor final (sin cliente).")
       return
     }
     const validLines = lines.filter(l => l.item_id && Number(l.quantity) > 0 && l.unit_price !== "")
@@ -163,7 +164,8 @@ export default function CounterSaleModal({
       ]
 
       const body = {
-        owner_id: ownerId,
+        owner_id: isAnonymous ? null : ownerId,
+        recipient: isAnonymous ? recipientName.trim() : "",
         lines: payloadLines,
         close: collectNow,
         issue_internal_document: collectNow && issueDoc,
@@ -180,6 +182,16 @@ export default function CounterSaleModal({
     }
   }
 
+  const clientOptions = useMemo(
+    () => clients.map(c => ({
+      id: c.id,
+      title: c.full_name,
+      detail: [c.phone, c.document ? `DNI ${c.document}` : "", c.pets_count === 0 ? "Mostrador" : ""].filter(Boolean).join(" · "),
+      keywords: [c.email, c.document, c.phone].filter(Boolean).join(" "),
+    })),
+    [clients]
+  )
+
   return (
     <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
       className="m-auto max-h-none w-[min(96vw,1100px)] max-w-none overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
@@ -193,7 +205,7 @@ export default function CounterSaleModal({
               Nueva venta de mostrador
             </h1>
             <p className="text-xs text-slate-600">
-              Farmacia, alimentos o servicios directos, con descuentos y cobro en uno o varios medios de pago.
+              Vendé rápido a Consumidor final sin registrar cliente, o asociá la compra a un cliente existente.
             </p>
           </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
@@ -204,7 +216,7 @@ export default function CounterSaleModal({
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + ÍTEMS + DESCUENTOS + MEDIOS DE PAGO */}
             <div className="min-w-0 space-y-5">
-              <div className="rounded-2xl border bg-white p-4 shadow-2xs">
+              <div className="space-y-3 rounded-2xl border bg-white p-4 shadow-2xs">
                 {lockedClient ? (
                   <div className="text-xs text-slate-700">
                     <span className="font-medium text-slate-500">Cliente:</span>{" "}
@@ -213,17 +225,51 @@ export default function CounterSaleModal({
                     {lockedClient.document && <span className="text-slate-500"> · DNI {lockedClient.document}</span>}
                   </div>
                 ) : (
-                  <div>
-                    <label htmlFor={idPrefix + "-client"} className="block font-medium">Cliente</label>
-                    <select id={idPrefix + "-client"} required autoFocus className="field"
-                      value={ownerId} onChange={e => setOwnerId(e.target.value)}>
-                      {clients.map(c => (
-                        <option key={c.id} value={c.id}>
-                          {c.full_name} · {c.phone}{c.pets_count === 0 ? " (Mostrador)" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">Cliente</span>
+                      <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
+                        <button
+                          type="button"
+                          aria-pressed={isAnonymous}
+                          onClick={() => { setClientMode("anonymous"); setOwnerId(""); setError("") }}
+                          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                          <UserRoundX size={13}/>Consumidor final (sin cliente)
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={!isAnonymous}
+                          onClick={() => { setClientMode("registered"); setError("") }}
+                          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                          <User size={13}/>Asociar a cliente
+                        </button>
+                      </div>
+                    </div>
+
+                    {isAnonymous ? (
+                      <div className="grid gap-2 sm:grid-cols-[1fr_240px] sm:items-center">
+                        <p className="text-xs text-slate-600">
+                          Venta rápida de mostrador como <strong>Consumidor final</strong>, sin crear ficha en Clientes.
+                        </p>
+                        <input
+                          aria-label="Nombre para comprobante (opcional)"
+                          className="field py-1.5 text-xs"
+                          value={recipientName}
+                          onChange={e => setRecipientName(e.target.value)}
+                          placeholder="Nombre en comprobante (opcional)"
+                        />
+                      </div>
+                    ) : (
+                      <SearchPicker
+                        id={idPrefix + "-client"}
+                        label="Cliente"
+                        placeholder="Buscar cliente por nombre, teléfono o DNI…"
+                        options={clientOptions}
+                        value={ownerId}
+                        onChange={id => { setOwnerId(id); setError("") }}
+                      />
+                    )}
+                  </>
                 )}
               </div>
 
@@ -254,7 +300,7 @@ export default function CounterSaleModal({
                           </label>
                           <select id={`${idPrefix}-item-${idx}`} required className="field py-1.5 text-xs"
                             value={line.item_id} onChange={e => pickItem(idx, e.target.value)}>
-                            <option value="">Seleccionar…</option>
+                            <option value="">Seleccionar producto o servicio…</option>
                             {regularItems.map(it => (
                               <option key={it.id} value={it.id}>
                                 {it.name} ({itemKindLabels[it.kind]?.[0] || it.kind} · {it.code}) · {ars(it.current_price)}
@@ -272,6 +318,7 @@ export default function CounterSaleModal({
                           <label htmlFor={`${idPrefix}-price-${idx}`} className="block text-[11px] font-medium text-slate-600">Precio unit.</label>
                           <input id={`${idPrefix}-price-${idx}`} required type="number" step="0.01" min="0"
                             className="field py-1.5 text-xs tabular-nums" value={line.unit_price}
+                            placeholder="0"
                             onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, unit_price: e.target.value } : r))}/>
                         </div>
                         <div className="flex items-center justify-between gap-2 sm:justify-end">
@@ -384,9 +431,18 @@ export default function CounterSaleModal({
 
             {/* COLUMNA DERECHA: RESUMEN Y CONFIRMACIÓN */}
             <aside className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5 lg:sticky lg:top-0">
-              <h2 className="text-base font-semibold text-slate-900">
-                Resumen de la {collectNow ? "venta" : "comanda"}
-              </h2>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Resumen de la {collectNow ? "venta" : "comanda"}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {isAnonymous
+                    ? (recipientName.trim() ? `Consumidor final · ${recipientName.trim()}` : "Consumidor final (sin cliente)")
+                    : selectedClient
+                      ? selectedClient.full_name
+                      : "Seleccioná un cliente a la izquierda"}
+                </p>
+              </div>
               <dl className="space-y-2 text-sm">
                 <div className="flex items-center justify-between text-slate-600">
                   <dt>Subtotal ítems</dt>
@@ -420,7 +476,7 @@ export default function CounterSaleModal({
 
               <button
                 type="submit"
-                disabled={busy || !regularItems.length || !ownerId || (collectNow && overpaid)}
+                disabled={busy || !regularItems.length || (!isAnonymous && !ownerId) || total <= 0 || (collectNow && overpaid)}
                 className="primary w-full justify-center py-2.5 text-sm font-semibold disabled:opacity-50">
                 <Check size={16}/>
                 {busy
