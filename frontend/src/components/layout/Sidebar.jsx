@@ -29,7 +29,7 @@ export default function Sidebar({ close, mine, account }) {
             ["/quirofano", Activity, "Quirófano"],
           ]
         : [
-            ["/turnos", CalendarDays, "Turnos generales"],
+            ["/turnos", CalendarDays, "Agenda"],
             ["/quirofano", Activity, "Quirófano"],
             ["/horarios", CalendarClock, "Horarios y consultorios"],
             ["/tv", Monitor, "Sala de espera"],

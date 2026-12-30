@@ -1,8 +1,11 @@
 import React, { useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
-import { ChevronLeft, ChevronRight, Clock3, Plus, X } from "lucide-react"
+import { Clock3, List, Plus, X } from "lucide-react"
+import MetricValue from "../components/MetricValue"
+import ScheduleNavigation from "../components/ScheduleNavigation"
 import { formatDay, localDay, shift } from "../data/mockData"
 import { shiftsForDay, overlaps } from "../data/shifts"
+import AppointmentList from "../components/appointments/AppointmentList"
 import AppointmentCard from "../components/appointments/AppointmentCard"
 import AppointmentModal from "../components/appointments/AppointmentModal"
 
@@ -11,11 +14,11 @@ function initialsOf(name) {
   return words.slice(0, 2).map(w => w[0] || "").join("").toUpperCase()
 }
 
-function ColumnHeader({ column, week }) {
+function ColumnHeader({ column, week, pending }) {
   const dialog = useRef(null)
   const { title, subtitle, data, slots } = column
   return (
-    <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-l bg-slate-50 px-3 py-2.5">
+    <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-l bg-slate-50 px-2 py-1.5">
       {!week && (
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
           {initialsOf(title)}
@@ -26,7 +29,7 @@ function ColumnHeader({ column, week }) {
         {subtitle && <span className="block truncate text-xs text-teal-700">{subtitle}</span>}
       </div>
       <span className="rounded-full border bg-white px-2 py-0.5 text-xs font-medium text-slate-600"
-        aria-label={data.length + " turnos"}>{data.length}</span>
+        aria-label={pending ? undefined : data.length + " turnos"}><MetricValue pending={pending} value={data.length}/></span>
       <button type="button" aria-label={"Ver horarios de " + title} title="Horarios y consultorios"
         className="rounded-md p-1.5 text-slate-500 hover:bg-teal-100 hover:text-teal-800"
         onClick={() => dialog.current.showModal()}>
@@ -64,9 +67,11 @@ function ColumnHeader({ column, week }) {
 }
 
 export default function AgendaPage({
+  pending,
   account, vets, shifts, patients, items, day, setDay, week, setWeek, save,
 }) {
   const { mine, toggle } = useOutletContext()
+  const [listView, setListView] = useState(false)
   const [filter, setFilter] = useState("")
   const [editing, edit] = useState(null)
 
@@ -112,7 +117,7 @@ export default function AgendaPage({
   return <>
     <div className="flex flex-wrap items-center gap-3">
       {toggle}
-      <h1 className="text-2xl font-semibold tracking-tight">{mine ? "Mis turnos" : "Turnos"}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{mine ? "Mis turnos" : "Agenda"}</h1>
       <span className="text-sm text-slate-600 first-letter:uppercase">
         {formatDay(day)}{week && " – " + formatDay(days[6], true)}
       </span>
@@ -124,21 +129,12 @@ export default function AgendaPage({
       )}
     </div>
 
-    <div className="my-4 flex flex-wrap items-center gap-2">
-      <button type="button" className="secondary" onClick={() => setDay(localDay())}>Hoy</button>
-      {[-1, 1].map(n => (
-        <button key={n} type="button" aria-label={n < 0 ? "Anterior" : "Siguiente"} className="secondary"
-          onClick={() => setDay(shift(day, n * days.length))}>
-          {n < 0 ? <ChevronLeft size={16}/> : <ChevronRight size={16}/>}
-        </button>
-      ))}
-      <div className="flex rounded-md bg-slate-100 p-1">
-        {["Día", "Semana"].map((title, i) => (
-          <button key={title} type="button" aria-pressed={week === !!i}
-            className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-            onClick={() => setWeek(!!i)}>{title}</button>
-        ))}
-      </div>
+    <div className="my-2.5 flex flex-wrap items-center gap-2">
+      <ScheduleNavigation day={day} setDay={setDay} week={week} setWeek={setWeek}/>
+      <button type="button" className="secondary aria-pressed:bg-teal-50 aria-pressed:text-teal-800"
+        aria-pressed={listView} onClick={() => setListView(!listView)}>
+        <List size={16}/>Lista
+      </button>
       {mine ? (
         <div className="sm:ml-auto sm:text-right">
           <p className="text-sm font-medium text-teal-800">{currentVet?.full_name || account.user}</p>
@@ -159,12 +155,12 @@ export default function AgendaPage({
       )}
     </div>
 
-    <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className="mb-2.5 grid grid-cols-2 gap-2 md:grid-cols-4">
       {metrics.map(([key, title, color]) => (
-        <div key={title} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-slate-600">
+        <div key={title} className="flex items-center gap-2 rounded-lg border px-3 py-1 text-xs text-slate-600">
           <span className={"size-2 rounded-full " + color}/>{title}
           <strong className="ml-auto text-lg text-slate-900">
-            {list.filter(a => (!key && a.status !== "cancelled") || a.status === key).length}
+            <MetricValue pending={pending} value={list.filter(a => (!key && a.status !== "cancelled") || a.status === key).length}/>
           </strong>
         </div>
       ))}
@@ -180,21 +176,23 @@ export default function AgendaPage({
       </div>
     ) : null}
 
-    {!!columns.length && (
-      <div className="min-h-80 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de turnos">
-        <div className="grid" style={{ gridTemplateColumns: "60px repeat(" + columns.length + ", minmax(248px, 1fr))" }}>
+    {listView && <AppointmentList days={days} list={list} pending={pending} onSelect={edit}/>}
+
+    {!listView && !!columns.length && (
+      <div className="min-h-48 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de turnos">
+        <div className="grid" style={{ gridTemplateColumns: "52px repeat(" + columns.length + ", minmax(188px, 1fr))" }}>
           <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
-          {columns.map(c => <ColumnHeader key={c.key} column={c} week={week}/>)}
+          {columns.map(c => <ColumnHeader key={c.key} column={c} week={week} pending={pending}/>)}
           {Array.from({ length: finalHour - firstHour }, (_, i) => String(i + firstHour).padStart(2, "0")).map(hour => (
             <React.Fragment key={hour}>
               <div className="sticky left-0 z-[1] border-b bg-white p-2 text-xs tabular-nums text-slate-600">{hour}:00</div>
               {columns.map(c => (
-                <div key={c.key} className="min-h-24 space-y-2 border-b border-l p-2">
+                <div key={c.key} className="min-h-10 space-y-1 border-b border-l p-1">
                   {!c.slots.some(r => overlaps(
                     { start: r.start_local, end: r.end_local },
                     { start: hour + ":00", end: String(+hour + 1).padStart(2, "0") + ":00" }
                   )) && (
-                    <p className="rounded bg-slate-50 p-3 text-center text-xs text-slate-500">Sin atención</p>
+                    <p className="rounded bg-slate-50 py-1.5 text-center text-xs text-slate-500">Sin atención</p>
                   )}
                   {c.data.filter(a => a.start.startsWith(hour)).map(a => (
                     <div key={a.id}>
@@ -204,7 +202,7 @@ export default function AgendaPage({
                           {a.vetSpecialty && <p className="text-[11px] text-teal-700">{a.vetSpecialty}</p>}
                         </div>
                       )}
-                      <AppointmentCard item={a} onSelect={() => edit(a)}/>
+                      <AppointmentCard dense item={a} onSelect={() => edit(a)}/>
                     </div>
                   ))}
                 </div>

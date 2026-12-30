@@ -1,3 +1,4 @@
+import LoadingState from "../components/LoadingState"
 import NewPatientPage from "./NewPatientPage"
 import React, { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
@@ -150,7 +151,7 @@ export default function PatientDirectory({ account }) {
       setApptRefresh(n => n + 1)
     }}>Reintentar</button>
   </div>
-  if (!directory) return <p role="status" className="text-sm text-slate-600">Cargando pacientes…</p>
+  if (!directory) return <LoadingState layout={id ? "detail" : "list"}>Cargando pacientes…</LoadingState>
   if (id === "nuevo") return <NewPatientPage owners={directory.owners} update={update}/>
   return id
     ? <PatientPage

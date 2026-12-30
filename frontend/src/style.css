@@ -158,3 +158,99 @@
     select.field:not([multiple]) { appearance: auto; background-image: none; }
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .metric-value {
+    animation: reveal-metric 320ms ease-out;
+  }
+  @keyframes reveal-metric {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .page-skeleton {
+    animation: reveal-skeleton 180ms ease-out 100ms backwards;
+  }
+  @keyframes reveal-skeleton {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+.field.date-trigger {
+  @apply flex items-center gap-2 px-2.5 text-left tabular-nums;
+}
+.date-panel {
+  @apply fixed m-0 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-xl;
+  inset: auto;
+  width: min(19rem, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+}
+.date-panel button:not(.primary) {
+  @apply flex min-h-9 min-w-0 items-center justify-center rounded-lg px-1 transition-colors hover:bg-teal-50 hover:text-teal-800 disabled:cursor-not-allowed disabled:text-slate-300;
+}
+.date-panel button[aria-current="date"] {
+  @apply font-semibold ring-1 ring-inset ring-teal-500;
+}
+.date-panel button[aria-pressed="true"]:not(.primary) {
+  @apply bg-teal-700 font-semibold text-white;
+}
+dialog select.field option {
+  @apply bg-white text-slate-800;
+}
+@supports (appearance: base-select) {
+  dialog select.field:not([multiple]), dialog select.field:not([multiple])::picker(select) {
+    appearance: base-select;
+  }
+  dialog select.field:not([multiple])::picker-icon { display: none; }
+  dialog select.field::picker(select) {
+    @apply my-1 max-h-64 overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-lg;
+    max-width: min(32rem, 95vw);
+  }
+  dialog select.field option {
+    @apply min-h-9 cursor-pointer gap-2 rounded-lg px-3 py-2 text-sm whitespace-normal hover:bg-slate-50 focus:bg-slate-100 disabled:text-slate-400;
+  }
+  dialog select.field option:checked {
+    @apply bg-teal-50 font-medium text-teal-800;
+  }
+  dialog select.field option::checkmark { order: 1; margin-left: auto; }
+}
+
+.appointment-list { container-type: inline-size; }
+.appointment-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 7rem 1rem;
+  align-items: center;
+  gap: .75rem;
+  padding: .8rem 1rem;
+}
+.visit-head { padding-block: .6rem; }
+.animal-icon { display: flex; }
+
+@container (40rem <= width < 50rem) {
+  .appointment-row {
+    grid-template-columns: 3.5rem minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)) 6.75rem;
+    gap: .5rem;
+    padding-inline: .75rem;
+  }
+  .visit-arrow, .animal-icon { display: none; }
+}
+@container (width < 40rem) {
+  .appointment-row {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    gap: .25rem .5rem;
+    padding: .65rem .75rem;
+  }
+  .visit-head, .visit-arrow, .visit-vet > span:last-child { display: none; }
+  .visit-status { grid-area: 1 / 3; }
+  .visit-reason, .visit-vet { grid-column: 2 / -1; }
+  .visit-vet { font-size: .8125rem; }
+}
+@container (width < 28rem) {
+  .animal-icon { display: none; }
+  .visit-status { padding-inline: .4rem; }
+  .appointment-row { grid-template-columns: 3rem minmax(0, 1fr) auto; }
+}
+@container (width < 19rem) {
+  .appointment-row { grid-template-columns: 3.25rem minmax(0, 1fr); }
+  .visit-status { grid-area: 4 / 2; }
+}

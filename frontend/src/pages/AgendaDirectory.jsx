@@ -1,3 +1,4 @@
+import LoadingState from "../components/LoadingState"
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
 import { localDay, shift } from "../data/mockData"
@@ -7,6 +8,7 @@ import AgendaPage from "./AgendaPage"
 export default function AgendaDirectory({ account }) {
   const [day, setDay] = useState(localDay)
   const [week, setWeek] = useState(false)
+  const [loadedRange, setLoadedRange] = useState(null)
   const [resources, setResources] = useState(null)
   const [items, setItems] = useState([])
   const [error, setError] = useState("")
@@ -39,7 +41,9 @@ export default function AgendaDirectory({ account }) {
       params.set("veterinarian_id", account.veterinarian_id)
     }
     api("appointments?" + params.toString()).then(rows => {
-      if (active) setItems(rows.map(normalizeAppointment))
+      if (!active) return
+      setItems(rows.map(normalizeAppointment))
+      setLoadedRange({ day, week })
     }).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [resources, day, week, refresh, account.role, account.veterinarian_id])
@@ -72,10 +76,11 @@ export default function AgendaDirectory({ account }) {
       }}>Reintentar</button>
     </div>
   )
-  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando turnos…</p>
+  if (!resources || !loadedRange) return <LoadingState layout="calendar">Cargando agenda…</LoadingState>
 
   return (
     <AgendaPage
+      pending={loadedRange.day !== day || loadedRange.week !== week}
       account={account}
       vets={resources.vets}
       shifts={resources.shifts}

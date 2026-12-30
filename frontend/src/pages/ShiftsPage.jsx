@@ -1,3 +1,4 @@
+import DateTimeField from "../components/DateTimeField"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { Plus, Trash2, Check, Clock3, Pencil, X } from "lucide-react"
@@ -243,12 +244,12 @@ export default function ShiftsPage({
               </div>
               <div>
                 <label htmlFor={"start-" + rowKey} className="block font-medium">Desde</label>
-                <input id={"start-" + rowKey} className="field" type="time" value={r.start_local}
+                <DateTimeField id={"start-" + rowKey} className="field" type="time" value={r.start_local}
                   onChange={e => updateRow(r, "start_local", e.target.value)}/>
               </div>
               <div>
                 <label htmlFor={"end-" + rowKey} className="block font-medium">Hasta</label>
-                <input id={"end-" + rowKey} className="field" type="time" value={r.end_local}
+                <DateTimeField id={"end-" + rowKey} className="field" type="time" value={r.end_local}
                   onChange={e => updateRow(r, "end_local", e.target.value)}/>
               </div>
               <div>

@@ -1,3 +1,4 @@
+import LoadingState from "../components/LoadingState"
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
 import ShiftsPage from "./ShiftsPage"
@@ -60,7 +61,7 @@ export default function ScheduleDirectory({ readOnly = false }) {
       setRetry(n => n + 1)
     }}>Reintentar</button>
   </div>
-  if (!data) return <p role="status" className="text-sm text-slate-600">Cargando horarios y consultorios…</p>
+  if (!data) return <LoadingState layout="schedule">Cargando horarios y consultorios…</LoadingState>
   return <ShiftsPage
     vets={data.vets}
     rooms={data.rooms}

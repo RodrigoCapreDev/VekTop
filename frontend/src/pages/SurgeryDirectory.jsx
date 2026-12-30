@@ -1,3 +1,4 @@
+import LoadingState from "../components/LoadingState"
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
 import { localDay, shift } from "../data/mockData"
@@ -6,6 +7,7 @@ import SurgeryPage from "./SurgeryPage"
 export default function SurgeryDirectory({ account }) {
   const [day, setDay] = useState(localDay)
   const [week, setWeek] = useState(false)
+  const [loadedRange, setLoadedRange] = useState(null)
   const [resources, setResources] = useState(null)
   const [surgeries, setSurgeries] = useState([])
   const [error, setError] = useState("")
@@ -49,7 +51,11 @@ export default function SurgeryDirectory({ account }) {
     const endDay = week ? shift(day, 6) : day
     const params = new URLSearchParams({ date_from: day, date_to: endDay })
     api("surgeries?" + params.toString())
-      .then(rows => { if (active) setSurgeries(rows) })
+      .then(rows => {
+        if (!active) return
+        setSurgeries(rows)
+        setLoadedRange({ day, week })
+      })
       .catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [resources, day, week, refresh])
@@ -124,10 +130,11 @@ export default function SurgeryDirectory({ account }) {
       }}>Reintentar</button>
     </div>
   )
-  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando turnos de quirófano…</p>
+  if (!resources || !loadedRange) return <LoadingState layout="calendar">Cargando turnos de quirófano…</LoadingState>
 
   return (
     <SurgeryPage
+      pending={loadedRange.day !== day || loadedRange.week !== week}
       account={account}
       {...resources}
       surgeries={surgeries}

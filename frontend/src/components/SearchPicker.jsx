@@ -3,14 +3,16 @@ import { Check, Search, X } from "lucide-react"
 
 const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s()+.-]/g, "")
 
-export default function SearchPicker({ options, value, onChange, label, placeholder, id, name }) {
+export default function SearchPicker({ options, value, onChange, label, placeholder, id, name, requireQuery = false }) {
   const list = useId()
   const input = useRef(null)
   const [query, setQuery] = useState("")
-  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [index, setIndex] = useState(0)
   const selected = options.find(o => o.id === value)
-  const matches = options.filter(o => normalize([o.title, o.detail, o.keywords].join(" ")).includes(normalize(query)))
+  const term = normalize(query)
+  const open = editing && (!requireQuery || term.length > 0)
+  const matches = open ? options.filter(o => normalize([o.title, o.detail, o.keywords].join(" ")).includes(term)) : []
   const active = Math.min(index, matches.length - 1)
 
   useEffect(() => {
@@ -19,7 +21,7 @@ export default function SearchPicker({ options, value, onChange, label, placehol
 
   function choose(option) {
     setQuery("")
-    setOpen(false)
+    setEditing(false)
     setIndex(0)
     onChange(option.id)
   }
@@ -28,11 +30,11 @@ export default function SearchPicker({ options, value, onChange, label, placehol
     if (e.key === "Escape" && open) {
       e.preventDefault()
       e.stopPropagation()
-      setOpen(false)
+      setEditing(false)
       setQuery("")
     } else if (["ArrowDown","ArrowUp"].includes(e.key)) {
       e.preventDefault()
-      setOpen(true)
+      setEditing(true)
       setIndex(Math.max(0, open ? Math.min(active + (e.key === "ArrowDown" ? 1 : -1), matches.length - 1) : 0))
     } else if (e.key === "Enter" && (open || !selected)) {
       e.preventDefault()
@@ -48,10 +50,10 @@ export default function SearchPicker({ options, value, onChange, label, placehol
         aria-expanded={open} aria-controls={list} aria-autocomplete="list"
         aria-activedescendant={open && active >= 0 ? list + active : undefined}
         className="field truncate pl-9 pr-9" placeholder={placeholder}
-        value={open ? query : selected?.title || ""}
-        onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-        onBlur={() => { setOpen(false); setQuery("") }}
-        onKeyDown={keys} onChange={e => { setOpen(true); setIndex(0); setQuery(e.target.value) }}/>
+        value={editing ? query : selected?.title || ""}
+        onFocus={() => setEditing(true)} onClick={() => setEditing(true)}
+        onBlur={() => { setEditing(false); setQuery("") }}
+        onKeyDown={keys} onChange={e => { setEditing(true); setIndex(0); setQuery(e.target.value) }}/>
       {selected && <button type="button" aria-label={"Quitar " + label} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 hover:bg-slate-100"
         onClick={() => { onChange(""); input.current.focus() }}><X size={16}/></button>}
     </div>

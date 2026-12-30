@@ -1,3 +1,4 @@
+import DateTimeField from "./DateTimeField"
 import ClientFields from "./ClientFields"
 import React, { useRef, useEffect, useState } from "react"
 import { X } from "lucide-react"
@@ -9,7 +10,7 @@ export function PetFields({ patient = {} }) {
         <label>Especie<select className="field" name="species" defaultValue={patient.species}>{[...new Set(["Perro","Gato",patient.species].filter(Boolean))].map(s => <option key={s}>{s}</option>)}</select></label>
         <label>Raza<input className="field" name="breed" defaultValue={patient.breed}/></label>
         <label>Color del pelaje<input className="field" name="color" maxLength={100} placeholder="Ej. Negro con manchas blancas" defaultValue={patient.color}/></label>
-        <label>Fecha de nacimiento<input className="field" name="birth" type="date" max={localDay()} defaultValue={patient.birth}/></label>
+        <label>Fecha de nacimiento<DateTimeField className="field" name="birth" type="date" max={localDay()} defaultValue={patient.birth}/></label>
         <label>Peso de referencia (kg)<input className="field" type="number" min="0.01" step="0.01" name="weight" defaultValue={patient.weight}/></label>
         <label>Sexo<select className="field" name="sex" defaultValue={patient.sex}><option value="">Sin dato</option><option>Macho</option><option>Hembra</option></select></label>
         <label>Castración<select className="field" name="neutered" defaultValue={patient.neutered}><option value="">Sin dato</option><option>Sí</option><option>No</option></select></label>

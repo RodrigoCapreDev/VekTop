@@ -1,9 +1,12 @@
+import DateTimeField from "../components/DateTimeField"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
 import {
-  Activity, Check, ChevronLeft, ChevronRight, Clock3, Plus,
+  Activity, Check, Clock3, Plus,
   Trash2, TriangleAlert, X,
 } from "lucide-react"
+import MetricValue from "../components/MetricValue"
+import ScheduleNavigation from "../components/ScheduleNavigation"
 import { formatDay, localDay, shift } from "../data/mockData"
 import { clock, minutes, overlaps, shiftAssignment, shiftsForDay, weekdayOf } from "../data/shifts"
 import SurgeryModal from "../components/surgery/SurgeryModal"
@@ -29,7 +32,7 @@ function roomShiftsForDay(shifts, day, roomId) {
     .sort((a, b) => a.start_local.localeCompare(b.start_local))
 }
 
-function ColumnHeader({ column, week }) {
+function ColumnHeader({ column, week, pending }) {
   const dialog = useRef(null)
   const { title, subtitle, data, slots } = column
   return (
@@ -44,7 +47,7 @@ function ColumnHeader({ column, week }) {
         {subtitle && <span className="block truncate text-xs text-teal-700">{subtitle}</span>}
       </div>
       <span className="rounded-full border bg-white px-2 py-0.5 text-xs font-medium text-slate-600"
-        aria-label={data.length + " cirugías"}>{data.length}</span>
+        aria-label={pending ? undefined : data.length + " cirugías"}><MetricValue pending={pending} value={data.length}/></span>
       <button type="button" aria-label={"Ver horarios de " + title} title="Franjas de quirófano"
         className="rounded-md p-1.5 text-slate-500 hover:bg-teal-100 hover:text-teal-800"
         onClick={() => dialog.current.showModal()}>
@@ -308,12 +311,12 @@ function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shi
           </div>
           <div className="col-span-3 sm:col-span-1">
             <label htmlFor={idPrefix + "-day"} className="block font-medium">Fecha</label>
-            <input id={idPrefix + "-day"} className="field" required type="date" value={day}
+            <DateTimeField id={idPrefix + "-day"} className="field" required type="date" value={day}
               onChange={e => setDay(e.target.value)}/>
           </div>
           <div>
             <label htmlFor={idPrefix + "-start"} className="block font-medium">Inicio</label>
-            <input id={idPrefix + "-start"} className="field" required type="time" value={start}
+            <DateTimeField id={idPrefix + "-start"} className="field" required type="time" value={start}
               onChange={e => setStart(e.target.value)}/>
           </div>
           <div>
@@ -352,6 +355,7 @@ function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shi
 }
 
 export default function SurgeryPage({
+  pending,
   account,
   surgeries,
   surgeryTypes,
@@ -451,20 +455,7 @@ export default function SurgeryPage({
     </div>
 
     <div className="my-4 flex flex-wrap items-center gap-2">
-      <button type="button" className="secondary" onClick={() => setDay(localDay())}>Hoy</button>
-      {[-1, 1].map(n => (
-        <button key={n} type="button" aria-label={n < 0 ? "Anterior" : "Siguiente"} className="secondary"
-          onClick={() => setDay(shift(day, n * days.length))}>
-          {n < 0 ? <ChevronLeft size={16}/> : <ChevronRight size={16}/>}
-        </button>
-      ))}
-      <div className="flex rounded-md bg-slate-100 p-1">
-        {["Día", "Semana"].map((title, i) => (
-          <button key={title} type="button" aria-pressed={week === !!i}
-            className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-            onClick={() => setWeek(!!i)}>{title}</button>
-        ))}
-      </div>
+      <ScheduleNavigation day={day} setDay={setDay} week={week} setWeek={setWeek}/>
       <select aria-label="Filtrar por cirujano" value={vetFilter} className="field sm:ml-auto sm:w-auto"
         onChange={e => setVetFilter(e.target.value)}>
         <option value="">Todos los cirujanos ({vets.length})</option>
@@ -480,7 +471,9 @@ export default function SurgeryPage({
       {metrics.map(([title, count, color]) => (
         <div key={title} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-slate-600">
           <span className={"size-2 rounded-full " + color}/>{title}
-          <strong className="ml-auto text-lg text-slate-900">{count}</strong>
+          <strong className="ml-auto text-lg text-slate-900">
+            <MetricValue pending={pending} value={count}/>
+          </strong>
         </div>
       ))}
     </div>
@@ -494,7 +487,7 @@ export default function SurgeryPage({
       <div className="min-h-80 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de quirófano">
         <div className="grid" style={{ gridTemplateColumns: "60px repeat(" + columns.length + ", minmax(270px, 1fr))" }}>
           <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
-          {columns.map(c => <ColumnHeader key={c.key} column={c} week={week}/>)}
+          {columns.map(c => <ColumnHeader key={c.key} column={c} week={week} pending={pending}/>)}
           {Array.from({ length: finalHour - firstHour }, (_, i) => String(i + firstHour).padStart(2, "0")).map(hour => (
             <React.Fragment key={hour}>
               <div className="sticky left-0 z-[1] border-b bg-white p-2 text-xs tabular-nums text-slate-600">{hour}:00</div>

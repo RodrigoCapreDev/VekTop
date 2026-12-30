@@ -1,3 +1,4 @@
+import DateTimeField from "../DateTimeField"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -543,7 +544,7 @@ export default function SurgeryModal({
                     </div>
                     <div>
                       <label htmlFor={idPrefix + "-valid"} className="block text-xs font-medium">Válido hasta</label>
-                      <input id={idPrefix + "-valid"} type="date" className="field"
+                      <DateTimeField id={idPrefix + "-valid"} type="date" className="field"
                         value={validUntil} onChange={e => setValidUntil(e.target.value)}/>
                     </div>
                     <div>
@@ -689,15 +690,15 @@ export default function SurgeryModal({
                     )}
                     <div className="sm:col-span-2">
                       <label htmlFor={idPrefix + "-rep-day"} className="block text-xs font-medium">Fecha real</label>
-                      <input id={idPrefix + "-rep-day"} name="report_day" required type="date" defaultValue={surgery.day} className="field"/>
+                      <DateTimeField id={idPrefix + "-rep-day"} name="report_day" required type="date" defaultValue={surgery.day} className="field"/>
                     </div>
                     <div>
                       <label htmlFor={idPrefix + "-rep-st"} className="block text-xs font-medium">Inicio real</label>
-                      <input id={idPrefix + "-rep-st"} name="started_time" required type="time" defaultValue={surgery.start_local} className="field"/>
+                      <DateTimeField id={idPrefix + "-rep-st"} name="started_time" required type="time" defaultValue={surgery.start_local} className="field"/>
                     </div>
                     <div>
                       <label htmlFor={idPrefix + "-rep-en"} className="block text-xs font-medium">Fin real</label>
-                      <input id={idPrefix + "-rep-en"} name="ended_time" required type="time" defaultValue={surgery.end_local} className="field"/>
+                      <DateTimeField id={idPrefix + "-rep-en"} name="ended_time" required type="time" defaultValue={surgery.end_local} className="field"/>
                     </div>
                   </div>
                   <div>

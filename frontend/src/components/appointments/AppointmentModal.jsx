@@ -1,3 +1,4 @@
+import DateTimeField from "../DateTimeField"
 import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
@@ -51,7 +52,6 @@ export default function AppointmentModal({
 
   useEffect(() => {
     ref.current.showModal()
-    ref.current.querySelector('[role="combobox"]')?.focus()
   }, [])
 
   const selectedPatient = patients.find(p => p.id === (patientId || item.patientId))
@@ -260,7 +260,7 @@ export default function AppointmentModal({
                 </div>
               </div> : <div>
                 {patients.length ? (
-                  <SearchPicker label="Paciente" name="patient" value={chosen}
+                  <SearchPicker requireQuery label="Paciente" name="patient" value={chosen}
                     placeholder="Mascota, cliente, teléfono o ficha"
                     onChange={id => { setChosen(id); markDirty(true); setError("") }}
                     options={patients.map(p => ({
@@ -288,12 +288,12 @@ export default function AppointmentModal({
               </div>
               <div className="col-span-full sm:col-span-1">
                 <label htmlFor={idPrefix + "-day"} className="block font-medium">Fecha</label>
-                <input id={idPrefix + "-day"} className="field" required type="date" name="day"
+                <DateTimeField id={idPrefix + "-day"} className="field" required type="date" name="day"
                   value={date} onChange={e => setDate(e.target.value)}/>
               </div>
               <div>
                 <label htmlFor={idPrefix + "-start"} className="block font-medium">Inicio</label>
-                <input id={idPrefix + "-start"} className="field" required name="start" type="time"
+                <DateTimeField id={idPrefix + "-start"} className="field" required name="start" type="time"
                   value={start} onChange={e => setStart(e.target.value)}/>
               </div>
               <div>

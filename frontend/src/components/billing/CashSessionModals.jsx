@@ -1,3 +1,4 @@
+import DateTimeField from "../DateTimeField"
 import React, { useEffect, useId, useRef, useState } from "react"
 import {
   AlertTriangle, ArrowDownCircle, ArrowUpCircle, Check, Lock,
@@ -174,7 +175,7 @@ export function OpenCashModal({ onSubmit, close }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor={idPrefix + "-date"} className="block font-medium">Fecha de jornada</label>
-            <input id={idPrefix + "-date"} type="date" required className="field"
+            <DateTimeField id={idPrefix + "-date"} type="date" required className="field"
               value={businessDate} onChange={e => setBusinessDate(e.target.value)}/>
           </div>
           <div>

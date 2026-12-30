@@ -1,3 +1,4 @@
+import LoadingState from "../components/LoadingState"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
 import { Check, Package, Pencil, Plus, Search, Trash2, X } from "lucide-react"
@@ -164,7 +165,7 @@ export default function CatalogPage({ account }) {
       </div>
     )
   }
-  if (!items) return <p role="status" className="text-sm text-slate-600">Cargando catálogo…</p>
+  if (!items) return <LoadingState layout="list">Cargando catálogo…</LoadingState>
 
   const filtered = items.filter(it => {
     if (kindFilter !== "all" && it.kind !== kindFilter) return false
