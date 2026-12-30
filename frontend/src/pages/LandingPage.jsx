@@ -10,7 +10,7 @@ import DemoDialog from "../components/DemoDialog"
 
 export default function LandingPage() {
   const go = useNavigate()
-  const open = target => target === "Iniciar sesión" ? go("/login") : target === "Demo" ? go("/agenda") : setPage(target)
+  const open = target => target === "Iniciar sesión" ? go("/login") : target === "Demo" ? go("/turnos") : setPage(target)
   const [page, setPage] = useState(null)
   return (
     <>

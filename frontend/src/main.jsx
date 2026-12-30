@@ -21,7 +21,7 @@ function App() {
   const { account, loading, login, logout, savePractice } = useSession()
   const practice = account ? { ...clinic, ...account } : clinic
   const mine = account?.role === "veterinarian"
-  const home = mine ? "/mis-turnos" : "/agenda"
+  const home = mine ? "/mis-turnos" : "/turnos"
 
   if (loading) return <main className="p-8">Verificando sesión…</main>
   return (
@@ -38,7 +38,8 @@ function App() {
         <Route path="/clientes/:id?" element={<ClientDirectory/>}/>
         <Route path="/quirofano" element={account ? <SurgeryDirectory account={account}/> : null}/>
         <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
-        <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={home} replace/>}/>
+        <Route path="/agenda" element={<Navigate to={home} replace/>}/>
+        <Route path={!mine ? "/mis-turnos" : "/turnos"} element={<Navigate to={home} replace/>}/>
       </Route>
       <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={[]} save={() => {}}/>}/>
       <Route path="/tv" element={<TvPage clinic={practice}/>}/>

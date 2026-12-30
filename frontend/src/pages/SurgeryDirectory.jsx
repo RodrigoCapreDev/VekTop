@@ -124,7 +124,7 @@ export default function SurgeryDirectory({ account }) {
       }}>Reintentar</button>
     </div>
   )
-  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando agenda de quirófano…</p>
+  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando turnos de quirófano…</p>
 
   return (
     <SurgeryPage

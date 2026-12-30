@@ -21,12 +21,20 @@ export default function Sidebar({ close, mine, account, logout }) {
         ["/clientes", Users, "Clientes"],
       ],
     },
-    { title: "Quirófano", links: [["/quirofano", Activity, "Quirófano"]] },
-    { title: "Agenda", links: mine ? [["/mis-turnos", CalendarCheck, "Mis turnos"]] : [
-      ["/agenda", CalendarDays, "Agenda general"],
-      ["/horarios", CalendarClock, "Horarios y consultorios"],
-      ["/tv", Monitor, "Sala de espera"],
-    ] },
+    {
+      title: "Turnos",
+      links: mine
+        ? [
+            ["/mis-turnos", CalendarCheck, "Mis turnos"],
+            ["/quirofano", Activity, "Quirófano"],
+          ]
+        : [
+            ["/turnos", CalendarDays, "Turnos generales"],
+            ["/quirofano", Activity, "Quirófano"],
+            ["/horarios", CalendarClock, "Horarios y consultorios"],
+            ["/tv", Monitor, "Sala de espera"],
+          ],
+    },
   ]
   return (
     <aside className="flex h-full w-64 flex-col gap-6 overflow-auto border-r bg-slate-50 p-4 text-sm">

@@ -112,7 +112,7 @@ export default function AgendaPage({
   return <>
     <div className="flex flex-wrap items-center gap-3">
       {toggle}
-      <h1 className="text-2xl font-semibold tracking-tight">{mine ? "Mis turnos" : "Agenda"}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{mine ? "Mis turnos" : "Turnos"}</h1>
       <span className="text-sm text-slate-600 first-letter:uppercase">
         {formatDay(day)}{week && " – " + formatDay(days[6], true)}
       </span>

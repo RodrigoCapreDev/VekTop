@@ -313,7 +313,7 @@ function Profile({
         close={() => schedule(null)}
         submit={async payload => {
           await save(payload)
-          notify("Turno guardado en la agenda.")
+          notify("Turno guardado.")
         }}
       />
     )}

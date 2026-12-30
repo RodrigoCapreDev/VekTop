@@ -70,7 +70,7 @@ export default function AgendaDirectory({ account }) {
       }}>Reintentar</button>
     </div>
   )
-  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando agenda…</p>
+  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando turnos…</p>
 
   return (
     <AgendaPage

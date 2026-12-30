@@ -100,7 +100,7 @@ export default function ClinicSettings({ clinic, save }) {
         <Stethoscope className="text-teal-700" size={18}/>Equipo profesional y especialidades
       </h2>
       <p className="text-xs text-slate-600">
-        La especialidad se muestra debajo del nombre de cada veterinario en Agenda, Horarios y Quirófano.
+        La especialidad se muestra debajo del nombre de cada veterinario en Turnos, Horarios y Quirófano.
       </p>
       {vetError && <p role="alert" className="text-red-700">{vetError}</p>}
       {!vets.length && !vetError && <p className="text-slate-600">No hay profesionales activos registrados.</p>}
