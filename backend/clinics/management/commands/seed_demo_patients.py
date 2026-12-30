@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from clinics.models import Clinic
+from clinics.demo_agenda import EXTRA_CLIENTS, EXTRA_PETS, populate_agenda
 from patients.models import Owner, Pet, Species
 
 
@@ -33,20 +34,24 @@ class Command(BaseCommand):
         target = parser.add_mutually_exclusive_group(required=True)
         target.add_argument("--list", action="store_true", dest="list_clinics")
         target.add_argument("--clinic-id", type=UUID)
+        parser.add_argument("--agenda", action="store_true", help="Completar fichas y simular turnos.")
         parser.add_argument("--apply", action="store_true", help="Confirmar la carga.")
 
     @transaction.atomic
     def handle(self, *args, **options):
         clinics = Clinic.objects.filter(active=True)
         if options["list_clinics"]:
-            if options["apply"]:
+            if options["apply"] or options["agenda"]:
                 raise CommandError("Para confirmar la carga, indicá --clinic-id.")
             for clinic in clinics.order_by("name"):
                 self.stdout.write(f"{clinic.id}  {clinic.name}")
             return
 
+        agenda = options["agenda"]
         apply = options["apply"]
-        if apply:
+        # La vista previa de agenda usa las mismas validaciones y revierte la transacción.
+        write = apply or agenda
+        if write:
             clinics = clinics.select_for_update()
         try:
             clinic = clinics.get(id=options["clinic_id"])
@@ -56,7 +61,9 @@ class Command(BaseCommand):
         self.stdout.write(f"{clinic.name} ({clinic.pk})")
         owners = {}
         added_clients = added_pets = 0
-        for code, name in CLIENTS.items():
+        clients = {**CLIENTS, **EXTRA_CLIENTS} if agenda else CLIENTS
+        entries = PETS + EXTRA_PETS if agenda else PETS
+        for code, name in clients.items():
             pk = uuid5(clinic.id, "vektop-demo-client-" + code)
             owner = Owner.objects.filter(clinic=clinic, pk=pk).first()
             if owner is None:
@@ -65,11 +72,11 @@ class Command(BaseCommand):
                     id=pk, clinic=clinic, full_name=f"{name} (Demo)",
                     phone="00000000" + code, email=f"cliente{code}@example.invalid",
                 )
-                if apply:
+                if write:
                     owner.save(force_insert=True)
             owners[code] = owner
 
-        for code, client, name, species, sex, birth, weight, neutered in PETS:
+        for code, client, name, species, sex, birth, weight, neutered in entries:
             pk = uuid5(clinic.id, "vektop-demo-pet-" + code)
             number = "DEMO-" + code
             pets = Pet.objects.filter(clinic=clinic)
@@ -84,7 +91,7 @@ class Command(BaseCommand):
                 raise CommandError(f"La especie {species} está inactiva. Carga cancelada.")
             self.stdout.write(f"{number}  {name}  ·  {species}")
             added_pets += 1
-            if apply:
+            if write:
                 if not kind:
                     kind = Species.objects.create(clinic=clinic, name=species)
                 Pet.objects.create(
@@ -93,5 +100,9 @@ class Command(BaseCommand):
                     birth_date=date.fromisoformat(birth), reference_weight_kg=weight,
                     neutered=neutered, notes="Ficha ficticia de prueba. No contactar.",
                 )
+        if agenda:
+            populate_agenda(clinic, owners, clients, entries, self.stdout.write)
+            if not apply:
+                transaction.set_rollback(True)
         mode = "Altas realizadas" if apply else "Vista previa sin guardar"
         self.stdout.write(f"{mode} · {added_clients} clientes y {added_pets} pacientes")
