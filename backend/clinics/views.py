@@ -43,6 +43,8 @@ class ClinicSettingsView(APIView):
                 "address": branch.address,
                 "phone": branch.phone,
                 "user": request.user.full_name,
+                "user_id": str(request.user.pk),
+                "email": request.user.email,
                 "role": request.user.role,
                 "veterinarian_id": veterinarian_id,
                 "veterinarian_license": license_number,

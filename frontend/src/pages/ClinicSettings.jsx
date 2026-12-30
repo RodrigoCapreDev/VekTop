@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react"
-import { useOutletContext } from "react-router-dom"
+import { useOutletContext, useSearchParams } from "react-router-dom"
+import { AccountSettings, UserDirectory } from "../components/AccountSettings"
 import { Building2, Check, Stethoscope } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
 
@@ -81,7 +82,11 @@ function VetSpecialtyRow({ vet, readOnly, onSaved }) {
 export default function ClinicSettings({ clinic, save }) {
   const { toggle } = useOutletContext()
   const readOnly = clinic.role !== "admin"
-  const [vets, setVets] = useState([])
+  const [params, setParams] = useSearchParams()
+  const sections = { cuenta: "Mi cuenta", clinica: "Clínica", profesionales: "Profesionales" }
+  if (!readOnly) sections.usuarios = "Usuarios"
+  const section = Object.hasOwn(sections, params.get("seccion")) ? params.get("seccion") : "cuenta"
+  const [vets, setVets] = useState(null)
   const [vetError, setVetError] = useState("")
 
   useEffect(() => {
@@ -92,19 +97,29 @@ export default function ClinicSettings({ clinic, save }) {
     return () => { active = false }
   }, [])
 
-  return <div className="mx-auto w-full max-w-2xl space-y-5">
+  return <div className="mx-auto w-full max-w-3xl space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
-    <ClinicForm clinic={clinic} save={save} readOnly={readOnly}/>
-    <section className="grid gap-4 rounded-xl border bg-white p-5 text-sm">
+    <nav aria-label="Secciones de configuración" className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+      {Object.entries(sections).map(([key, title]) =>
+        <button key={key} type="button" aria-current={section === key ? "page" : undefined}
+          onClick={() => setParams({ seccion: key })}
+          className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 aria-[current=page]:bg-white aria-[current=page]:text-teal-800 aria-[current=page]:shadow-sm">{title}</button>
+      )}
+    </nav>
+    {section === "cuenta" && <AccountSettings account={clinic}/>}
+    {section === "usuarios" && !readOnly && <UserDirectory account={clinic}/>}
+    <div hidden={section !== "clinica"}><ClinicForm clinic={clinic} save={save} readOnly={readOnly}/></div>
+    <section className={section === "profesionales" ? "grid gap-4 rounded-xl border bg-white p-5 text-sm" : "hidden"}>
       <h2 className="flex items-center gap-2 font-semibold">
         <Stethoscope className="text-teal-700" size={18}/>Equipo profesional y especialidades
       </h2>
       <p className="text-xs text-slate-600">
-        La especialidad se muestra debajo del nombre de cada veterinario en Turnos, Horarios y Quirófano.
+        La especialidad se muestra debajo del nombre de cada veterinario en Agenda, Horarios y Quirófano.
       </p>
       {vetError && <p role="alert" className="text-red-700">{vetError}</p>}
-      {!vets.length && !vetError && <p className="text-slate-600">No hay profesionales activos registrados.</p>}
-      {vets.map(v => (
+      {!vets && !vetError && <p role="status">Cargando profesionales…</p>}
+      {vets?.length === 0 && <p className="text-slate-600">No hay profesionales activos registrados.</p>}
+      {vets?.map(v => (
         <VetSpecialtyRow key={v.id} vet={v} readOnly={readOnly} onSaved={updated =>
           setVets(list => list.map(item => item.id === updated.id ? updated : item))
         }/>

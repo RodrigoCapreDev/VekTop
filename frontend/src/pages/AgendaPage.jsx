@@ -67,11 +67,12 @@ function ColumnHeader({ column, week, pending }) {
 }
 
 export default function AgendaPage({
+  initialList,
   pending,
   account, vets, shifts, patients, items, day, setDay, week, setWeek, save,
 }) {
   const { mine, toggle } = useOutletContext()
-  const [listView, setListView] = useState(false)
+  const [listView, setListView] = useState(initialList)
   const [filter, setFilter] = useState("")
   const [editing, edit] = useState(null)
 

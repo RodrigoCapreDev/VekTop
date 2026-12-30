@@ -4,10 +4,12 @@ import { authenticatedRequest as api } from "../useSession"
 import { localDay, shift } from "../data/mockData"
 import { normalizeAppointment } from "../data/appointments"
 import AgendaPage from "./AgendaPage"
+import { readAgendaPreferences } from "../data/agendaPreferences"
 
 export default function AgendaDirectory({ account }) {
   const [day, setDay] = useState(localDay)
-  const [week, setWeek] = useState(false)
+  const [defaults] = useState(() => readAgendaPreferences(account.user_id))
+  const [week, setWeek] = useState(defaults.week)
   const [loadedRange, setLoadedRange] = useState(null)
   const [resources, setResources] = useState(null)
   const [items, setItems] = useState([])
@@ -80,6 +82,7 @@ export default function AgendaDirectory({ account }) {
 
   return (
     <AgendaPage
+      initialList={defaults.list}
       pending={loadedRange.day !== day || loadedRange.week !== week}
       account={account}
       vets={resources.vets}

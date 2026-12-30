@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react"
-import { Outlet, useLocation } from "react-router-dom"
+import { Link, Outlet, useLocation } from "react-router-dom"
 import { LogOut, PanelLeft } from "lucide-react"
 import Sidebar from "./Sidebar"
 import GlobalSearch from "./GlobalSearch"
@@ -34,9 +34,10 @@ export default function AppLayout({ account, logout }) {
           {toggleButton}
           <GlobalSearch />
           <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l pl-3">
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
+            <Link to="/configuracion?seccion=cuenta" aria-label="Mi cuenta" title="Mi cuenta"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800 hover:bg-teal-200">
               {initials}
-            </span>
+            </Link>
             <div className="hidden max-w-44 text-xs leading-tight sm:block">
               <p className="truncate font-semibold text-slate-900" title={account.user}>{account.user}</p>
               <p className="truncate text-slate-600">{roleLabel}</p>
