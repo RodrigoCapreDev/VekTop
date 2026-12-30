@@ -205,6 +205,7 @@ export default function BillingPage({
   onDeleteLine,
   onImportEstimate,
   onCloseOrder,
+  onCheckoutOrder,
   onVoidOrder,
   onCreatePayment,
   onAllocatePayment,
@@ -473,11 +474,18 @@ export default function BillingPage({
                       ) : (
                         <span className="text-slate-400">Sin consumos aún</span>
                       )}
-                      {o.active_internal_document && (
-                        <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
-                          {o.active_internal_document.series}-{o.active_internal_document.number}
-                        </span>
-                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {o.active_internal_document && (
+                          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+                            {o.active_internal_document.series}-{o.active_internal_document.number}
+                          </span>
+                        )}
+                        {Number(o.discount_total || 0) > 0 && (
+                          <span className="inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                            Desc. −{ars(o.discount_total)}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                       {ars(o.total)}
@@ -496,9 +504,9 @@ export default function BillingPage({
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <button type="button" className="secondary py-1 text-xs"
+                      <button type="button" className={tab === "open" ? "primary py-1 text-xs" : "secondary py-1 text-xs"}
                         onClick={() => setSelectedOrderId(o.id)}>
-                        Abrir
+                        {tab === "open" ? "Facturar" : tab === "closed" ? "Ver venta" : "Abrir"}
                       </button>
                     </td>
                   </tr>
@@ -670,6 +678,13 @@ export default function BillingPage({
           onCloseOrder={async (...args) => {
             const updated = await onCloseOrder(...args)
             showSection("closed")
+            return updated
+          }}
+          onCheckoutOrder={async (orderId, payload) => {
+            const updated = await onCheckoutOrder(orderId, payload)
+            if (payload?.close && updated?.status === "closed") {
+              showSection("closed")
+            }
             return updated
           }}
           onVoidOrder={async (...args) => {

@@ -277,9 +277,9 @@ export default function ClientPage({
                             <p className="text-xs font-medium tabular-nums text-amber-800">Saldo: {ars(o.balance)}</p>
                           )}
                         </div>
-                        <button type="button" className="profile-extra secondary py-1 text-xs"
+                        <button type="button" className={"profile-extra py-1 text-xs " + (status === "open" ? "primary" : "secondary")}
                           onClick={() => setSelectedOrderId(o.id)}>
-                          Ver detalle
+                          {status === "open" ? "Facturar" : status === "closed" ? "Ver venta" : "Ver detalle"}
                         </button>
                       </div>
                     </div>

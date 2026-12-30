@@ -63,6 +63,12 @@ export default function BillingDirectory({ account }) {
     return updated
   }
 
+  async function checkoutOrder(orderId, body) {
+    const updated = await api(`orders/${orderId}/checkout`, body)
+    await reload()
+    return updated
+  }
+
   async function voidOrder(orderId, reason) {
     const updated = await api(`orders/${orderId}/void`, { reason })
     await reload()
@@ -164,6 +170,7 @@ export default function BillingDirectory({ account }) {
       onDeleteLine={deleteLine}
       onImportEstimate={importEstimate}
       onCloseOrder={closeOrder}
+      onCheckoutOrder={checkoutOrder}
       onVoidOrder={voidOrder}
       onCreatePayment={createPayment}
       onAllocatePayment={allocatePayment}

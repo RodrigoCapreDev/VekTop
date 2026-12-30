@@ -99,6 +99,11 @@ export default function ClientDirectory({ account }) {
       refreshBilling()
       return updated
     },
+    onCheckoutOrder: async (orderId, body) => {
+      const updated = await api(`orders/${orderId}/checkout`, body)
+      refreshBilling()
+      return updated
+    },
     onVoidOrder: async (orderId, reason) => {
       const updated = await api(`orders/${orderId}/void`, { reason })
       refreshBilling()
