@@ -1,7 +1,6 @@
 from django.db import transaction
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.generics import ListAPIView
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -12,22 +11,6 @@ from .models import AuditEvent, User, Veterinarian
 class LoginView(TokenObtainPairView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
-
-
-class ClinicUserSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ["id", "full_name", "email", "role", "is_active"]
-
-
-class ClinicUserList(ListAPIView):
-    serializer_class = ClinicUserSerializer
-
-    def get_queryset(self):
-        user = self.request.user
-        if user.role != User.Role.ADMIN or not user.clinic.active:
-            raise PermissionDenied("Solo administración puede consultar los usuarios.")
-        return User.objects.for_user(user).order_by("full_name", "id")
 
 
 class VeterinarianSerializer(serializers.ModelSerializer):

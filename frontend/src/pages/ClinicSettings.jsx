@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { useOutletContext, useSearchParams } from "react-router-dom"
-import { AccountSettings, UserDirectory } from "../components/AccountSettings"
+import UserDirectory from "../components/UserDirectory"
+import { AccountSettings } from "../components/AccountSettings"
 import { Building2, Check, Stethoscope } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
 
@@ -20,11 +21,13 @@ export function ClinicForm({ clinic, save, readOnly = false }) {
       setBusy(false)
     }
   }
-  return <form onSubmit={submit} onChange={() => setResult("")} className="grid gap-4 rounded-xl border bg-white p-5 text-sm">
+  return <form onSubmit={submit} onChange={() => setResult("")} className="grid gap-4 rounded-2xl border bg-white p-6 text-sm shadow-sm">
     <h2 className="flex items-center gap-2 font-semibold"><Building2 className="text-teal-700" size={18}/>Datos de la clínica</h2>
-    <label>Nombre<input className="field" name="name" required maxLength={160} readOnly={readOnly} defaultValue={clinic.name}/></label>
+    <div className="grid gap-4 lg:grid-cols-2">
+    <label className="lg:col-span-2">Nombre<input className="field" name="name" required maxLength={160} readOnly={readOnly} defaultValue={clinic.name}/></label>
     <label>Dirección<input className="field" name="address" required maxLength={255} readOnly={readOnly} defaultValue={clinic.address}/></label>
     <label>Teléfono<input className="field" name="phone" type="tel" required maxLength={40} readOnly={readOnly} defaultValue={clinic.phone}/></label>
+    </div>
     {readOnly ? <p className="text-slate-600">Solo administración puede editar estos datos.</p> :
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
         <span role="status" className="text-xs text-slate-600">{result}</span>
@@ -79,37 +82,42 @@ function VetSpecialtyRow({ vet, readOnly, onSaved }) {
   )
 }
 
-export default function ClinicSettings({ clinic, save }) {
+export default function ClinicSettings({ clinic, save, updateProfile }) {
   const { toggle } = useOutletContext()
   const readOnly = clinic.role !== "admin"
   const [params, setParams] = useSearchParams()
   const sections = { cuenta: "Mi cuenta", clinica: "Clínica", profesionales: "Profesionales" }
   if (!readOnly) sections.usuarios = "Usuarios"
   const section = Object.hasOwn(sections, params.get("seccion")) ? params.get("seccion") : "cuenta"
+  const [revision, setRevision] = useState(0)
   const [vets, setVets] = useState(null)
   const [vetError, setVetError] = useState("")
 
   useEffect(() => {
     let active = true
+    setVetError("")
     api("veterinarians").then(rows => {
       if (active) setVets(rows)
     }).catch(err => { if (active) setVetError(err.message) })
     return () => { active = false }
-  }, [])
+  }, [revision])
 
-  return <div className="mx-auto w-full max-w-3xl space-y-5">
+  return <div className="mx-auto w-full max-w-[1440px] space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
-    <nav aria-label="Secciones de configuración" className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+    <nav aria-label="Secciones de configuración" className={"grid gap-1 rounded-xl border bg-white p-1.5 shadow-sm " + (readOnly ? "sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4")}>
       {Object.entries(sections).map(([key, title]) =>
         <button key={key} type="button" aria-current={section === key ? "page" : undefined}
           onClick={() => setParams({ seccion: key })}
-          className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 aria-[current=page]:bg-white aria-[current=page]:text-teal-800 aria-[current=page]:shadow-sm">{title}</button>
+          className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 aria-[current=page]:bg-teal-800 aria-[current=page]:text-white aria-[current=page]:shadow-sm">{title}</button>
       )}
     </nav>
     {section === "cuenta" && <AccountSettings account={clinic}/>}
-    {section === "usuarios" && !readOnly && <UserDirectory account={clinic}/>}
+    {section === "usuarios" && !readOnly && <UserDirectory account={clinic} onUpdate={user => {
+      if (user.role === "veterinarian") setRevision(n => n + 1)
+      if (user.id === clinic.user_id) updateProfile(user)
+    }}/>}
     <div hidden={section !== "clinica"}><ClinicForm clinic={clinic} save={save} readOnly={readOnly}/></div>
-    <section className={section === "profesionales" ? "grid gap-4 rounded-xl border bg-white p-5 text-sm" : "hidden"}>
+    <section className={section === "profesionales" ? "grid gap-4 rounded-2xl border bg-white p-6 text-sm shadow-sm" : "hidden"}>
       <h2 className="flex items-center gap-2 font-semibold">
         <Stethoscope className="text-teal-700" size={18}/>Equipo profesional y especialidades
       </h2>

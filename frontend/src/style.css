@@ -254,3 +254,22 @@ dialog select.field option {
   .appointment-row { grid-template-columns: 3.25rem minmax(0, 1fr); }
   .visit-status { grid-area: 4 / 2; }
 }
+
+.app-shell {
+  --color-outline-variant: #ccd9df;
+  --color-slate-500: #526679;
+  --color-slate-600: #3b5064;
+  --color-teal-700: #00746b;
+  background: #eff4f7;
+}
+.app-sidebar {
+  background: linear-gradient(165deg, #103c49, #10263d 72%);
+}
+.app-sidebar nav :is(a, button):hover { color: white; }
+.app-sidebar a[aria-current="page"]:hover { color: #042f2e; }
+.app-sidebar :focus-visible { outline-color: #5eead4; }
+.app-shell main > h1, .app-shell main header h1 { color: #102e43; }
+.app-shell .primary { box-shadow: 0 2px 4px #0f525b1c; }
+.app-shell .field { border-color: #b9cbd4; }
+.app-shell .field:focus { border-color: #008879; }
+.app-shell main [aria-label="Grilla de turnos"] { background: white; }

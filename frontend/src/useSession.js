@@ -80,5 +80,11 @@ export function useSession() {
     return () => clearInterval(timer)
   }, [])
 
-  return { account, loading, login, logout, savePractice: sync }
+  function updateProfile(user) {
+    setAccount(current => current?.user_id === user.id
+      ? { ...current, user: user.full_name, email: user.email }
+      : current)
+  }
+
+  return { account, loading, login, logout, savePractice: sync, updateProfile }
 }

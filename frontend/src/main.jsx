@@ -20,7 +20,7 @@ import { clinic } from "./data/mockData"
 import "./style.css"
 
 function App() {
-  const { account, loading, login, logout, savePractice } = useSession()
+  const { account, loading, login, logout, savePractice, updateProfile } = useSession()
   const practice = account ? { ...clinic, ...account } : clinic
   const mine = account?.role === "veterinarian"
   const home = mine ? "/mis-turnos" : "/turnos"
@@ -32,7 +32,7 @@ function App() {
       <Route path="/cuenta" element={<Navigate to="/configuracion" replace/>}/>
       <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
       <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" replace/>}>
-        <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice}/>}/>
+        <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice} updateProfile={updateProfile}/>}/>
         <Route path="/horarios" element={!mine
           ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
           : <Navigate to={home} replace/>}/>

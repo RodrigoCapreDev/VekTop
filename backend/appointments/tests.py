@@ -107,6 +107,17 @@ class SchedulingApiTests(APITestCase):
             created_by=self.reception,
         )
 
+    def test_cannot_deactivate_professional_with_future_appointment(self):
+        day = self.next_weekday(1) + timedelta(days=7)
+        appointment = self.make_appointment(day, time(9), time(10))
+        url = f"/api/clinic/users/{self.vet1_user.pk}/"
+        self.assertEqual(self.client.patch(url, {"is_active": False}, format="json").status_code, 400)
+        self.vet1_user.refresh_from_db()
+        self.assertTrue(self.vet1_user.is_active)
+        appointment.status = "cancelled"
+        appointment.save()
+        self.assertEqual(self.client.patch(url, {"is_active": False}, format="json").status_code, 200)
+
     def test_veterinarians_list_and_isolation(self):
         inactive_user = User.objects.create_user(
             "baja@norte.example",

@@ -2,7 +2,8 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from accounts.views import ClinicUserList, LoginView, VeterinarianViewSet
+from accounts.directory import ClinicUserDetail, ClinicUserList
+from accounts.views import LoginView, VeterinarianViewSet
 from appointments.views import AppointmentViewSet, RoomViewSet, ShiftScheduleView
 from billing.views import CashSessionViewSet, PaymentViewSet, ServiceOrderViewSet
 from catalog.views import ItemViewSet
@@ -31,6 +32,7 @@ urlpatterns = [
     path("api/auth/login/", LoginView.as_view(), name="login"),
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="refresh"),
     path("api/clinic/", ClinicSettingsView.as_view(), name="clinic-settings"),
+    path("api/clinic/users/<uuid:pk>/", ClinicUserDetail.as_view(), name="clinic-user"),
     path("api/clinic/users/", ClinicUserList.as_view(), name="clinic-users"),
     path("api/shifts/", ShiftScheduleView.as_view(), name="shifts"),
 ]

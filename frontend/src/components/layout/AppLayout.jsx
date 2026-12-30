@@ -24,18 +24,18 @@ export default function AppLayout({ account, logout }) {
     .toUpperCase()
 
   return (
-    <div className="flex h-dvh" onKeyDown={e => e.key === "Escape" && setOpen(false)}>
+    <div className="app-shell flex h-dvh" onKeyDown={e => e.key === "Escape" && setOpen(false)}>
       {open && <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-20 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
       <div className={`fixed inset-y-0 z-30 lg:static ${open ? "block" : "hidden"} ${collapsed ? "lg:hidden" : "lg:block"}`}>
         <Sidebar account={account} mine={mine} close={() => { setOpen(false); setCollapsed(true) }} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex shrink-0 items-center gap-3 border-b bg-white px-4 py-2.5 sm:px-6">
+        <header className="flex shrink-0 items-center gap-3 border-b bg-white shadow-xs px-4 py-2.5 sm:px-6">
           {toggleButton}
           <GlobalSearch />
           <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l pl-3">
             <Link to="/configuracion?seccion=cuenta" aria-label="Mi cuenta" title="Mi cuenta"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800 hover:bg-teal-200">
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-700 text-xs font-semibold text-white hover:bg-teal-800">
               {initials}
             </Link>
             <div className="hidden max-w-44 text-xs leading-tight sm:block">
