@@ -66,7 +66,7 @@ class Invitation(Record):
     clinic = models.OneToOneField(Clinic, on_delete=models.PROTECT)
     recipient = models.OneToOneField("accounts.User", on_delete=models.PROTECT)
     digest = models.CharField(max_length=64, unique=True)
-    expires = models.DateTimeField()
+    expires = models.DateTimeField(null=True)
     accepted = models.BooleanField(default=False)
 
 
@@ -75,3 +75,11 @@ class PlatformEvent(Record):
     actor = models.EmailField()
     action = models.CharField(max_length=80)
     reason = models.CharField(max_length=300, blank=True)
+
+
+class ImportBatch(Record):
+    clinic = models.ForeignKey(Clinic, on_delete=models.PROTECT)
+    actor = models.EmailField()
+    created_ids = models.JSONField()
+    snapshot = models.CharField(max_length=64)
+    reverted = models.BooleanField(default=False)

@@ -82,6 +82,15 @@ class PlatformTests(APITestCase):
         self.assertEqual(self.client.get(self.url, **self.auth).data["users"], 1)
         self.assertEqual(PlatformEvent.objects.count(), 4)
 
+    def test_deferred_invitation(self):
+        response = self.client.post(LIST, {**DATA, "email": "next@example.org", "defer_invitation": True}, **self.auth)
+        self.assertIsNone(response.data["token"])
+        url = LIST + str(response.data["id"]) + "/"
+        self.assertIsNone(self.client.get(url, **self.auth).data["expires"])
+        invitation = self.client.post(url, {"action": "invite"}, **self.auth)
+        self.assertTrue(invitation.data["token"])
+        self.assertIsNotNone(self.client.get(url, **self.auth).data["expires"])
+
     def test_logout(self):
         self.assertEqual(self.client.post(ROOT + "logout/", **self.auth).status_code, 200)
         self.assertEqual(self.client.get(LIST, **self.auth).status_code, 403)

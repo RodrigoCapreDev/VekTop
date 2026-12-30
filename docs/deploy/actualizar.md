@@ -24,7 +24,7 @@ dc up -d --no-deps --no-build --wait backend celery celery-beat &&
 dc ps
 ~~~
 
-El panel general incorpora la migración `clinics.0003`. Si falla `migrate --check`, seguí el apartado de migraciones pendientes al final de esta guía. Después del despliegue, [creá el primer operador](../administracion-clinicas.md).
+El panel general incorpora `clinics.0003` y la importación de datos requiere `clinics.0004` y `clinics.0005`. Si falla `migrate --check`, seguí el apartado de migraciones pendientes al final de esta guía. Después del despliegue, [creá el primer operador](../administracion-clinicas.md) si todavía no existe.
 
 ## 2. Verificar
 

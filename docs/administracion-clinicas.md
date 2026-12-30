@@ -32,10 +32,26 @@ Con la opción activa, el alta muestra una clave para cargar en la app de autent
 
 1. Elegí **Nueva clínica**, cargá la sede y el responsable y revisá el resumen antes de confirmar. El correo debe ser único. El plan es un dato manual sin facturación automática.
 2. Copiá el enlace y compartilo en privado con el responsable. Vence a las 48 horas y admite un solo uso. Si lo perdés, renovalo en la ficha. El enlace anterior deja de funcionar.
-3. Al definir su contraseña, el responsable activa la clínica y puede ingresar desde `/login`. La clínica empieza vacía.
+3. Al definir su contraseña, el responsable activa la clínica y puede ingresar desde `/login`. La clínica empieza vacía salvo que hayas importado datos.
 4. Desde la ficha podés editar los datos de la sede y el plan, consultar el historial, suspender con motivo y reactivar.
 
 El enlace de **Copiar enlace** corresponde al primer administrador. En una clínica pendiente, **Renovar invitación** invalida el enlace anterior. Generá el enlace desde la web publicada para que el destinatario pueda abrirlo fuera de tu equipo. Para sumar personal a una clínica activa, su administrador usa **Configuración → Usuarios** y asigna un rol y una contraseña. Ese flujo todavía no genera invitaciones.
+
+## Migrar tutores y pacientes
+
+Si la clínica viene de otro sistema, marcá **Migrar datos antes de generar la invitación** al revisar el alta. Así podés trabajar con la cuenta pendiente. Al terminar, en la ficha usá **Generar invitación**. Las 48 horas empiezan en ese momento. Para una clínica ya activa podés entrar directamente a **Migración de datos**.
+
+1. Probá **Probar con ejemplo → Validar y ver vista previa**. La muestra ficticia incluye a Milo y Luna con Ana Demo y a Pipa con Juan Demo. Este modo no permite confirmar.
+2. Conservá un respaldo de la base antes de una carga real y guardá el export original en un lugar privado. Descargá **Plantilla CSV** o seleccioná un CSV en UTF-8 o un XLSX de una hoja, con encabezados únicos y valores sin fórmulas. Máximo 5 MB, 50 columnas y 10.000 filas por lote.
+3. Asigná las columnas. Son obligatorios ID de tutor, nombre y teléfono. Para pacientes agregá ficha, nombre y especie. Se admiten correo, documento, raza, sexo (macho o hembra) y nacimiento (DD/MM/AAAA o AAAA-MM-DD). Conservá como texto los códigos con ceros iniciales. Las columnas omitidas no se guardan.
+4. Usá una fila por mascota. Repetí el mismo ID y los datos del tutor en cada fila y en futuros lotes de esa misma clínica. Para importar un tutor solo, dejá vacías todas las columnas del paciente. El importador crea registros nuevos y reutiliza tutores importados con el mismo ID y datos coincidentes. Ante posibles duplicados, revisá el archivo original. No sobrescribe fichas existentes.
+5. Compará los totales con el export y revisá la muestra de hasta diez filas. Si hay errores, descargá el informe, corregí el archivo y repetí la validación. La confirmación vence a los 30 minutos. Un error cancela todo el lote.
+6. Confirmá la clínica de destino. El servidor vuelve a validar, guarda y compara los registros nuevos con los valores preparados, incluidos los vínculos. **Verificar lote** repite la comparación contra el estado inicial. Un cambio posterior legítimo también puede dar una diferencia. Esta comprobación no detecta una elección equivocada de las columnas de origen.
+7. Antes de empezar a operar, pedile al administrador de la clínica que entre en **Pacientes y clientes** y busque algunas fichas del archivo por número. Revisen nombre, tutor, documento, especie y nacimiento. Incluyan un tutor con varias mascotas.
+
+**Revertir lote** elimina únicamente las altas de ese lote, incluidas las especies y razas creadas. Se cancela si se modificaron los registros o si existen vínculos que impiden borrarlos. Si varios lotes dependen entre sí, empezá por el último. El historial mantiene fechas, operador y cantidades. El archivo original no se archiva.
+
+Las historias clínicas, vacunas, turnos, ventas y artículos no se importan en esta versión.
 
 ## Diseño y próximos pasos
 

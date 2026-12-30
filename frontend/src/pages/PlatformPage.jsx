@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react"
+import ClinicImports from "./ClinicImports"
 import { ArrowLeft, Building2, Check, ChevronRight, Copy, LogOut, Plus, Search, ShieldCheck, Users } from "lucide-react"
 
 const root = (import.meta.env.VITE_API_URL || "") + "/api/platform/"
@@ -73,6 +74,7 @@ function Directory({ rows, open }) {
 
 function Editor({ clinic, save, busy }) {
   const [review, setReview] = useState(null)
+  const [defer, setDefer] = useState(false)
   const inputs = clinic ? fields.slice(0, 6) : fields
   return <section className={panel + " space-y-5 p-5"}>
     <h1 className={heading}>{clinic ? "Editar clínica" : review ? "Revisá el alta" : "Nueva clínica"}</h1>
@@ -94,10 +96,11 @@ function Editor({ clinic, save, busy }) {
       <dl className="grid gap-4 sm:grid-cols-2">{inputs.map(([name, label]) => <div key={name}>
         <dt className={subtle}>{label}</dt><dd className="break-words font-medium">{review[name] || "Sin asignar"}</dd>
       </div>)}</dl>
-      <p className={subtle}>La clínica queda pendiente hasta que el responsable active su cuenta. Compartí el enlace que se generará al confirmar.</p>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={defer} onChange={e => setDefer(e.target.checked)}/>Migrar datos antes de generar la invitación</label>
+      <p className={subtle}>{defer ? "Cuando termines la migración, generá el enlace desde la ficha de la clínica." : "La clínica queda pendiente hasta que el responsable active su cuenta. Compartí el enlace que se generará al confirmar."}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <button className="secondary" disabled={busy} onClick={() => setReview(null)}>Corregir</button>
-        <button className="primary" disabled={busy} onClick={() => save(review)}>Crear clínica</button>
+        <button className="primary" disabled={busy} onClick={() => save({...review, defer_invitation: defer})}>Crear clínica</button>
       </div>
     </>}
   </section>
@@ -119,16 +122,17 @@ function Invitation({ link }) {
   </section>
 }
 
-function Detail({ clinic, edit, save, busy }) {
+function Detail({ clinic, edit, save, busy, migrate }) {
   const [confirm, setConfirm] = useState(false)
   const pending = clinic.status === "Pendiente"
   const suspend = clinic.status === "Activa"
   const action = pending ? "invite" : suspend ? "suspend" : "resume"
-  const title = pending ? "Renovar invitación" : suspend ? "Suspender clínica" : "Reactivar clínica"
+  const title = pending ? (clinic.expires ? "Renovar invitación" : "Generar invitación") : suspend ? "Suspender clínica" : "Reactivar clínica"
   return <section className={panel + " space-y-5 p-5"}>
     <div className="flex flex-wrap items-center gap-3">
       <h1 className={heading + " break-words"}>{clinic.name}</h1><Status value={clinic.status}/>
       <button className="secondary sm:ml-auto" onClick={edit}>Editar datos</button>
+      {clinic.status !== "Suspendida" && <button className="primary" disabled={busy} onClick={migrate}>Migración de datos</button>}
       <button className="secondary" onClick={() => setConfirm(true)}>{title}</button>
     </div>
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -136,12 +140,12 @@ function Detail({ clinic, edit, save, busy }) {
         <dt className={subtle}>{label}</dt><dd className="break-words font-medium">{name === "created" ? date(clinic.created) : clinic[name] === "" ? "Sin asignar" : clinic[name]}</dd>
       </div>)}
     </dl>
-    {pending && <p className="text-amber-900">Invitación {Date.parse(clinic.expires) < Date.now() ? "vencida" : "válida hasta el " + new Date(clinic.expires).toLocaleString("es-AR")}</p>}
+    {pending && <p className="text-amber-900">Invitación {!clinic.expires ? "pendiente de generar" : Date.parse(clinic.expires) < Date.now() ? "vencida" : "válida hasta el " + new Date(clinic.expires).toLocaleString("es-AR")}</p>}
     {confirm && <form className="space-y-3 rounded-xl bg-slate-50 p-4" onSubmit={e => {
       e.preventDefault()
       save({ action, reason: new FormData(e.currentTarget).get("reason") })
     }}>
-      <p>{pending ? "El enlace anterior dejará de funcionar." : suspend ? "Todos los usuarios perderán el acceso, incluso con sesiones abiertas." : "Los usuarios habilitados recuperarán el acceso."}</p>
+      <p>{pending ? (clinic.expires ? "El enlace anterior dejará de funcionar." : "El enlace será válido durante 48 horas.") : suspend ? "Todos los usuarios perderán el acceso, incluso con sesiones abiertas." : "Los usuarios habilitados recuperarán el acceso."}</p>
       {suspend && <label className="block">Motivo de suspensión<input className="field" name="reason" required maxLength={300}/></label>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="secondary" onClick={() => setConfirm(false)}>Cancelar</button>
@@ -163,6 +167,7 @@ export default function PlatformPage({ activate }) {
   const [rows, setRows] = useState(null)
   const [clinic, setClinic] = useState(null)
   const [editing, setEditing] = useState(false)
+  const [migrating, setMigrating] = useState(false)
   const [link, setLink] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -171,6 +176,7 @@ export default function PlatformPage({ activate }) {
   function logout() {
     sessionStorage.removeItem(key)
     setToken("")
+    setMigrating(false)
     setRequiresCode(false)
     setClinic(null)
     setRows(null)
@@ -180,10 +186,11 @@ export default function PlatformPage({ activate }) {
   }
 
   async function request(path, body) {
+    const multipart = body instanceof FormData
     const res = await fetch(root + path + "/", {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json", ...(token && {Authorization: "Platform " + token}) },
-      body: body && JSON.stringify(body),
+      headers: { ...(!multipart && {"Content-Type": "application/json"}), ...(token && {Authorization: "Platform " + token}) },
+      body: multipart ? body : body && JSON.stringify(body),
     })
     if (res.status === 403 && token) {
       logout()
@@ -277,14 +284,17 @@ export default function PlatformPage({ activate }) {
       </div>
     </header>
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-8">
-      {(clinic || editing) && <button disabled={busy} className="flex items-center gap-2 font-medium text-teal-800" onClick={() => {
+      {!migrating && (clinic || editing) && <button disabled={busy} className="flex items-center gap-2 font-medium text-teal-800" onClick={() => {
         if (editing && clinic) { setEditing(false); setError("") }
         else open()
       }}><ArrowLeft size={16}/>{editing && clinic ? "Volver a la ficha" : "Clínicas"}</button>}
       {warning}
-      {link && <Invitation key={link} link={link}/>}
-      {editing ? <Editor {...{clinic, save, busy}}/> : clinic ?
-        <Detail key={clinic.status + clinic.events.length} {...{clinic, save, busy}} edit={() => setEditing(true)}/>
+      {link && !migrating && <Invitation key={link} link={link}/>}
+      {migrating ? <ClinicImports {...{clinic, request, run, busy}} back={() => run(async () => {
+        setClinic(await request("clinics/" + clinic.id))
+        setMigrating(false)
+      })}/> : editing ? <Editor {...{clinic, save, busy}}/> : clinic ?
+        <Detail key={clinic.status + clinic.events.length} {...{clinic, save, busy}} edit={() => setEditing(true)} migrate={() => { setError(""); setMigrating(true) }}/>
         : rows ? <Directory {...{rows, open}}/> : error ? <button className="secondary" onClick={() => open()}>Reintentar</button>
         : <div aria-label="Cargando clínicas" className="h-56 animate-pulse rounded-2xl bg-white"/>}
     </main>

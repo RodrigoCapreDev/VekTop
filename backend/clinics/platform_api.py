@@ -96,6 +96,7 @@ class ClinicData(serializers.Serializer):
 
 
 class Registration(ClinicData):
+    defer_invitation = serializers.BooleanField(default=False)
     full_name = serializers.CharField(max_length=160)
     email = serializers.EmailField(max_length=254)
 
@@ -169,11 +170,17 @@ class Directory(PlatformView):
             with transaction.atomic():
                 address, phone = values.pop("address"), values.pop("phone")
                 name, email = values.pop("full_name"), values.pop("email")
+                deferred = values.pop("defer_invitation")
                 clinic = Clinic.objects.create(active=False, **values)
                 Branch.objects.create(clinic=clinic, name="Sede principal", address=address, phone=phone)
                 admin = User.objects.create_user(email, full_name=name, role="admin", clinic=clinic, is_active=False)
-                token = issue(clinic, admin)
-                record(clinic, request.operator.email, "Alta e invitación")
+                if deferred:
+                    Invitation.objects.create(clinic=clinic, recipient=admin, digest=secrets.token_hex(32))
+                    token = None
+                    record(clinic, request.operator.email, "Alta pendiente de migración")
+                else:
+                    token = issue(clinic, admin)
+                    record(clinic, request.operator.email, "Alta e invitación")
         except IntegrityError:
             raise ValidationError("No se pudo crear la clínica. Revisá si el correo ya está registrado.")
         return Response({"id": clinic.pk, "token": token}, status=201)
@@ -206,7 +213,7 @@ class Detail(PlatformView):
             label = "Datos actualizados"
         elif action == "invite" and pending:
             result["token"] = issue(clinic, pending.recipient)
-            label = "Invitación renovada"
+            label = "Invitación renovada" if pending.expires else "Invitación generada"
         elif action in ("suspend", "resume") and not pending and clinic.active == (action == "suspend"):
             if clinic.active:
                 reason = serializers.CharField(max_length=300).run_validation(request.data.get("reason"))
