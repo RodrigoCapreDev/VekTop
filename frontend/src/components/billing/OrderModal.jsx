@@ -1,4 +1,5 @@
 import SearchPicker from "../SearchPicker"
+import ReasonConfirmDialog from "../ReasonConfirmDialog"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -177,6 +178,7 @@ export default function OrderModal({
   )
   const [autoIssueDoc, setAutoIssueDoc] = useState(true)
   const [zeroReason, setZeroReason] = useState("")
+  const [reasonModal, setReasonModal] = useState(null)
 
   useEffect(() => {
     setPaymentRows(
@@ -322,6 +324,7 @@ export default function OrderModal({
   }
 
   return (
+    <>
     <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
       className="m-auto max-h-none w-[min(96vw,1160px)] max-w-none overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
       <div className="flex max-h-[92dvh] flex-col text-sm">
@@ -758,12 +761,18 @@ export default function OrderModal({
                               </strong>
                               {isCashier && !reversed && (
                                 <button type="button" disabled={busy} className="secondary py-1 text-xs text-red-700"
-                                  onClick={() => {
-                                    const reason = window.prompt("Motivo de la reversión de imputación:")
-                                    if (reason && reason.trim()) {
-                                      runAction(() => onReverseAllocation(a.payment_id, a.id, reason.trim()), "Imputación revertida.")
-                                    }
-                                  }}>
+                                  onClick={() => setReasonModal({
+                                    title: a.payment_kind === "deposit" ? "Revertir seña aplicada" : "Revertir cobro aplicado",
+                                    summary: `${a.payment_method} · ${ars(a.amount)}${a.payment_reference ? ` · Ref: ${a.payment_reference}` : ""}`,
+                                    description: "El importe volverá a figurar como saldo pendiente en esta operación y quedará disponible en el pago original del cliente.",
+                                    placeholder: "Ej. Se cargó con otro medio de pago o importe incorrecto.",
+                                    confirmLabel: "Revertir cobro",
+                                    icon: "revert",
+                                    onConfirm: async reason => {
+                                      await onReverseAllocation(a.payment_id, a.id, reason)
+                                      setNotice("Imputación revertida.")
+                                    },
+                                  })}>
                                   <RotateCcw size={12}/>Revertir
                                 </button>
                               )}
@@ -925,15 +934,18 @@ export default function OrderModal({
                         </button>
                         {isAdmin && (
                           <button type="button" disabled={busy} className="secondary py-1 text-xs text-red-700"
-                            onClick={() => {
-                              const reason = window.prompt("Motivo de anulación del comprobante interno X:")
-                              if (reason && reason.trim()) {
-                                runAction(
-                                  () => onVoidInternalDoc(order.id, order.active_internal_document.id, reason.trim()),
-                                  "Comprobante interno anulado."
-                                )
-                              }
-                            }}>
+                            onClick={() => setReasonModal({
+                              title: "Anular comprobante interno X",
+                              summary: `${order.active_internal_document.series} · Nº ${order.active_internal_document.number} · ${ars(order.active_internal_document.total)}`,
+                              description: "El comprobante quedará registrado como anulado en la auditoría y podrás emitir uno nuevo si corresponde.",
+                              placeholder: "Ej. Cambio de destinatario o error de emisión.",
+                              confirmLabel: "Anular comprobante X",
+                              icon: "warning",
+                              onConfirm: async reason => {
+                                await onVoidInternalDoc(order.id, order.active_internal_document.id, reason)
+                                setNotice("Comprobante interno anulado.")
+                              },
+                            })}>
                             Anular X
                           </button>
                         )}
@@ -972,15 +984,18 @@ export default function OrderModal({
                       )}
                       {isAdmin && (
                         <button type="button" disabled={busy} className="secondary mt-1 py-1 text-xs text-red-700"
-                          onClick={() => {
-                            const reason = window.prompt("Motivo de anulación del registro de factura fiscal:")
-                            if (reason && reason.trim()) {
-                              runAction(
-                                () => onVoidInvoice(order.id, order.active_sales_invoice.id, reason.trim()),
-                                "Registro de factura anulado."
-                              )
-                            }
-                          }}>
+                          onClick={() => setReasonModal({
+                            title: "Anular registro de factura fiscal",
+                            summary: `${order.active_sales_invoice.kind} ${order.active_sales_invoice.point_of_sale}-${order.active_sales_invoice.number}`,
+                            description: "Anula el registro interno en VekTop para poder cargar la factura corregida.",
+                            placeholder: "Ej. Número o CAE cargado con error.",
+                            confirmLabel: "Anular registro",
+                            icon: "warning",
+                            onConfirm: async reason => {
+                              await onVoidInvoice(order.id, order.active_sales_invoice.id, reason)
+                              setNotice("Registro de factura anulado.")
+                            },
+                          })}>
                           Anular registro
                         </button>
                       )}
@@ -1048,12 +1063,18 @@ export default function OrderModal({
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && !isVoid && (
               <button type="button" disabled={busy} className="secondary text-xs text-red-700"
-                onClick={() => {
-                  const reason = window.prompt("Motivo de anulación de la " + documentLabel + ":")
-                  if (reason && reason.trim()) {
-                    runAction(() => onVoidOrder(order.id, reason.trim()), isClosed ? "Venta anulada." : "Comanda anulada.")
-                  }
-                }}>
+                onClick={() => setReasonModal({
+                  title: isClosed ? "Anular venta" : "Anular comanda",
+                  summary: `${order.owner_name} · Total ${ars(order.total)}`,
+                  description: "La operación pasará a Anuladas con el motivo guardado en auditoría. Requiere no tener cobros ni comprobantes vigentes.",
+                  placeholder: "Ej. Operación duplicada o cancelada por el cliente.",
+                  confirmLabel: `Anular ${documentLabel}`,
+                  icon: "warning",
+                  onConfirm: async reason => {
+                    await onVoidOrder(order.id, reason)
+                    setNotice(isClosed ? "Venta anulada." : "Comanda anulada.")
+                  },
+                })}>
                 <AlertTriangle size={14}/>Anular {documentLabel}
               </button>
             )}
@@ -1062,5 +1083,13 @@ export default function OrderModal({
         </footer>
       </div>
     </dialog>
+
+    {reasonModal && (
+      <ReasonConfirmDialog
+        {...reasonModal}
+        close={() => setReasonModal(null)}
+      />
+    )}
+    </>
   )
 }
