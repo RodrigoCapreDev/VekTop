@@ -1,5 +1,6 @@
+import ClientFields from "../components/ClientFields"
 import React, { useEffect, useId, useRef, useState } from "react"
-import { Link, useNavigate, useOutletContext } from "react-router-dom"
+import { Link, useOutletContext } from "react-router-dom"
 import { ArrowRight, Check, MessageCircle, Plus, Search, User, X } from "lucide-react"
 
 const normalize = value => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s()+-]/g, "")
@@ -32,33 +33,12 @@ export function ClientForm({ client = {}, close, submit }) {
       <form className="grid gap-4 text-sm" onSubmit={save}>
         <div className="flex items-center justify-between">
           <h2 id={idPrefix + "-title"} className="text-xl font-semibold">
-            {client.id ? "Editar cliente" : "Nuevo cliente"}
+            Editar cliente
           </h2>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
             onClick={() => ref.current.close()}><X size={18}/></button>
         </div>
-        <div>
-          <label htmlFor={idPrefix + "-name"} className="block font-medium">Nombre y apellido / Razón social</label>
-          <input id={idPrefix + "-name"} className="field" name="full_name" required maxLength={180}
-            pattern=".*\S.*" defaultValue={client.full_name || ""}/>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor={idPrefix + "-phone"} className="block font-medium">Teléfono</label>
-            <input id={idPrefix + "-phone"} className="field" name="phone" type="tel" required maxLength={180}
-              pattern=".*[0-9].*" defaultValue={client.phone || ""}/>
-          </div>
-          <div>
-            <label htmlFor={idPrefix + "-doc"} className="block font-medium">DNI / CUIT</label>
-            <input id={idPrefix + "-doc"} className="field" name="document" maxLength={180}
-              defaultValue={client.document || ""} placeholder="Opcional"/>
-          </div>
-        </div>
-        <div>
-          <label htmlFor={idPrefix + "-email"} className="block font-medium">Correo electrónico</label>
-          <input id={idPrefix + "-email"} className="field" name="email" type="email"
-            defaultValue={client.email || ""} placeholder="Opcional"/>
-        </div>
+        <ClientFields client={client}/>
         <p className="text-xs text-slate-600">
           Un cliente puede registrarse sin mascotas (por ejemplo, para compras de farmacia o alimento) y asociar mascotas después.
         </p>
@@ -74,12 +54,10 @@ export function ClientForm({ client = {}, close, submit }) {
   )
 }
 
-export default function ClientsPage({ clients, patients, saveClient }) {
+export default function ClientsPage({ clients, patients }) {
   const { toggle } = useOutletContext()
-  const navigate = useNavigate()
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState("Todos")
-  const [adding, setAdding] = useState(false)
 
   const petsByOwner = new Map()
   for (const pet of patients) {
@@ -97,10 +75,6 @@ export default function ClientsPage({ clients, patients, saveClient }) {
       .some(value => normalize(value || "").includes(normalize(search)))
   })
 
-  async function create(values) {
-    const saved = await saveClient(values)
-    navigate("/clientes/" + saved.id)
-  }
 
   return <>
     <div className="flex flex-wrap items-center gap-3">
@@ -122,9 +96,9 @@ export default function ClientsPage({ clients, patients, saveClient }) {
             onClick={() => setFilter(label)}>{label}</button>
         ))}
       </div>
-      <button type="button" className="primary md:ml-auto" onClick={() => setAdding(true)}>
+      <Link className="primary md:ml-auto" to="/clientes/nuevo">
         <Plus size={16}/>Nuevo cliente
-      </button>
+      </Link>
     </div>
 
     <div className="rounded-lg border text-sm">
@@ -174,6 +148,5 @@ export default function ClientsPage({ clients, patients, saveClient }) {
       {!rows.length && <p className="p-6 text-center text-slate-600">No encontramos clientes con esos datos.</p>}
     </div>
 
-    {adding && <ClientForm close={() => setAdding(false)} submit={create}/>}
   </>
 }

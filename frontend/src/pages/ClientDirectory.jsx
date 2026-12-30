@@ -1,3 +1,4 @@
+import NewClientPage from "./NewClientPage"
 import React, { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { authenticatedRequest as api } from "../useSession"
@@ -26,7 +27,7 @@ export default function ClientDirectory({ account }) {
   }, [retry])
 
   useEffect(() => {
-    if (!id || !data) {
+    if (!id || id === "nuevo" || !data) {
       setBilling({ orders: [], payments: [], items: [] })
       return
     }
@@ -151,6 +152,7 @@ export default function ClientDirectory({ account }) {
   )
   if (!data) return <p role="status" className="text-sm text-slate-600">Cargando clientes…</p>
 
+  if (id === "nuevo") return <NewClientPage saveClient={saveClient}/>
   return id
     ? <ClientPage
         account={account}
@@ -164,9 +166,5 @@ export default function ClientDirectory({ account }) {
         saveClient={saveClient}
         archiveClient={archiveClient}
       />
-    : <ClientsPage
-        clients={data.clients}
-        patients={data.patients}
-        saveClient={saveClient}
-      />
+    : <ClientsPage clients={data.clients} patients={data.patients}/>
 }
