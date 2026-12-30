@@ -296,7 +296,7 @@ export default function BillingPage({
       {/* Estado de caja diaria (Apertura / Arqueo y Cierre) */}
       {openSession ? (
         <section aria-label="Caja diaria abierta"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-sm">
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
@@ -323,10 +323,10 @@ export default function BillingPage({
         </section>
       ) : (
         <section aria-label="Caja diaria cerrada"
-          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm">
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
           <div>
-            <p className="font-semibold text-amber-950">Caja diaria cerrada</p>
-            <p className="text-xs text-amber-900">
+            <p className="font-semibold text-slate-900">Caja diaria cerrada</p>
+            <p className="text-xs text-slate-600">
               Abrí una nueva jornada con el fondo inicial de efectivo para controlar ingresos, egresos y el cierre diario.
             </p>
           </div>
@@ -340,11 +340,11 @@ export default function BillingPage({
       <div className="my-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Cobrado hoy (neto)</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-teal-800">{ars(collectedToday)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{ars(collectedToday)}</p>
         </div>
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Saldo pendiente</p>
-          <p className={`mt-1 text-2xl font-semibold tabular-nums ${totalBalance > 0 ? "text-amber-800" : "text-slate-900"}`}>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
             {ars(totalBalance)}
           </p>
         </div>
@@ -354,12 +354,12 @@ export default function BillingPage({
         </div>
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Señas y saldos a favor</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-sky-900">{ars(availableCreditTotal)}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{ars(availableCreditTotal)}</p>
         </div>
       </div>
 
       {/* Pestañas principales */}
-      <div role="tablist" aria-label="Vistas de caja" className="mb-4 flex gap-5 border-b">
+      <div role="tablist" aria-label="Vistas de caja" className="mb-4 flex gap-5 overflow-x-auto whitespace-nowrap border-b">
         {[
           ["orders", `Comandas y ventas (${orders.length})`, Receipt],
           ["payments", `Cobros y señas (${payments.length})`, Wallet],
@@ -451,7 +451,7 @@ export default function BillingPage({
                 return (
                   <tr key={o.id} className="hover:bg-slate-50/70">
                     <th scope="row" className="whitespace-nowrap px-4 py-3 font-normal">
-                      <span className={"inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold " + kBadge}>
+                      <span className={"inline-block text-sm font-medium " + kBadge}>
                         {kLabel}
                       </span>
                       <p className="mt-1 text-xs text-slate-500">{formatDateTime(o.created_at)}</p>
@@ -484,14 +484,14 @@ export default function BillingPage({
                       {ars(o.total)}
                     </td>
                     <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${
-                      Number(o.balance) > 0 && o.status !== "void" ? "text-amber-800" : "text-slate-600"
+                      Number(o.balance) > 0 && o.status !== "void" ? "text-slate-900" : "text-slate-600"
                     }`}>
                       {ars(o.balance)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + sBadge}>{sLabel}</span>
-                        <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + pBadge}>{pLabel}</span>
+                      <div className="flex items-center gap-2">
+                        <span className={"text-xs " + sBadge}>{sLabel}</span>
+                        {sLabel !== pLabel && <span className={"rounded-full px-2 py-1 text-xs font-medium " + pBadge}>{pLabel}</span>}
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -546,7 +546,7 @@ export default function BillingPage({
                   </td>
                   <td className="px-4 py-3 text-xs">
                     <span className={`mr-1.5 rounded-full px-2 py-0.5 font-medium ${
-                      p.kind === "deposit" ? "bg-sky-100 text-sky-900" : "bg-teal-50 text-teal-800"
+                      p.kind === "deposit" ? "bg-slate-100 text-slate-900" : "bg-teal-50 text-teal-800"
                     }`}>
                       {p.kind === "deposit" ? "Seña" : "Cobro"}
                     </span>

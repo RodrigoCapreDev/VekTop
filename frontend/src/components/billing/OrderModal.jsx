@@ -1,3 +1,4 @@
+import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -103,10 +104,10 @@ export default function OrderModal({
   const [notice, setNotice] = useState("")
 
   // Line add state
-  const [itemId, setItemId] = useState(items[0]?.id || "")
-  const [lineDesc, setLineDesc] = useState(items[0]?.name || "")
+  const [itemId, setItemId] = useState("")
+  const [lineDesc, setLineDesc] = useState("")
   const [lineQty, setLineQty] = useState("1")
-  const [linePrice, setLinePrice] = useState(items[0] ? String(items[0].current_price) : "")
+  const [linePrice, setLinePrice] = useState("")
 
   // Close sin cargo reason
   const [zeroReason, setZeroReason] = useState("")
@@ -132,7 +133,10 @@ export default function OrderModal({
   function selectCatalogItem(nextId) {
     setItemId(nextId)
     const found = items.find(i => i.id === nextId)
-    if (found) {
+    if (!found) {
+      setLineDesc("")
+      setLinePrice("")
+    } else {
       setLineDesc(found.name)
       setLinePrice(String(found.current_price))
     }
@@ -214,9 +218,9 @@ export default function OrderModal({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={"rounded-full px-2.5 py-0.5 text-xs font-semibold " + kindBadge}>{kindLabel}</span>
-              <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + statusBadge}>{statusLabel}</span>
-              <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + payBadge}>{payLabel}</span>
+              <span className={"text-xs font-semibold " + kindBadge}>{kindLabel}</span>
+              <span className={"border-l pl-2 text-xs " + statusBadge}>{statusLabel}</span>
+              {payLabel !== statusLabel && <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + payBadge}>{payLabel}</span>}
             </div>
             <h1 id={idPrefix + "-title"} className="mt-1 truncate text-lg font-semibold tracking-tight sm:text-xl">
               <Link to={"/clientes/" + order.owner_id} onClick={() => ref.current.close()}
@@ -255,7 +259,7 @@ export default function OrderModal({
                 <p className="text-[11px] text-slate-600">
                   Presup.: {ars(order.accepted_estimate_total)}
                   {Number(order.estimate_diff) !== 0 && (
-                    <span className={Number(order.estimate_diff) > 0 ? " ml-1 font-semibold text-amber-800" : " ml-1 font-semibold text-emerald-700"}>
+                    <span className={Number(order.estimate_diff) > 0 ? " ml-1 font-semibold text-amber-800" : " ml-1 font-semibold text-slate-700"}>
                       ({Number(order.estimate_diff) > 0 ? "+" : ""}{ars(order.estimate_diff)})
                     </span>
                   )}
@@ -264,16 +268,12 @@ export default function OrderModal({
             </div>
             <div className="rounded-xl border bg-slate-50 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cobrado / aplicado</p>
-              <p className="mt-1 text-lg font-semibold tabular-nums text-teal-800">{ars(order.allocated_total)}</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{ars(order.allocated_total)}</p>
               <p className="text-[11px] text-slate-600">Imputaciones vigentes</p>
             </div>
-            <div className={`col-span-2 rounded-xl border p-3.5 sm:col-span-1 ${
-              balance > 0 ? "border-amber-200 bg-amber-50/70" : "border-emerald-200 bg-emerald-50/70"
-            }`}>
+            <div className="col-span-2 rounded-xl border bg-slate-50 p-3.5 sm:col-span-1">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">Saldo pendiente</p>
-              <p className={`mt-1 text-lg font-semibold tabular-nums ${
-                balance > 0 ? "text-amber-950" : "text-emerald-800"
-              }`}>{ars(order.balance)}</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-teal-800">{ars(order.balance)}</p>
               <p className="text-[11px] text-slate-600">
                 {balance > 0 ? "Pendiente de cobro" : "Sin saldo pendiente"}
               </p>
@@ -281,7 +281,7 @@ export default function OrderModal({
           </div>
 
           {/* Pestañas */}
-          <div role="tablist" aria-label="Secciones de la comanda" className="flex gap-3 border-b">
+          <div role="tablist" aria-label="Secciones de la comanda" className="flex gap-3 overflow-x-auto whitespace-nowrap border-b">
             {tabs.map(([key, label, Icon]) => (
               <button key={key} id={`${idPrefix}-tab-${key}`} type="button" role="tab"
                 aria-selected={tab === key}
@@ -357,15 +357,12 @@ export default function OrderModal({
               {isOpen && (
                 <form onSubmit={handleAddLine} className="grid gap-3 rounded-xl border bg-slate-50 p-4">
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700">Agregar consumo o producto</h2>
-                  <div className="grid gap-2.5 sm:grid-cols-[1.4fr_1.2fr_76px_110px]">
-                    <div>
-                      <label htmlFor={idPrefix + "-add-item"} className="block text-[11px] font-medium text-slate-600">Catálogo</label>
-                      <select id={idPrefix + "-add-item"} required className="field py-1.5 text-xs"
-                        value={itemId} onChange={e => selectCatalogItem(e.target.value)}>
-                        {items.map(it => (
-                          <option key={it.id} value={it.id}>{it.name} ({ars(it.current_price)})</option>
-                        ))}
-                      </select>
+                  <div className="grid gap-2.5 sm:grid-cols-[1fr_100px_140px]">
+                    <div className="sm:col-span-full">
+                      <label htmlFor={idPrefix + "-add-item"}>Catálogo</label>
+                      <SearchPicker id={idPrefix + "-add-item"} label="Artículo" placeholder="Buscar producto o servicio"
+                        options={items.map(it => ({ id: it.id, title: it.name, detail: ars(it.current_price) }))}
+                        value={itemId} onChange={selectCatalogItem}/>
                     </div>
                     <div>
                       <label htmlFor={idPrefix + "-add-desc"} className="block text-[11px] font-medium text-slate-600">Descripción</label>
@@ -386,7 +383,7 @@ export default function OrderModal({
                     </div>
                   </div>
                   <div className="flex justify-end">
-                    <button type="submit" disabled={busy || !items.length} className="primary py-1.5 text-xs disabled:opacity-50">
+                    <button type="submit" disabled={busy || !itemId} className="primary py-1.5 text-xs disabled:opacity-50">
                       <Plus size={14}/>Agregar a comanda
                     </button>
                   </div>
@@ -425,10 +422,10 @@ export default function OrderModal({
             <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-payments`} className="space-y-4">
               {/* Señas quirúrgicas disponibles */}
               {isCashier && !isVoid && balance > 0 && !!order.available_deposits.length && (
-                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs">
-                  <p className="font-semibold text-emerald-950">Señas quirúrgicas disponibles para aplicar</p>
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
+                  <p className="font-semibold text-slate-950">Señas quirúrgicas disponibles para aplicar</p>
                   {order.available_deposits.map(dep => (
-                    <div key={dep.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2">
+                    <div key={dep.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <div>
                         <span className="font-semibold text-slate-900">{dep.method}</span>
                         {dep.reference && <span className="ml-1.5 text-slate-500">Ref: {dep.reference}</span>}
@@ -519,7 +516,7 @@ export default function OrderModal({
                           <div>
                             <div className="flex items-center gap-2">
                               <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                a.payment_kind === "deposit" ? "bg-sky-100 text-sky-900" : "bg-teal-50 text-teal-800"
+                                a.payment_kind === "deposit" ? "bg-slate-100 text-slate-900" : "bg-teal-50 text-teal-800"
                               }`}>
                                 {a.payment_kind === "deposit" ? "Seña" : "Cobro"}
                               </span>

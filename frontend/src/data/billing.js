@@ -37,23 +37,23 @@ export const itemKindLabels = {
 }
 
 export const orderKindLabels = {
-  counter: ["Mostrador", "bg-violet-50 text-violet-900"],
-  consultation: ["Consulta", "bg-teal-50 text-teal-800"],
-  surgery: ["Cirugía", "bg-sky-50 text-sky-900"],
+  counter: ["Mostrador", "text-slate-700"],
+  consultation: ["Consulta", "text-slate-700"],
+  surgery: ["Cirugía", "text-slate-700"],
 }
 
 export const orderStatusStyles = {
-  open: ["Abierta", "bg-amber-100 text-amber-900"],
-  closed: ["Cerrada", "bg-slate-100 text-slate-700"],
-  void: ["Anulada", "bg-red-100 text-red-800"],
+  open: ["Abierta", "text-slate-700"],
+  closed: ["Cerrada", "text-slate-700"],
+  void: ["Anulada", "text-slate-700"],
 }
 
 export const paymentStatusStyles = {
-  paid: ["Saldada", "bg-emerald-100 text-emerald-800"],
-  partial: ["Pago parcial", "bg-amber-100 text-amber-900"],
-  unpaid: ["Pendiente", "bg-rose-100 text-rose-800"],
+  paid: ["Saldada", "bg-teal-50 text-teal-800"],
+  partial: ["Pago parcial", "bg-slate-100 text-slate-800"],
+  unpaid: ["Pendiente", "bg-slate-100 text-slate-800"],
   no_charge: ["Sin cargo", "bg-slate-100 text-slate-700"],
-  void: ["Anulada", "bg-red-100 text-red-800"],
+  void: ["Anulada", "bg-slate-100 text-slate-600"],
 }
 
 export const paymentMethods = [
