@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
-import { Clock3, List, Plus, X } from "lucide-react"
+import { ArrowRight, Clock3, List, Play, Plus, Stethoscope, TriangleAlert, X, Zap } from "lucide-react"
 import MetricValue from "../components/MetricValue"
 import ScheduleNavigation from "../components/ScheduleNavigation"
 import { formatDay, localDay, shift } from "../data/mockData"
@@ -8,6 +8,7 @@ import { shiftsForDay, overlaps } from "../data/shifts"
 import AppointmentList from "../components/appointments/AppointmentList"
 import AppointmentCard from "../components/appointments/AppointmentCard"
 import AppointmentModal from "../components/appointments/AppointmentModal"
+import WaitTimer, { OverbookingBadge } from "../components/appointments/WaitTimer"
 
 function initialsOf(name) {
   const words = name.replace(/^(Dr\.|Dra\.)\s+/i, "").trim().split(/\s+/)
@@ -69,12 +70,41 @@ function ColumnHeader({ column, week, pending }) {
 export default function AgendaPage({
   initialList,
   pending,
-  account, vets, shifts, patients, items, day, setDay, week, setWeek, save,
+  account,
+  vets,
+  shifts,
+  rooms = [],
+  patients,
+  items,
+  waitingToday = [],
+  day,
+  setDay,
+  week,
+  setWeek,
+  save,
+  onStartConsultation = null,
 }) {
   const { mine, toggle } = useOutletContext()
   const [listView, setListView] = useState(initialList)
   const [filter, setFilter] = useState("")
   const [editing, edit] = useState(null)
+  const [startingId, setStartingId] = useState(null)
+  const [queueError, setQueueError] = useState("")
+
+  const waitingConsults = waitingToday.filter(a => !a.surgeryId && a.roomKind !== "surgery")
+
+  async function handleQuickStart(appt) {
+    if (!onStartConsultation) return
+    setQueueError("")
+    setStartingId(appt.id)
+    try {
+      await onStartConsultation(appt)
+    } catch (err) {
+      setQueueError(err.message)
+    } finally {
+      setStartingId(null)
+    }
+  }
 
   const selectedVetId = mine ? (account.veterinarian_id || "") : filter
   const visibleVets = vets.filter(v => !selectedVetId || v.id === selectedVetId)
@@ -122,13 +152,88 @@ export default function AgendaPage({
       <span className="text-sm text-slate-600 first-letter:uppercase">
         {formatDay(day)}{week && " – " + formatDay(days[6], true)}
       </span>
-      {!mine && (
-        <button type="button" disabled={!vets.length} className="primary ml-auto disabled:opacity-50"
-          onClick={() => edit({})}>
-          <Plus size={16}/>Nuevo turno
-        </button>
-      )}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {mine ? (
+          <>
+            <Link to="/consultas" className="secondary">
+              <Stethoscope size={15}/>Consultas
+              {waitingConsults.length > 0 && (
+                <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-xs font-semibold text-sky-900">
+                  {waitingConsults.length}
+                </span>
+              )}
+            </Link>
+            <button type="button" disabled={!vets.length || !rooms.length}
+              className="primary disabled:opacity-50"
+              onClick={() => edit({ _overbooking: true })}>
+              <Zap size={16}/>Sobreturno
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={!vets.length || !rooms.length}
+              className="secondary border-violet-200 bg-violet-50 text-violet-900 hover:bg-violet-100 disabled:opacity-50"
+              onClick={() => edit({ _overbooking: true })}>
+              <Zap size={15}/>Sobreturno
+            </button>
+            <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
+              onClick={() => edit({})}>
+              <Plus size={16}/>Nuevo turno
+            </button>
+          </>
+        )}
+      </div>
     </div>
+
+    {mine && waitingConsults.length > 0 && (
+      <section aria-label="Pacientes en sala de espera ahora"
+        className="mt-2.5 rounded-xl border border-sky-200 bg-sky-50/80 p-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-semibold text-sky-950">
+            <Clock3 size={16} className="text-sky-700"/>
+            <span>En espera ahora ({waitingConsults.length})</span>
+          </div>
+          <Link to="/consultas" className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline">
+            Abrir cola completa en Consultas <ArrowRight size={13}/>
+          </Link>
+        </div>
+        {queueError && <p role="alert" className="mt-2 text-xs text-red-700">{queueError}</p>}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {waitingConsults.map((a, idx) => (
+            <div key={a.id}
+              className="flex min-w-0 flex-1 basis-72 items-center justify-between gap-3 rounded-lg border border-sky-200/80 bg-white px-3 py-2 shadow-2xs">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-bold text-slate-500">#{idx + 1}</span>
+                  <strong className="truncate text-slate-900">{a.pet}</strong>
+                  {a.isOverbooking && <OverbookingBadge compact/>}
+                  {a.waitingSince && <WaitTimer since={a.waitingSince} compact/>}
+                </div>
+                <p className="mt-0.5 truncate text-xs text-slate-600">
+                  {a.reason} · {a.room}
+                </p>
+                {a.petAlert && (
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-900">
+                    <TriangleAlert size={11}/>{a.petAlert}
+                  </p>
+                )}
+              </div>
+              {onStartConsultation && (
+                <button
+                  type="button"
+                  disabled={startingId === a.id}
+                  onClick={() => handleQuickStart(a)}
+                  className="primary shrink-0 px-2.5 py-1.5 text-xs">
+                  {a.encounterStatus === "open"
+                    ? <><Stethoscope size={13}/>Continuar</>
+                    : <><Play size={13}/>{startingId === a.id ? "Abriendo…" : "Iniciar"}</>}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
 
     <div className="my-2.5 flex flex-wrap items-center gap-2">
       <ScheduleNavigation day={day} setDay={setDay} week={week} setWeek={setWeek}/>
@@ -219,8 +324,12 @@ export default function AgendaPage({
         item={editing}
         vets={vets}
         shifts={shifts}
+        rooms={rooms}
         patients={patients}
+        initialOverbooking={Boolean(editing._overbooking)}
+        mine={mine}
         canEditSchedule={!mine}
+        onStartConsultation={onStartConsultation}
         day={day}
         vetId={selectedVetId || vets[0]?.id}
         close={() => edit(null)}

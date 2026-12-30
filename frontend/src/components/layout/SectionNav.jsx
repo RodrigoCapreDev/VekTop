@@ -23,6 +23,7 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   if (
     pathname.startsWith("/turnos") ||
     pathname.startsWith("/mis-turnos") ||
+    pathname.startsWith("/consultas") ||
     pathname.startsWith("/quirofano") ||
     pathname.startsWith("/horarios")
   ) {
@@ -32,10 +33,12 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
       items: mine
         ? [
             { to: "/mis-turnos", icon: CalendarCheck, label: "Mis turnos", active: pathname.startsWith("/mis-turnos") },
+            { to: "/consultas", icon: Stethoscope, label: "Consultas", active: pathname.startsWith("/consultas") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
           ]
         : [
             { to: "/turnos", icon: CalendarDays, label: "Agenda", active: pathname.startsWith("/turnos") },
+            { to: "/consultas", icon: Stethoscope, label: "Consultas", active: pathname.startsWith("/consultas") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
             { to: "/horarios", icon: CalendarClock, label: "Horarios y consultorios", active: pathname.startsWith("/horarios") },
             { to: "/tv", icon: Monitor, label: "Sala de espera", active: false },

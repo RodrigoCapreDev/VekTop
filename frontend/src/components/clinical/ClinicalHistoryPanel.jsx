@@ -5,6 +5,7 @@ import {
   FileText, History, Plus, Scale, Search, Stethoscope, Thermometer, X,
 } from "lucide-react"
 import { shortDate } from "../../data/patients"
+import { OverbookingBadge } from "../appointments/WaitTimer"
 
 const formatDateTime = iso => iso
   ? new Date(iso).toLocaleString("es-AR", {
@@ -123,13 +124,16 @@ function EvolutionModal({
             <Stethoscope size={20}/>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight sm:text-xl">
-              {isNew
-                ? "Nueva evolución clínica"
-                : isAmend
-                  ? `Corrección de evolución (v${(existingNote?.version || 1) + 1})`
-                  : "Continuar evolución clínica"}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight sm:text-xl">
+                {isNew
+                  ? "Nueva evolución clínica"
+                  : isAmend
+                    ? `Corrección de evolución (v${(existingNote?.version || 1) + 1})`
+                    : "Registrar evolución clínica"}
+              </h2>
+              {encounter?.appointment_is_overbooking && <OverbookingBadge compact/>}
+            </div>
             <p className="truncate text-xs text-slate-600">
               {patient.pet} · {patient.species} · {patient.record}
             </p>
@@ -224,7 +228,7 @@ function EvolutionModal({
           <div>
             <label htmlFor={idPrefix + "-reason"} className="block font-medium">Motivo de consulta</label>
             <input id={idPrefix + "-reason"} name="reason" required pattern=".*\S.*"
-              defaultValue={existingNote?.reason || selectedAppt?.reason || ""}
+              defaultValue={existingNote?.reason || encounter?.appointment_reason || selectedAppt?.reason || ""}
               placeholder="Ej. Control anual, decaimiento, vómitos, control dermatológico…"
               className="field"/>
           </div>
@@ -551,6 +555,8 @@ export default function ClinicalHistoryPanel({
   appointments = [],
   vets = [],
   rooms = [],
+  initialEncounterId = null,
+  onConsumedInitialEncounter = null,
   onCreateEncounter,
   onSaveNote,
   onCloseEncounter,
@@ -560,6 +566,17 @@ export default function ClinicalHistoryPanel({
   const [query, setQuery] = useState("")
   const [modal, setModal] = useState(null)
   const [actionError, setActionError] = useState("")
+
+  useEffect(() => {
+    if (!initialEncounterId || !canWrite) return
+    const target = encounters.find(e => e.id === initialEncounterId && e.kind === "consultation")
+    if (!target) return
+    setModal({
+      mode: target.latest_note?.signed_at ? "amend" : "continue",
+      encounter: target,
+    })
+    if (onConsumedInitialEncounter) onConsumedInitialEncounter()
+  }, [initialEncounterId, encounters, canWrite, onConsumedInitialEncounter])
 
   // Signos vitales más recientes y tendencia de peso
   const notesWithWeight = encounters

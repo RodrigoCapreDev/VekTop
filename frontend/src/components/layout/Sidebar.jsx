@@ -29,10 +29,11 @@ export default function Sidebar({ close, mine, account }) {
       to: mine ? "/mis-turnos" : "/turnos",
       icon: CalendarDays,
       title: "Turnos",
-      subtitle: mine ? "Mis turnos y quirófano" : "Agenda, quirófano y horarios",
+      subtitle: mine ? "Mis turnos, consultas y quirófano" : "Agenda, consultas y quirófano",
       active:
         pathname.startsWith("/turnos") ||
         pathname.startsWith("/mis-turnos") ||
+        pathname.startsWith("/consultas") ||
         pathname.startsWith("/quirofano") ||
         pathname.startsWith("/horarios"),
     },

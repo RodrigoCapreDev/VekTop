@@ -1,6 +1,7 @@
 import React from "react"
 import { Cat, ChevronRight, Dog, DoorOpen, PawPrint, StickyNote } from "lucide-react"
 import { formatDay, states } from "../../data/mockData"
+import WaitTimer, { OverbookingBadge } from "./WaitTimer"
 
 function AppointmentRow({ item, onSelect }) {
   const [status, , badge] = states[item.status]
@@ -19,9 +20,10 @@ function AppointmentRow({ item, onSelect }) {
             <Animal size={21} strokeWidth={1.7} aria-hidden="true"/>
           </span>
           <span className="min-w-0">
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-1.5">
               <strong className="truncate font-semibold text-slate-900" title={item.pet}>{item.pet}</strong>
               <span className="truncate text-xs text-slate-500">{item.species}</span>
+              {item.isOverbooking && <OverbookingBadge compact/>}
               {item.notes?.trim() && <StickyNote size={14} className="shrink-0 text-teal-700" aria-label="Tiene notas internas"/>}
             </span>
             <span className="block truncate text-xs text-slate-600" title={item.owner}>{item.owner}</span>
@@ -38,8 +40,13 @@ function AppointmentRow({ item, onSelect }) {
           <span className="block truncate text-slate-800" title={item.vetName}>{item.vetName}</span>
           <span className="block truncate text-xs text-slate-500">{item.vetSpecialty}</span>
         </span>
-        <span className={`visit-status inline-flex items-center gap-1.5 justify-self-start rounded-full px-2.5 py-1 text-xs font-medium ${badge}`}>
-          <span className="size-1.5 rounded-full bg-current" />{status}
+        <span className="visit-status flex flex-col items-start gap-1 justify-self-start">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${badge}`}>
+            <span className="size-1.5 rounded-full bg-current" />{status}
+          </span>
+          {item.status === "waiting" && item.waitingSince && (
+            <WaitTimer since={item.waitingSince} compact/>
+          )}
         </span>
         <ChevronRight size={16} className="visit-arrow text-slate-400 group-hover:text-teal-700" aria-hidden="true"/>
       </button>

@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
-import { Link, useOutletContext, useParams } from "react-router-dom"
+import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
-  MessageCircle, Pencil, Plus, Syringe, TriangleAlert, User,
+  MessageCircle, Pencil, Plus, Syringe, TriangleAlert, User, Zap,
 } from "lucide-react"
 import { formatDay, localDay, states } from "../data/mockData"
 import { shortDate, summary } from "../data/patients"
 import PatientForm from "../components/PatientForm"
 import AppointmentModal from "../components/appointments/AppointmentModal"
+import WaitTimer, { OverbookingBadge } from "../components/appointments/WaitTimer"
 import ClinicalHistoryPanel from "../components/clinical/ClinicalHistoryPanel"
 
 function VaccinationHistory({ patientId }) {
@@ -83,11 +84,23 @@ function Profile({
   closeEncounter,
   archive,
 }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialEncounterId = searchParams.get("consulta")
   const [editing, edit] = useState(false)
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
   const [activeTab, setActiveTab] = useState("history")
   const [message, notify] = useState("")
+
+  useEffect(() => {
+    if (initialEncounterId) setActiveTab("history")
+  }, [initialEncounterId])
+
+  function clearInitialEncounter() {
+    const next = new URLSearchParams(searchParams)
+    next.delete("consulta")
+    setSearchParams(next, { replace: true })
+  }
   const { visits, upcoming } = summary(p, items)
   const others = patients.filter(a => a.id !== p.id && a.ownerId === p.ownerId)
   const dirty = notes !== (p.notes || "")
@@ -153,6 +166,12 @@ function Profile({
             <button type="button" className="secondary" onClick={() => edit(true)}>
               <Pencil size={15}/>Editar
             </button>
+            {mine && save && (
+              <button type="button" disabled={!vets.length || !rooms.length} className="primary disabled:opacity-50"
+                onClick={() => schedule({ _overbooking: true })}>
+                <Zap size={16}/>Sobreturno
+              </button>
+            )}
             {!mine && save && (
               <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
                 onClick={() => schedule({})}>
@@ -238,6 +257,8 @@ function Profile({
             appointments={items}
             vets={vets}
             rooms={rooms}
+            initialEncounterId={initialEncounterId}
+            onConsumedInitialEncounter={clearInitialEncounter}
             onCreateEncounter={createEncounter}
             onSaveNote={saveClinicalNote}
             onCloseEncounter={closeEncounter}
@@ -251,8 +272,16 @@ function Profile({
           {upcoming.map((a, i) => (
             <div key={a.id} className="mb-3 space-y-2 rounded-lg border border-teal-100 bg-teal-50 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-medium text-teal-800">{i ? "Turno programado" : "Próximo turno"}</h2>
-                <span className={"rounded-full px-2 py-1 text-xs " + states[a.status][2]}>{states[a.status][0]}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-medium text-teal-800">{i ? "Turno programado" : "Próximo turno"}</h2>
+                  {a.isOverbooking && <OverbookingBadge compact/>}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {a.status === "waiting" && a.waitingSince && (
+                    <WaitTimer since={a.waitingSince} compact/>
+                  )}
+                  <span className={"rounded-full px-2 py-1 text-xs " + states[a.status][2]}>{states[a.status][0]}</span>
+                </div>
               </div>
               <p className="text-lg font-semibold first-letter:uppercase">
                 {formatDay(a.day)} · {a.start}–{a.end} h
@@ -322,13 +351,16 @@ function Profile({
       <AppointmentModal
         item={appointment}
         reschedule={Boolean(appointment._reschedule)}
+        initialOverbooking={Boolean(appointment._overbooking)}
         vets={vets}
         shifts={shifts}
+        rooms={rooms}
         patients={patients}
         patientId={p.id}
+        mine={mine}
         canEditSchedule={!mine}
         day={appointment.day || localDay()}
-        vetId={appointment.vetId || vets[0]?.id}
+        vetId={appointment.vetId || (mine ? account?.veterinarian_id : vets[0]?.id)}
         close={() => schedule(null)}
         submit={async payload => {
           await save(payload)

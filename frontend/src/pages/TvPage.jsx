@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react"
 import { Maximize } from "lucide-react"
 import { localDay } from "../data/mockData"
 import { authenticatedRequest as api } from "../useSession"
+import WaitTimer, { OverbookingBadge } from "../components/appointments/WaitTimer"
 
 export default function TvPage({ clinic }) {
   const [now, setNow] = useState(new Date())
@@ -51,10 +52,22 @@ export default function TvPage({ clinic }) {
       {error && <p role="alert" className="text-xl text-slate-600">{error}</p>}
       {!error && !waiting.length && <p className="text-slate-600">No hay pacientes en espera.</p>}
       {waiting.map(a => (
-        <div key={a.id} className="mb-4 grid gap-4 rounded-xl bg-teal-50 p-6 md:grid-cols-3">
-          <strong>{a.pet_name}</strong>
-          <span>{a.room_name}</span>
-          <span className="tabular-nums">{a.start_local} h</span>
+        <div key={a.id} className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-teal-50 p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <strong>{a.pet_name}</strong>
+            {a.is_overbooking && <OverbookingBadge large/>}
+          </div>
+          <span className="text-slate-700">{a.room_name}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            {a.encounter_status === "open" ? (
+              <span className="rounded-full bg-teal-700 px-3.5 py-1.5 text-lg font-semibold text-white md:text-2xl">
+                En consultorio
+              </span>
+            ) : (
+              a.waiting_since && <WaitTimer since={a.waiting_since} large/>
+            )}
+            <span className="tabular-nums text-slate-600">{a.start_local} h</span>
+          </div>
         </div>
       ))}
     </main>
