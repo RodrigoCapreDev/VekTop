@@ -8,7 +8,7 @@ import { localDay } from "../data/mockData"
 import { shortDate } from "../data/patients"
 import {
   ars, formatDateTime, localDayOf, orderKindLabels, orderStatusStyles,
-  paymentMethods, paymentStatusStyles,
+  paymentMethods, paymentStatusStyles, orderSections, ordersForSection,
 } from "../data/billing"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
@@ -78,7 +78,7 @@ function NewPaymentModal({ clients, orders, onSubmit, close }) {
         </div>
 
         <div>
-          <label htmlFor={idPrefix + "-order"} className="block font-medium">Aplicar a comanda (opcional)</label>
+          <label htmlFor={idPrefix + "-order"} className="block font-medium">Aplicar a comanda o venta (opcional)</label>
           <select id={idPrefix + "-order"} className="field" value={orderId}
             onChange={e => {
               setOrderId(e.target.value)
@@ -88,7 +88,7 @@ function NewPaymentModal({ clients, orders, onSubmit, close }) {
             <option value="">Dejar como saldo a favor del cliente</option>
             {clientPendingOrders.map(o => (
               <option key={o.id} value={o.id}>
-                {orderKindLabels[o.kind]?.[0] || o.kind}{o.pet_name ? " · " + o.pet_name : ""} · Saldo {ars(o.balance)}
+                {o.status === "closed" ? "Venta" : "Comanda"} · {orderKindLabels[o.kind]?.[0] || o.kind}{o.pet_name ? " · " + o.pet_name : ""} · Saldo {ars(o.balance)}
               </option>
             ))}
           </select>
@@ -220,7 +220,7 @@ export default function BillingPage({
   const idPrefix = useId()
   const isAdmin = account?.role === "admin"
 
-  const [tab, setTab] = useState("orders")
+  const [tab, setTab] = useState("open")
   const [search, setSearch] = useState("")
   const [stateFilter, setStateFilter] = useState("all")
   const [kindFilter, setKindFilter] = useState("all")
@@ -249,12 +249,19 @@ export default function BillingPage({
   const availableCreditTotal = payments.reduce((sum, p) => sum + Number(p.available_amount), 0)
 
   const q = normalize(search)
-  const filteredOrders = orders.filter(o => {
+  function showSection(key) {
+    setTab(key)
+    setSearch("")
+    setStateFilter("all")
+    setKindFilter("all")
+    setPayFilter("all")
+  }
+
+  const filteredOrders = ordersForSection(orders, tab).filter(o => {
     if (kindFilter !== "all" && o.kind !== kindFilter) return false
     if (stateFilter === "balance" && (o.status === "void" || Number(o.balance) <= 0)) return false
-    if (stateFilter === "open" && o.status !== "open") return false
     if (stateFilter === "paid" && o.payment_status !== "paid") return false
-    if (stateFilter === "void" && o.status !== "void") return false
+    if (stateFilter === "no_charge" && o.payment_status !== "no_charge") return false
     if (!q) return true
     const text = [
       o.owner_name,
@@ -361,13 +368,16 @@ export default function BillingPage({
       {/* Pestañas principales */}
       <div role="tablist" aria-label="Vistas de caja" className="mb-4 flex gap-5 overflow-x-auto whitespace-nowrap border-b">
         {[
-          ["orders", `Comandas y ventas (${orders.length})`, Receipt],
+          ...Object.entries(orderSections).map(([key, title]) => [
+            key, `${title} (${orders.filter(o => o.status === key).length})`,
+            { open: Receipt, closed: ShoppingBag, void: X }[key],
+          ]),
           ["payments", `Cobros y señas (${payments.length})`, Wallet],
           ["sessions", `Cierres diarios (${cashSessions.length})`, CalendarCheck2],
         ].map(([key, label, Icon]) => (
           <button key={key} id={`${idPrefix}-tab-${key}`} type="button" role="tab"
             aria-selected={tab === key}
-            onClick={() => setTab(key)}
+            onClick={() => { if (key !== tab) showSection(key) }}
             className="flex items-center gap-1.5 border-b-2 border-transparent pb-3 text-sm font-semibold text-slate-600 aria-selected:border-teal-700 aria-selected:text-teal-800">
             <Icon size={16}/>{label}
           </button>
@@ -380,19 +390,18 @@ export default function BillingPage({
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500"/>
           <input type="search" value={search} onChange={e => setSearch(e.target.value)}
             aria-label="Buscar en caja"
-            placeholder={tab === "orders" ? "Buscar cliente, mascota, ítem o comprobante…" : "Buscar cliente, medio o referencia…"}
+            placeholder={orderSections[tab] ? "Buscar cliente, mascota, ítem o comprobante…" : "Buscar cliente, medio o referencia…"}
             className="field mt-0 pl-9"/>
         </label>
 
-        {tab === "orders" ? (
+        {orderSections[tab] ? (
           <>
-            <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
+            {tab !== "void" && <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
               {[
                 ["all", "Todas"],
                 ["balance", "Con saldo"],
-                ["open", "Abiertas"],
                 ["paid", "Saldadas"],
-                ["void", "Anuladas"],
+                ["no_charge", "Sin cargo"],
               ].map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={stateFilter === key}
                   onClick={() => setStateFilter(key)}
@@ -400,7 +409,7 @@ export default function BillingPage({
                   {label}
                 </button>
               ))}
-            </div>
+            </div>}
             <select aria-label="Filtrar por origen" value={kindFilter} onChange={e => setKindFilter(e.target.value)}
               className="field w-auto text-xs">
               <option value="all">Todos los orígenes</option>
@@ -428,13 +437,13 @@ export default function BillingPage({
       </div>}
 
       {/* PANEL 1: COMANDAS Y VENTAS */}
-      {tab === "orders" && (
-        <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-orders`}
+      {orderSections[tab] && (
+        <div role="tabpanel" aria-labelledby={`${idPrefix}-tab-${tab}`}
           tabIndex={0} className="overflow-x-auto rounded-xl border bg-white">
           <table className="w-full min-w-[780px] border-collapse text-left text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
               <tr className="border-b">
-                <th scope="col" className="px-4 py-3">Fecha / Origen</th>
+                <th scope="col" className="px-4 py-3">{tab === "closed" ? "Cierre" : "Fecha"} / Origen</th>
                 <th scope="col" className="px-4 py-3">Cliente / Paciente</th>
                 <th scope="col" className="px-4 py-3">Detalle</th>
                 <th scope="col" className="px-4 py-3 text-right">Total</th>
@@ -454,14 +463,14 @@ export default function BillingPage({
                       <span className={"inline-block text-sm font-medium " + kBadge}>
                         {kLabel}
                       </span>
-                      <p className="mt-1 text-xs text-slate-500">{formatDateTime(o.created_at)}</p>
+                      <p className="mt-1 text-xs text-slate-500">{formatDateTime(tab === "closed" ? o.closed_at || o.created_at : o.created_at)}</p>
                     </th>
-                    <td className="px-4 py-3">
-                      <Link to={"/clientes/" + o.owner_id} className="font-semibold text-teal-800 hover:underline">
+                    <td className="profile-cell px-4 py-3">
+                      <Link to={"/clientes/" + o.owner_id} className="profile-link font-semibold text-teal-800 hover:underline">
                         {o.owner_name}
                       </Link>
                       {o.pet_name ? (
-                        <Link to={"/pacientes/" + o.pet_id} className="block text-xs text-slate-600 hover:text-teal-800 hover:underline">
+                        <Link to={"/pacientes/" + o.pet_id} className="profile-extra block text-xs text-slate-600 hover:text-teal-800 hover:underline">
                           {o.pet_name} · {o.species}
                         </Link>
                       ) : (
@@ -508,7 +517,7 @@ export default function BillingPage({
               {!filteredOrders.length && (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-slate-600">
-                    No encontramos comandas ni ventas con ese filtro.
+                    No hay {tab === "void" ? "operaciones anuladas" : orderSections[tab].toLowerCase()} para esta selección.
                   </td>
                 </tr>
               )}
@@ -540,8 +549,8 @@ export default function BillingPage({
                     {formatDateTime(p.paid_at)}
                     <p className="text-[11px] text-slate-500">Cobró {p.received_by_name}</p>
                   </th>
-                  <td className="px-4 py-3">
-                    <Link to={"/clientes/" + p.owner_id} className="font-semibold text-teal-800 hover:underline">
+                  <td className="profile-cell px-4 py-3">
+                    <Link to={"/clientes/" + p.owner_id} className="profile-link font-semibold text-teal-800 hover:underline">
                       {p.owner_name}
                     </Link>
                     {p.surgery_label && <p className="text-xs text-slate-500">{p.surgery_label}</p>}
@@ -753,6 +762,7 @@ export default function BillingPage({
           close={() => setCreatingSale(false)}
           onSubmit={async body => {
             const created = await onCreateCounterSale(body)
+            showSection(created.status)
             setSelectedOrderId(created.id)
           }}
         />
@@ -818,8 +828,16 @@ export default function BillingPage({
           onAddLine={onAddLine}
           onDeleteLine={onDeleteLine}
           onImportEstimate={onImportEstimate}
-          onCloseOrder={onCloseOrder}
-          onVoidOrder={onVoidOrder}
+          onCloseOrder={async (...args) => {
+            const updated = await onCloseOrder(...args)
+            showSection("closed")
+            return updated
+          }}
+          onVoidOrder={async (...args) => {
+            const updated = await onVoidOrder(...args)
+            showSection("void")
+            return updated
+          }}
           onCreatePayment={onCreatePayment}
           onAllocatePayment={onAllocatePayment}
           onReverseAllocation={onReverseAllocation}

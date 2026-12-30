@@ -40,13 +40,13 @@ export default function PatientsPage({ patients }) {
       </div>
       <Link className="primary md:ml-auto" to="/pacientes/nuevo"><Plus size={16}/>Nuevo paciente</Link>
     </div>
-    <div className="rounded-lg border text-sm">
+    <div className="overflow-hidden rounded-lg border bg-white text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
         {["Mascota","Edad / Peso","Cliente","Ficha","Alerta","Perfil"].map(s => <span key={s}>{s}</span>)}
       </div>
       {rows.map(p => {
         const Icon = p.species === "Gato" ? Cat : Dog
-        return <article key={p.id} className="relative grid items-center gap-y-3 border-t p-4 hover:bg-teal-50/60 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
+        return <article key={p.id} className="profile-cell grid items-center gap-y-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
           <div className="flex min-w-0 items-center gap-2 pr-2">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700"><Icon size={18}/></span>
             <div className="min-w-0"><h2 className="truncate font-semibold">{p.pet}</h2>
@@ -56,7 +56,7 @@ export default function PatientsPage({ patients }) {
           <div className="min-w-0 pr-2">
             {p.ownerId ? (
               <Link to={"/clientes/" + p.ownerId}
-                className="group relative z-[1] inline-flex max-w-full flex-col rounded-md px-1.5 py-0.5 -mx-1.5 hover:bg-teal-100">
+                className="group profile-extra inline-flex max-w-full flex-col rounded-md px-1.5 py-0.5 -mx-1.5 hover:underline">
                 <span className="inline-flex items-center gap-1 font-medium text-teal-800 group-hover:underline">
                   <span className="truncate">{p.owner}</span>
                   <ArrowUpRight size={14} aria-hidden="true" className="shrink-0 opacity-75 group-hover:opacity-100"/>
@@ -73,7 +73,7 @@ export default function PatientsPage({ patients }) {
           <span>{p.record}</span>
           <span className="truncate pr-3 text-amber-800" title={p.alert}>{p.alert || "—"}</span>
           <Link to={"/pacientes/" + p.id} aria-label={"Ver perfil de " + p.pet}
-            className="flex items-center gap-1 font-medium text-teal-700 after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-teal-700">
+            className="profile-link flex items-center gap-1 font-medium text-teal-700">
             Ver perfil <ArrowRight size={15}/>
           </Link>
         </article>

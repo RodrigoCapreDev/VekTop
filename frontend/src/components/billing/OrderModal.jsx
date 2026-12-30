@@ -138,6 +138,7 @@ export default function OrderModal({
   const isCashier = isAdmin || account?.role === "receptionist"
   const isOpen = order.status === "open"
   const isClosed = order.status === "closed"
+  const documentLabel = isClosed ? "venta" : "comanda"
   const isVoid = order.status === "void"
   const balance = Number(order.balance || 0)
   const total = Number(order.total || 0)
@@ -225,7 +226,7 @@ export default function OrderModal({
         reference: payRef.trim(),
       })
       setPayRef("")
-    }, "Cobro registrado y aplicado a la comanda.")
+    }, "Cobro registrado y aplicado a la " + documentLabel + ".")
   }
 
   async function handleRegisterInvoice(e) {
@@ -297,7 +298,7 @@ export default function OrderModal({
           {/* Resumen económico */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border bg-slate-50 p-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total comanda</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total de la {documentLabel}</p>
               <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{ars(order.total)}</p>
               {order.accepted_estimate_total !== null && (
                 <p className="text-[11px] text-slate-600">
@@ -328,7 +329,7 @@ export default function OrderModal({
             <ConsultationSummary key={order.encounter_id} encounterId={order.encounter_id}/>}
 
           {/* Pestañas */}
-          <div role="tablist" aria-label="Secciones de la comanda" className="flex gap-3 overflow-x-auto whitespace-nowrap border-b">
+          <div role="tablist" aria-label={"Secciones de la " + documentLabel} className="flex gap-3 overflow-x-auto whitespace-nowrap border-b">
             {tabs.map(([key, label, Icon]) => (
               <button key={key} id={`${idPrefix}-tab-${key}`} type="button" role="tab"
                 aria-selected={tab === key}
@@ -355,7 +356,7 @@ export default function OrderModal({
                 </div>
               )}
 
-              <div tabIndex={0} role="region" aria-label="Renglones de la comanda"
+              <div tabIndex={0} role="region" aria-label={"Renglones de la " + documentLabel}
                 className="overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-[520px] border-collapse text-left text-xs">
                   <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
@@ -393,7 +394,7 @@ export default function OrderModal({
                     {!order.lines.length && (
                       <tr>
                         <td colSpan={isOpen ? 6 : 5} className="px-4 py-6 text-center text-slate-500">
-                          Todavía no hay consumos cargados en esta comanda.
+                          Todavía no hay consumos cargados en esta {documentLabel}.
                         </td>
                       </tr>
                     )}
@@ -456,7 +457,7 @@ export default function OrderModal({
                     )}
                   </div>
                   <button type="button" disabled={busy} className="primary disabled:opacity-50"
-                    onClick={() => runAction(() => onCloseOrder(order.id, zeroReason.trim()), "Comanda cerrada.")}>
+                    onClick={() => runAction(() => onCloseOrder(order.id, zeroReason.trim()), "Comanda cerrada. Ya figura en Ventas.")}>
                     <Check size={15}/>Cerrar comanda
                   </button>
                 </div>
@@ -483,7 +484,7 @@ export default function OrderModal({
                       <button type="button" disabled={busy} className="primary py-1 text-xs"
                         onClick={() => runAction(
                           () => onAllocatePayment(dep.id, order.id),
-                          "Seña aplicada a la comanda."
+                          "Seña aplicada a la " + documentLabel + "."
                         )}>
                         Aplicar {ars(Math.min(Number(dep.available_amount), balance))}
                       </button>
@@ -506,7 +507,7 @@ export default function OrderModal({
                       <button type="button" disabled={busy} className="secondary py-1 text-xs"
                         onClick={() => runAction(
                           () => onAllocatePayment(pay.id, order.id),
-                          "Saldo a favor aplicado a la comanda."
+                          "Saldo a favor aplicado a la " + documentLabel + "."
                         )}>
                         Aplicar {ars(Math.min(Number(pay.available_amount), balance))}
                       </button>
@@ -519,7 +520,7 @@ export default function OrderModal({
               {isCashier && !isVoid && balance > 0 && (
                 <form onSubmit={handleCollect} className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-3 sm:items-end">
                   <div className="sm:col-span-3">
-                    <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700">Registrar cobro sobre esta comanda</h2>
+                    <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700">Registrar cobro sobre esta {documentLabel}</h2>
                   </div>
                   <div>
                     <label htmlFor={idPrefix + "-pay-amt"} className="block text-xs font-medium">Monto (ARS)</label>
@@ -552,7 +553,7 @@ export default function OrderModal({
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Imputaciones registradas</h2>
                 {!order.allocations.length ? (
                   <p className="rounded-lg border bg-slate-50 p-4 text-xs text-slate-600">
-                    Todavía no se aplicaron cobros ni señas a esta comanda.
+                    Todavía no se aplicaron cobros ni señas a esta {documentLabel}.
                   </p>
                 ) : (
                   <div className="divide-y rounded-xl border text-xs">
@@ -756,12 +757,12 @@ export default function OrderModal({
             {isAdmin && !isVoid && (
               <button type="button" disabled={busy} className="secondary text-xs text-red-700"
                 onClick={() => {
-                  const reason = window.prompt("Motivo de anulación de la comanda:")
+                  const reason = window.prompt("Motivo de anulación de la " + documentLabel + ":")
                   if (reason && reason.trim()) {
-                    runAction(() => onVoidOrder(order.id, reason.trim()), "Comanda anulada.")
+                    runAction(() => onVoidOrder(order.id, reason.trim()), isClosed ? "Venta anulada." : "Comanda anulada.")
                   }
                 }}>
-                <AlertTriangle size={14}/>Anular comanda
+                <AlertTriangle size={14}/>Anular {documentLabel}
               </button>
             )}
             <button type="button" className="secondary ml-auto" onClick={() => ref.current.close()}>Cerrar</button>

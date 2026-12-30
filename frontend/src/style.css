@@ -109,6 +109,20 @@
 }
 
 @layer components {
+  .profile-cell {
+    position: relative;
+    isolation: isolate;
+    background-color: white;
+  }
+  .profile-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .profile-extra { position: relative; z-index: 1; }
+  .profile-cell:has(.profile-link:hover) { box-shadow: inset 3px 0 var(--color-teal-600); }
+  .profile-link:focus-visible::after { outline: 2px solid var(--color-teal-700); outline-offset: -2px; }
+
   .primary, .secondary {
     @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors;
   }

@@ -8,7 +8,7 @@ import { ClientForm } from "./ClientsPage"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
 import {
-  ars, formatDateTime, orderKindLabels, orderStatusStyles, paymentStatusStyles,
+  ars, formatDateTime, orderKindLabels, orderStatusStyles, paymentStatusStyles, orderSections, ordersForSection,
 } from "../data/billing"
 
 export default function ClientPage({
@@ -49,8 +49,8 @@ export default function ClientPage({
   }
 
   const clientPets = patients.filter(p => p.owner_id === client.id)
-  const totalInvoiced = orders
-    .filter(o => o.status !== "void")
+  const salesTotal = orders
+    .filter(o => o.status === "closed")
     .reduce((sum, o) => sum + Number(o.total), 0)
   const pendingBalance = orders
     .filter(o => o.status !== "void")
@@ -222,8 +222,8 @@ export default function ClientPage({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border bg-white p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total compras y atenciones</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{ars(totalInvoiced)}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total ventas</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{ars(salesTotal)}</p>
           </div>
           <div className={`rounded-xl border p-3.5 ${pendingBalance > 0 ? "border-amber-200 bg-amber-50/70" : "bg-white"}`}>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Saldo pendiente</p>
@@ -242,43 +242,50 @@ export default function ClientPage({
             Este cliente todavía no tiene comandas ni ventas registradas.
           </p>
         ) : (
-          <div className="divide-y rounded-xl border bg-white text-sm">
-            {orders.map(o => {
-              const [kLabel, kBadge] = orderKindLabels[o.kind] || [o.kind, "bg-slate-100"]
-              const [sLabel, sBadge] = orderStatusStyles[o.status] || [o.status, "bg-slate-100"]
-              const [pLabel, pBadge] = paymentStatusStyles[o.payment_status] || [o.payment_status, "bg-slate-100"]
-              return (
-                <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-50/70">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={"rounded-full px-2 py-0.5 text-xs font-semibold " + kBadge}>{kLabel}</span>
-                      <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + sBadge}>{sLabel}</span>
-                      <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + pBadge}>{pLabel}</span>
-                      <span className="text-xs text-slate-500">{formatDateTime(o.created_at)}</span>
+          Object.entries(orderSections).map(([status, title]) => {
+            const rows = ordersForSection(orders, status)
+            if (!rows.length) return null
+            return <section key={status} className="space-y-2">
+              <h3 className="text-sm font-semibold">{title} ({rows.length})</h3>
+              <div className="divide-y rounded-xl border bg-white text-sm">
+                {rows.map(o => {
+                  const [kLabel, kBadge] = orderKindLabels[o.kind] || [o.kind, "bg-slate-100"]
+                  const [sLabel, sBadge] = orderStatusStyles[o.status] || [o.status, "bg-slate-100"]
+                  const [pLabel, pBadge] = paymentStatusStyles[o.payment_status] || [o.payment_status, "bg-slate-100"]
+                  return (
+                    <div key={o.id} className={"flex flex-wrap items-center justify-between gap-3 p-4" + (o.pet_id ? " profile-cell" : "")}>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={"rounded-full px-2 py-0.5 text-xs font-semibold " + kBadge}>{kLabel}</span>
+                          <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + sBadge}>{sLabel}</span>
+                          <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + pBadge}>{pLabel}</span>
+                          <span className="text-xs text-slate-500">{formatDateTime(o.closed_at || o.created_at)}</span>
+                        </div>
+                        <p className="truncate text-xs text-slate-700">
+                          {o.pet_name && <Link to={"/pacientes/" + o.pet_id} className="profile-link mr-1.5 font-semibold text-teal-800 hover:underline">{o.pet_name} ·</Link>}
+                          {o.lines.length
+                            ? o.lines.map(l => `${Number(l.quantity)}× ${l.description}`).join(" · ")
+                            : "Sin consumos cargados"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="font-semibold tabular-nums text-slate-900">{ars(o.total)}</p>
+                          {Number(o.balance) > 0 && o.status !== "void" && (
+                            <p className="text-xs font-medium tabular-nums text-amber-800">Saldo: {ars(o.balance)}</p>
+                          )}
+                        </div>
+                        <button type="button" className="profile-extra secondary py-1 text-xs"
+                          onClick={() => setSelectedOrderId(o.id)}>
+                          Ver detalle
+                        </button>
+                      </div>
                     </div>
-                    <p className="truncate text-xs text-slate-700">
-                      {o.pet_name && <strong className="mr-1.5 text-slate-900">{o.pet_name} ·</strong>}
-                      {o.lines.length
-                        ? o.lines.map(l => `${Number(l.quantity)}× ${l.description}`).join(" · ")
-                        : "Sin consumos cargados"}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <p className="font-semibold tabular-nums text-slate-900">{ars(o.total)}</p>
-                      {Number(o.balance) > 0 && o.status !== "void" && (
-                        <p className="text-xs font-medium tabular-nums text-amber-800">Saldo: {ars(o.balance)}</p>
-                      )}
-                    </div>
-                    <button type="button" className="secondary py-1 text-xs"
-                      onClick={() => setSelectedOrderId(o.id)}>
-                      Ver detalle
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                  )
+                })}
+              </div>
+            </section>
+          })
         )}
 
         {!!payments.length && (

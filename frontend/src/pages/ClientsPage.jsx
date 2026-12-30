@@ -101,14 +101,14 @@ export default function ClientsPage({ clients, patients }) {
       </Link>
     </div>
 
-    <div className="rounded-lg border text-sm">
+    <div className="overflow-hidden rounded-lg border bg-white text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.4fr_1.1fr_0.9fr_1.5fr_0.7fr]">
         {["Cliente", "Contacto", "DNI / CUIT", "Mascotas", "Ficha"].map(s => <span key={s}>{s}</span>)}
       </div>
       {rows.map(c => {
         const clientPets = petsByOwner.get(c.id) || []
         return (
-          <article key={c.id} className="grid items-center gap-y-3 border-t p-4 hover:bg-slate-50 sm:grid-cols-2 xl:grid-cols-[1.4fr_1.1fr_0.9fr_1.5fr_0.7fr]">
+          <article key={c.id} className="profile-cell grid items-center gap-y-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1.1fr_0.9fr_1.5fr_0.7fr]">
             <div className="flex min-w-0 items-center gap-2.5 pr-2">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700">
                 <User size={17}/>
@@ -121,7 +121,7 @@ export default function ClientsPage({ clients, patients }) {
             <div>
               {c.phone ? (
                 <a href={"https://wa.me/" + c.phone.replace(/\D/g, "")} target="_blank" rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-teal-700 hover:underline">
+                  className="profile-extra inline-flex items-center gap-1.5 text-teal-700 hover:underline">
                   <MessageCircle size={14}/>{c.phone}
                 </a>
               ) : <span className="text-slate-500">Sin teléfono</span>}
@@ -130,7 +130,7 @@ export default function ClientsPage({ clients, patients }) {
             <div className="flex flex-wrap items-center gap-1.5 pr-2">
               {clientPets.length ? clientPets.map(p => (
                 <Link key={p.id} to={"/pacientes/" + p.id}
-                  className="rounded-full border bg-white px-2.5 py-0.5 text-xs font-medium text-teal-800 hover:border-teal-300 hover:bg-teal-50">
+                  className="profile-extra rounded-full border bg-white px-2.5 py-0.5 text-xs font-medium text-teal-800 hover:border-teal-500">
                   {p.name} ({p.species})
                 </Link>
               )) : (
@@ -139,7 +139,7 @@ export default function ClientsPage({ clients, patients }) {
                 </span>
               )}
             </div>
-            <Link to={"/clientes/" + c.id} className="flex items-center gap-1 font-medium text-teal-700">
+            <Link to={"/clientes/" + c.id} aria-label={"Ver ficha de " + c.full_name} className="profile-link flex items-center gap-1 font-medium text-teal-700">
               Ver ficha <ArrowRight size={15}/>
             </Link>
           </article>

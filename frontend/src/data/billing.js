@@ -42,6 +42,16 @@ export const orderKindLabels = {
   surgery: ["Cirugía", "text-slate-700"],
 }
 
+export const orderSections = { open: "Comandas", closed: "Ventas", void: "Anuladas" }
+
+export function ordersForSection(orders, status) {
+  const rows = orders.filter(order => order.status === status)
+  if (status === "closed") {
+    rows.sort((a, b) => Date.parse(b.closed_at || b.created_at) - Date.parse(a.closed_at || a.created_at))
+  }
+  return rows
+}
+
 export const orderStatusStyles = {
   open: ["Abierta", "text-slate-700"],
   closed: ["Cerrada", "text-slate-700"],
