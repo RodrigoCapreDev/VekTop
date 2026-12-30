@@ -1,6 +1,6 @@
 import React from "react"
 import { Link, NavLink } from "react-router-dom"
-import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings, Activity, Users } from "lucide-react"
+import { CalendarDays, CalendarCheck, PawPrint, CalendarClock, Monitor, Ellipsis, ChevronDown, Store, LogOut, PanelLeft, Settings, Activity, Users, Wallet, Package } from "lucide-react"
 import { clinic } from "../../data/mockData"
 import BrandLogo from "../Brand"
 
@@ -35,6 +35,17 @@ export default function Sidebar({ close, mine, account, logout }) {
             ["/tv", Monitor, "Sala de espera"],
           ],
     },
+    ...(!mine
+      ? [
+          {
+            title: "Caja y catálogo",
+            links: [
+              ["/caja", Wallet, "Caja y ventas"],
+              ["/catalogo", Package, "Catálogo"],
+            ],
+          },
+        ]
+      : []),
   ]
   return (
     <aside className="flex h-full w-64 flex-col gap-6 overflow-auto border-r bg-slate-50 p-4 text-sm">

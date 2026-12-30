@@ -99,6 +99,8 @@
   body { @apply bg-surface font-sans text-on-surface antialiased; }
   button { cursor: pointer; }
   input { accent-color: var(--color-teal-700); }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   nav :is(button, a):hover { color: var(--color-on-surface); }
   :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
   @media (prefers-reduced-motion: no-preference) {

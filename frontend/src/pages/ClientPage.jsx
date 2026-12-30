@@ -2,12 +2,29 @@ import React, { useState } from "react"
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom"
 import {
   ArrowLeft, ArrowRight, Cat, Dog, IdCard, Mail, MessageCircle,
-  Pencil, Plus, TriangleAlert, User,
+  Pencil, Plus, Receipt, ShoppingBag, TriangleAlert, User, Wallet,
 } from "lucide-react"
 import { ClientForm } from "./ClientsPage"
 import PatientForm from "../components/PatientForm"
+import CounterSaleModal from "../components/billing/CounterSaleModal"
+import OrderModal from "../components/billing/OrderModal"
+import {
+  ars, formatDateTime, orderKindLabels, orderStatusStyles, paymentStatusStyles,
+} from "../data/billing"
 
-export default function ClientPage({ clients, patients, saveClient, archiveClient, addPetForClient }) {
+export default function ClientPage({
+  account,
+  canBill,
+  clients,
+  patients,
+  orders = [],
+  payments = [],
+  items = [],
+  billingActions,
+  saveClient,
+  archiveClient,
+  addPetForClient,
+}) {
   const { id } = useParams()
   const { toggle } = useOutletContext()
   const navigate = useNavigate()
@@ -15,6 +32,8 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
 
   const [editing, setEditing] = useState(false)
   const [addingPet, setAddingPet] = useState(false)
+  const [creatingSale, setCreatingSale] = useState(false)
+  const [selectedOrderId, setSelectedOrderId] = useState(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -33,6 +52,14 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
   }
 
   const clientPets = patients.filter(p => p.owner_id === client.id)
+  const totalInvoiced = orders
+    .filter(o => o.status !== "void")
+    .reduce((sum, o) => sum + Number(o.total), 0)
+  const pendingBalance = orders
+    .filter(o => o.status !== "void")
+    .reduce((sum, o) => sum + Number(o.balance), 0)
+  const availableCredit = payments.reduce((sum, p) => sum + Number(p.available_amount), 0)
+  const selectedOrder = selectedOrderId ? orders.find(o => o.id === selectedOrderId) : null
 
   async function handleArchive() {
     if (!window.confirm(`¿Archivar al cliente ${client.full_name}?`)) return
@@ -48,8 +75,8 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl shrink-0 pb-6">
-      <div className="mb-4 flex items-center gap-3 text-sm text-slate-600">
+    <div className="mx-auto w-full max-w-5xl shrink-0 space-y-6 pb-8">
+      <div className="flex items-center gap-3 text-sm text-slate-600">
         {toggle}
         <Link className="flex items-center gap-2 hover:text-teal-700" to="/clientes">
           <ArrowLeft size={16}/>Volver a Clientes
@@ -58,7 +85,7 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
       </div>
 
       {/* Carnet del cliente */}
-      <header className="mb-6 shrink-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
+      <header className="shrink-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-slate-800 to-teal-800 px-5 py-2.5 text-xs text-teal-50">
           <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider">
             <IdCard size={15}/>Ficha de cliente
@@ -87,8 +114,13 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="secondary" onClick={() => setEditing(true)}>
-                <Pencil size={15}/>Editar cliente
+                <Pencil size={15}/>Editar
               </button>
+              {canBill && (
+                <button type="button" className="secondary" onClick={() => setCreatingSale(true)}>
+                  <ShoppingBag size={15}/>Venta mostrador
+                </button>
+              )}
               <button type="button" className="primary" onClick={() => setAddingPet(true)}>
                 <Plus size={16}/>Agregar mascota
               </button>
@@ -125,8 +157,9 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
         </div>
       </header>
 
-      {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800">{error}</p>}
 
+      {/* Mascotas asociadas */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-slate-900">Mascotas asociadas</h2>
@@ -135,14 +168,11 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
         </div>
 
         {!clientPets.length ? (
-          <div className="rounded-xl border bg-slate-50 p-8 text-center text-sm text-slate-600">
+          <div className="rounded-xl border bg-slate-50 p-6 text-center text-sm text-slate-600">
             <p className="font-medium text-slate-800">Este cliente todavía no tiene mascotas registradas.</p>
             <p className="mt-1 text-xs text-slate-600">
-              Puede operar para compras de mostrador o farmacia, o podés vincularle su primera mascota ahora.
+              Puede operar para compras de mostrador o farmacia, o podés vincularle su primera mascota cuando lo necesites.
             </p>
-            <button type="button" className="primary mt-4" onClick={() => setAddingPet(true)}>
-              <Plus size={16}/>Agregar mascota
-            </button>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -176,6 +206,115 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
         )}
       </section>
 
+      {/* Cuenta corriente, comandas y compras */}
+      <section className="space-y-4 border-t pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Receipt size={18} className="text-teal-700"/>
+            <h2 className="text-lg font-semibold text-slate-900">Cuenta corriente y compras</h2>
+          </div>
+          {canBill && (
+            <div className="flex flex-wrap gap-2">
+              <Link to="/caja" className="secondary text-xs">Ir a Caja</Link>
+              <button type="button" className="primary text-xs" onClick={() => setCreatingSale(true)}>
+                <ShoppingBag size={14}/>Nueva venta mostrador
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border bg-white p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total compras y atenciones</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">{ars(totalInvoiced)}</p>
+          </div>
+          <div className={`rounded-xl border p-3.5 ${pendingBalance > 0 ? "border-amber-200 bg-amber-50/70" : "bg-white"}`}>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Saldo pendiente</p>
+            <p className={`mt-1 text-lg font-semibold tabular-nums ${pendingBalance > 0 ? "text-amber-900" : "text-emerald-800"}`}>
+              {ars(pendingBalance)}
+            </p>
+          </div>
+          <div className="rounded-xl border bg-white p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Señas / saldo a favor</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-sky-900">{ars(availableCredit)}</p>
+          </div>
+        </div>
+
+        {!orders.length ? (
+          <p className="rounded-xl border bg-slate-50 p-6 text-center text-sm text-slate-600">
+            Este cliente todavía no tiene comandas ni ventas registradas.
+          </p>
+        ) : (
+          <div className="divide-y rounded-xl border bg-white text-sm">
+            {orders.map(o => {
+              const [kLabel, kBadge] = orderKindLabels[o.kind] || [o.kind, "bg-slate-100"]
+              const [sLabel, sBadge] = orderStatusStyles[o.status] || [o.status, "bg-slate-100"]
+              const [pLabel, pBadge] = paymentStatusStyles[o.payment_status] || [o.payment_status, "bg-slate-100"]
+              return (
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-50/70">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={"rounded-full px-2 py-0.5 text-xs font-semibold " + kBadge}>{kLabel}</span>
+                      <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + sBadge}>{sLabel}</span>
+                      <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + pBadge}>{pLabel}</span>
+                      <span className="text-xs text-slate-500">{formatDateTime(o.created_at)}</span>
+                    </div>
+                    <p className="truncate text-xs text-slate-700">
+                      {o.pet_name && <strong className="mr-1.5 text-slate-900">{o.pet_name} ·</strong>}
+                      {o.lines.length
+                        ? o.lines.map(l => `${Number(l.quantity)}× ${l.description}`).join(" · ")
+                        : "Sin consumos cargados"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <p className="font-semibold tabular-nums text-slate-900">{ars(o.total)}</p>
+                      {Number(o.balance) > 0 && o.status !== "void" && (
+                        <p className="text-xs font-medium tabular-nums text-amber-800">Saldo: {ars(o.balance)}</p>
+                      )}
+                    </div>
+                    <button type="button" className="secondary py-1 text-xs"
+                      onClick={() => setSelectedOrderId(o.id)}>
+                      Ver detalle
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {!!payments.length && (
+          <div className="space-y-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <Wallet size={13} className="text-teal-700"/>Últimos pagos y señas ({payments.length})
+            </h3>
+            <div className="divide-y rounded-xl border bg-white text-xs">
+              {payments.slice(0, 6).map(p => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                  <div>
+                    <span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${
+                      p.kind === "deposit" ? "bg-sky-100 text-sky-900" : "bg-teal-50 text-teal-800"
+                    }`}>
+                      {p.kind === "deposit" ? "Seña" : "Cobro"}
+                    </span>
+                    <span className="font-semibold text-slate-900">{p.method}</span>
+                    {p.reference && <span className="ml-1.5 text-slate-500">Ref: {p.reference}</span>}
+                    <span className="ml-2 text-slate-500">{formatDateTime(p.paid_at)}</span>
+                  </div>
+                  <div className="text-right">
+                    <strong className="tabular-nums text-slate-900">{ars(p.amount)}</strong>
+                    {Number(p.available_amount) > 0 && (
+                      <span className="ml-2 text-teal-700">(disp. {ars(p.available_amount)})</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
       {editing && (
         <ClientForm client={client} close={() => setEditing(false)} submit={saveClient}/>
       )}
@@ -190,6 +329,28 @@ export default function ClientPage({ clients, patients, saveClient, archiveClien
             setAddingPet(false)
             navigate("/pacientes/" + created.id)
           }}
+        />
+      )}
+      {creatingSale && (
+        <CounterSaleModal
+          clients={clients}
+          items={items}
+          lockedClient={client}
+          close={() => setCreatingSale(false)}
+          onSubmit={async body => {
+            const created = await billingActions.onCreateCounterSale(body)
+            setSelectedOrderId(created.id)
+          }}
+        />
+      )}
+      {selectedOrder && (
+        <OrderModal
+          order={selectedOrder}
+          account={account}
+          items={items}
+          clientCredits={payments}
+          {...billingActions}
+          close={() => setSelectedOrderId(null)}
         />
       )}
     </div>

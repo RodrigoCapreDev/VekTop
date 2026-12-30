@@ -13,6 +13,8 @@ import PatientDirectory from "./pages/PatientDirectory"
 import ClientDirectory from "./pages/ClientDirectory"
 import ScheduleDirectory from "./pages/ScheduleDirectory"
 import SurgeryDirectory from "./pages/SurgeryDirectory"
+import BillingDirectory from "./pages/BillingDirectory"
+import CatalogPage from "./pages/CatalogPage"
 import { useSession } from "./useSession"
 import { clinic } from "./data/mockData"
 import "./style.css"
@@ -35,7 +37,13 @@ function App() {
           ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>
           : <Navigate to={home} replace/>}/>
         <Route path="/pacientes/:id?" element={<PatientDirectory account={account}/>}/>
-        <Route path="/clientes/:id?" element={<ClientDirectory/>}/>
+        <Route path="/clientes/:id?" element={<ClientDirectory account={account}/>}/>
+        <Route path="/caja" element={!mine
+          ? <BillingDirectory account={account}/>
+          : <Navigate to={home} replace/>}/>
+        <Route path="/catalogo" element={!mine
+          ? <CatalogPage account={account}/>
+          : <Navigate to={home} replace/>}/>
         <Route path="/quirofano" element={account ? <SurgeryDirectory account={account}/> : null}/>
         <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
         <Route path="/agenda" element={<Navigate to={home} replace/>}/>
