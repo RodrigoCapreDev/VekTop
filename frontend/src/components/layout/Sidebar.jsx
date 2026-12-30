@@ -48,38 +48,38 @@ export default function Sidebar({ close, mine, account }) {
       : []),
   ]
   return (
-    <aside className="app-sidebar flex h-full w-64 flex-col gap-5 overflow-auto p-4 text-sm text-white">
-      <div className="flex items-center justify-between rounded-xl bg-white px-2 py-1.5 text-teal-950">
+    <aside className="flex h-full w-64 flex-col gap-5 overflow-auto border-r bg-white p-4 text-sm text-slate-800">
+      <div className="flex items-center justify-between px-2 py-1.5 text-teal-950">
         <Brand />
         <button type="button" aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
-      <p className="truncate px-2 font-medium text-slate-100" title={account.name}>{account.name}</p>
+      <p className="truncate px-2 font-medium text-slate-700" title={account.name}>{account.name}</p>
       <nav aria-label="Módulos" className="grid gap-4">
         {sections.map(section => (
           <section key={section.title} aria-label={section.title} className="grid gap-0.5">
-            <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-teal-200">{section.title}</h2>
+            <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-teal-800">{section.title}</h2>
             {section.links.map(([path, Icon, title]) => (
               <NavLink key={path} to={path} className={({ isActive }) =>
                 "flex items-center gap-2 rounded-md px-3 py-2 font-medium " +
-                (isActive ? "bg-teal-300 text-teal-950 shadow-sm" : "text-slate-100 hover:bg-white/10")}>
+                (isActive ? "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-200" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={17} className="shrink-0"/>{title}
               </NavLink>
             ))}
           </section>
         ))}
-        <details className="group text-slate-100">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 font-medium hover:bg-white/10">
+        <details className="group text-slate-700">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 font-medium hover:bg-slate-100">
             <Ellipsis size={17}/>Otros
             <ChevronDown size={15} className="ml-auto transition-transform group-open:rotate-180"/>
           </summary>
-          <Link to={"/c/" + clinic.slug} className="ml-4 flex items-center gap-2 rounded-md px-3 py-2 hover:bg-white/10">
+          <Link to={"/c/" + clinic.slug} className="ml-4 flex items-center gap-2 rounded-md px-3 py-2 hover:bg-slate-100">
             <Store size={16}/>Página de la clínica
           </Link>
         </details>
       </nav>
       <NavLink to="/configuracion" className={({isActive}) =>
         "mt-auto flex items-center gap-3 rounded-lg px-3 py-2 font-medium " +
-        (isActive ? "bg-teal-300 text-teal-950 shadow-sm" : "text-slate-100 hover:bg-white/10")}>
+        (isActive ? "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-200" : "text-slate-700 hover:bg-slate-100")}>
         <Settings size={18}/>Configuración
       </NavLink>
     </aside>
