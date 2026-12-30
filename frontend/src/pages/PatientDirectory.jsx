@@ -1,3 +1,4 @@
+import NewPatientPage from "./NewPatientPage"
 import React, { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { authenticatedRequest as api } from "../useSession"
@@ -58,7 +59,7 @@ export default function PatientDirectory({ account }) {
   }, [retry])
 
   useEffect(() => {
-    if (!id || !directory) {
+    if (!id || id === "nuevo" || !directory) {
       setItems([])
       setEncounters([])
       return
@@ -150,6 +151,7 @@ export default function PatientDirectory({ account }) {
     }}>Reintentar</button>
   </div>
   if (!directory) return <p role="status" className="text-sm text-slate-600">Cargando pacientes…</p>
+  if (id === "nuevo") return <NewPatientPage owners={directory.owners} update={update}/>
   return id
     ? <PatientPage
         {...directory}
@@ -163,5 +165,5 @@ export default function PatientDirectory({ account }) {
         closeEncounter={closeEncounter}
         archive={archive}
       />
-    : <PatientsPage {...directory} update={update}/>
+    : <PatientsPage patients={directory.patients}/>
 }

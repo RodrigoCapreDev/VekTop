@@ -5,7 +5,6 @@ import {
   Pencil, Plus, Receipt, ShoppingBag, TriangleAlert, User, Wallet,
 } from "lucide-react"
 import { ClientForm } from "./ClientsPage"
-import PatientForm from "../components/PatientForm"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
 import {
@@ -23,7 +22,6 @@ export default function ClientPage({
   billingActions,
   saveClient,
   archiveClient,
-  addPetForClient,
 }) {
   const { id } = useParams()
   const { toggle } = useOutletContext()
@@ -31,7 +29,6 @@ export default function ClientPage({
   const client = clients.find(c => c.id === id)
 
   const [editing, setEditing] = useState(false)
-  const [addingPet, setAddingPet] = useState(false)
   const [creatingSale, setCreatingSale] = useState(false)
   const [selectedOrderId, setSelectedOrderId] = useState(null)
   const [error, setError] = useState("")
@@ -121,7 +118,7 @@ export default function ClientPage({
                   <ShoppingBag size={15}/>Venta mostrador
                 </button>
               )}
-              <button type="button" className="primary" onClick={() => setAddingPet(true)}>
+              <button type="button" className="primary" onClick={() => navigate("/pacientes/nuevo?cliente=" + client.id)}>
                 <Plus size={16}/>Agregar mascota
               </button>
             </div>
@@ -317,19 +314,6 @@ export default function ClientPage({
 
       {editing && (
         <ClientForm client={client} close={() => setEditing(false)} submit={saveClient}/>
-      )}
-      {addingPet && (
-        <PatientForm
-          owners={clients}
-          patient={{ ownerId: client.id, owner: client.full_name, phone: client.phone, email: client.email }}
-          lockClient
-          close={() => setAddingPet(false)}
-          submit={async values => {
-            const created = await addPetForClient(client.id, values)
-            setAddingPet(false)
-            navigate("/pacientes/" + created.id)
-          }}
-        />
       )}
       {creatingSale && (
         <CounterSaleModal

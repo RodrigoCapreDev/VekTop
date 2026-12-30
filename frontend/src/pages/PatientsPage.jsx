@@ -1,19 +1,16 @@
 import React, { useEffect, useState } from "react"
-import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom"
+import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import { ArrowRight, ArrowUpRight, Search, Plus, Cat, Dog } from "lucide-react"
 import { ageWeight } from "../data/patients"
-import PatientForm from "../components/PatientForm"
 
 const normalize = value => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s()+-]/g,"")
 
-export default function PatientsPage({ patients, update, owners }) {
+export default function PatientsPage({ patients }) {
   const { toggle } = useOutletContext()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialQuery = searchParams.get("q") || ""
   const [search, setSearch] = useState(initialQuery)
   const [filter, setFilter] = useState("Todos")
-  const [adding, setAdding] = useState(false)
-  const navigate = useNavigate()
 
   useEffect(() => {
     setSearch(searchParams.get("q") || "")
@@ -21,10 +18,6 @@ export default function PatientsPage({ patients, update, owners }) {
   const rows = patients.filter(p => (filter === "Todos" || filter === p.species + "s") &&
     [p.pet, p.owner, p.phone, p.record].some(value => normalize(value || "").includes(normalize(search))))
 
-  async function create(values) {
-    const p = await update(values)
-    navigate("/pacientes/" + p.id)
-  }
 
   return <>
     <div className="flex flex-wrap items-center gap-3">
@@ -45,7 +38,7 @@ export default function PatientsPage({ patients, update, owners }) {
           className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
           onClick={() => setFilter(label)}>{label}</button>)}
       </div>
-      <button className="primary md:ml-auto" onClick={() => setAdding(true)}><Plus size={16}/>Nuevo paciente</button>
+      <Link className="primary md:ml-auto" to="/pacientes/nuevo"><Plus size={16}/>Nuevo paciente</Link>
     </div>
     <div className="rounded-lg border text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
@@ -84,6 +77,5 @@ export default function PatientsPage({ patients, update, owners }) {
       })}
       {!rows.length && <p className="p-6 text-center text-slate-600">No encontramos pacientes con esos datos.</p>}
     </div>
-    {adding && <PatientForm owners={owners} close={() => setAdding(false)} submit={create}/>}
   </>
 }

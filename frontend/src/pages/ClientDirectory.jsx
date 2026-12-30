@@ -71,28 +71,6 @@ export default function ClientDirectory({ account }) {
     navigate("/clientes", { replace: true })
   }
 
-  async function addPetForClient(clientId, values) {
-    const body = {
-      name: values.pet,
-      species: values.species,
-      breed: values.breed,
-      birth_date: values.birth || null,
-      reference_weight_kg: values.weight || null,
-      alert: values.alert,
-      sex: { Macho: "male", Hembra: "female" }[values.sex] || "unknown",
-      neutered: values.neutered ? values.neutered === "Sí" : null,
-      owner_id: clientId,
-    }
-    const saved = await api("patients", body)
-    setData(current => ({
-      clients: current.clients.map(c => c.id === clientId
-        ? { ...c, pets_count: (c.pets_count || 0) + 1 }
-        : c),
-      patients: [...current.patients, saved].sort((a, b) => a.name.localeCompare(b.name, "es")),
-    }))
-    return saved
-  }
-
   const billingActions = {
     onCreateCounterSale: async body => {
       const created = await api("orders", body)
@@ -185,7 +163,6 @@ export default function ClientDirectory({ account }) {
         billingActions={billingActions}
         saveClient={saveClient}
         archiveClient={archiveClient}
-        addPetForClient={addPetForClient}
       />
     : <ClientsPage
         clients={data.clients}
