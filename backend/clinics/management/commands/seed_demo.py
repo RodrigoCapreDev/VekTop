@@ -23,7 +23,7 @@ from billing.models import (
 )
 from catalog.models import Estimate, EstimateLine, Item
 from clinical.models import ClinicalNote, Encounter
-from clinics.demo_complete import SAN_ROQUE, sample_vaccination
+from clinics.demo_complete import SAN_ROQUE, sample_followup, sample_vaccination
 from clinics.models import Branch, Clinic
 from patients.models import Breed, Owner, Pet, Species
 from surgery.models import PreOp, Surgery, SurgeryReport, SurgeryType
@@ -1127,4 +1127,5 @@ class Command(BaseCommand):
                 recorded_by=users["recepcion"],
             )
 
+        sample_followup(clinic, branch, users["recepcion"], pets["Luna"], timezone.now(), self.stdout.write)
         return credentials

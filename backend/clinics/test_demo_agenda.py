@@ -71,10 +71,18 @@ class DemoAgendaTests(TestCase):
             self.assertEqual(Appointment.objects.count(), 3)
             self.assertEqual(Appointment.objects.filter(status="waiting").count(), 1)
             self.assertEqual(Item.objects.count(), 3)
-            for model in (CashSession, Payment, ServiceOrder, ClinicalNote, Surgery, Vaccination):
+            self.assertEqual(ServiceOrder.objects.count(), 2)
+            self.assertEqual(ClinicalNote.objects.count(), 2)
+            for model in (CashSession, Payment, Surgery, Vaccination):
                 self.assertEqual(model.objects.count(), 1)
         client = APIClient()
         client.force_authenticate(User.objects.get(role="admin"))
+        orders = client.get("/api/orders/").json()
+        followup = next(order for order in orders if order["balance"] == order["total"])
+        self.assertEqual(followup["kind"], "consultation")
+        note = client.get(f"/api/encounters/{followup['encounter_id']}/").json()["latest_note"]
+        self.assertTrue(note["signed_at"])
+        self.assertIn("planilla", note["treatment"])
         url = f"/api/patients/{Vaccination.objects.get().pet_id}/vaccinations/"
         self.assertEqual(client.get(url).json()[0]["vaccine__name"], "Antirrábica")
         other = Clinic.objects.create(name="Otra")
@@ -113,4 +121,4 @@ class DemoAgendaTests(TestCase):
         for path in (f"surgeries/?date_from={day}&date_to={day}", "orders/", "payments/", "cash-sessions/"):
             response = client.get("/api/" + path)
             self.assertEqual(response.status_code, 200, path)
-            self.assertEqual(len(response.json()), 1, path)
+            self.assertEqual(len(response.json()), 2 if path == "orders/" else 1, path)

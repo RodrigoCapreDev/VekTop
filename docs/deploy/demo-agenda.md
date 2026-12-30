@@ -18,7 +18,7 @@ dc exec backend python manage.py seed_demo_patients --clinic-id "$CLINIC_ID" --c
 
 En una clínica vacía prepara cuatro clientes, seis pacientes, dos consultas de agenda y una cirugía. Busca horarios libres en los próximos siete días. Si no existen franjas, agrega salas y profesionales de prueba sin contraseña utilizable. La sala de espera muestra el turno en espera de hoy, cuando hay disponibilidad.
 
-La ficha de Mora incluye una consulta anterior y una vacuna informada. También se crean tres artículos y una comanda. Solo abre una caja cuando no existen sesiones ni cobros previos. Si falta el cobro parcial en la caja de demostraci?n abierta hoy y no hay otros cobros, puede completarlo. El resumen muestra las cirug?as y los cobros de hoy, el total de comandas y las cajas abiertas. En San Roque local reutiliza pacientes y conserva la caja, el catálogo y las historias del comando `seed_demo`. El carnet de ejemplo está en la ficha de Milo.
+La ficha de Mora incluye una consulta anterior y una vacuna informada. También se crean tres artículos y dos comandas. La segunda corresponde a un seguimiento de peso con nota firmada y saldo pendiente. Solo abre una caja cuando no existen sesiones ni cobros previos. Si falta el cobro parcial en la caja de demostración abierta hoy y no hay otros cobros, puede completarlo. El resumen muestra las cirugías y los cobros de hoy, el total de comandas y las cajas abiertas. En San Roque local se agrega el control de Luna una sola vez, sin registrar cobros nuevos. El carnet de ejemplo está en la ficha de Milo.
 
 Repetir la carga el mismo día conserva los ejemplos. Otro día puede agregar turnos nuevos. No elimina datos anteriores ni cambia contraseñas.
 

@@ -461,7 +461,9 @@ export default function BillingPage({
                         {o.owner_name}
                       </Link>
                       {o.pet_name ? (
-                        <p className="text-xs text-slate-600">{o.pet_name} · {o.species}</p>
+                        <Link to={"/pacientes/" + o.pet_id} className="block text-xs text-slate-600 hover:text-teal-800 hover:underline">
+                          {o.pet_name} · {o.species}
+                        </Link>
                       ) : (
                         <p className="text-xs text-slate-500">Venta de mostrador</p>
                       )}

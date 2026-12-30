@@ -145,6 +145,7 @@ def complete_demo(clinic, pets, report):
 
     if clinic.pk != SAN_ROQUE or not ServiceOrder.objects.filter(clinic=clinic).exists():
         sample_billing(clinic, branch, actor, pet, now, report)
+    sample_followup(clinic, branch, actor, pets[1] if len(pets) > 1 else pet, now, report)
     report(
         f"Resumen {today:%d/%m/%Y} · "
         f"cirugías de hoy: {appointments.filter(surgery__isnull=False, room__branch=branch, room__active=True).count()} · "
@@ -152,6 +153,40 @@ def complete_demo(clinic, pets, report):
         f"cobros de hoy: {Payment.objects.filter(clinic=clinic, paid_at__gte=midnight, paid_at__lt=midnight + timedelta(days=1)).count()} · "
         f"cajas abiertas: {CashSession.objects.filter(clinic=clinic, status='open').count()}"
     )
+
+
+def sample_followup(clinic, branch, actor, pet, now, report):
+    visit_id = uuid5(clinic.pk, "demo-consulta-control")
+    if ServiceOrder.objects.filter(clinic=clinic, encounter_id=visit_id).exists():
+        return
+    item = Item.objects.filter(clinic=clinic, code__in=["CON-GEN", "DEMO-CON"], active=True).order_by("code").first()
+    shift = Shift.objects.filter(
+        clinic=clinic, room__branch=branch, room__kind="consultation", room__active=True,
+        veterinarian__active=True, veterinarian__user__is_active=True,
+    ).order_by("room__name", "weekday", "start_local").first()
+    if not item or not shift:
+        report("Se omitió la comanda de control por falta de un servicio o consultorio activo.")
+        return
+    visit, created = Encounter.objects.get_or_create(
+        pk=visit_id, clinic=clinic,
+        defaults=dict(
+            pet=pet, owner=pet.owner, veterinarian=shift.veterinarian, room=shift.room, kind="consultation",
+            opened_at=now - timedelta(minutes=30), closed_at=now, status="closed",
+        ),
+    )
+    if created:
+        ClinicalNote.objects.create(
+            clinic=clinic, encounter=visit, author=visit.veterinarian, signed_at=now,
+            reason="Seguimiento de peso", weight_kg=pet.reference_weight_kg,
+            history="El tutor trajo el registro de las últimas semanas.",
+            treatment="Entregar la planilla de seguimiento y coordinar el próximo control.",
+        )
+    order = ServiceOrder.objects.create(clinic=clinic, owner=visit.owner, encounter=visit)
+    OrderLine.objects.create(
+        clinic=clinic, order=order, item=item, description=item.name,
+        quantity=1, unit_price=item.current_price, added_by=actor,
+    )
+    report(f"Caja · nueva comanda de {visit.pet.name} con nota firmada, pendiente de cobro.")
 
 
 def sample_billing(clinic, branch, actor, pet, now, report):
