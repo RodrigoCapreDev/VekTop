@@ -25,7 +25,10 @@ Generá cuatro secretos distintos con `openssl rand -hex 48` para Django, Postgr
 ~~~sh
 docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
 docker compose --env-file .env.prod -f docker-compose.prod.yml build backend
-docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-build --wait
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --wait db redis &&
+docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps backend python manage.py migrate --noinput &&
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --no-build --wait &&
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend python manage.py help platform_operator
 docker compose --env-file .env.prod -f docker-compose.prod.yml ps
 docker compose --env-file .env.prod -f docker-compose.prod.yml logs --tail 60 backend celery celery-beat caddy
 docker compose --env-file .env.prod -f docker-compose.prod.yml exec celery celery -A config.celery:app inspect ping

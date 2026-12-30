@@ -19,12 +19,47 @@ git pull --ff-only origin main &&
 git log -1 --oneline &&
 dc config --quiet &&
 dc build backend &&
+dc run --rm --no-deps backend python manage.py help platform_operator &&
+dc run --rm --no-deps backend python manage.py migrate --plan
+~~~
+
+### Revisar el plan antes de activar la imagen
+
+Si aparece un error, detenete. Si el plan está vacío, pasá directamente a **Activar y verificar la imagen**. Si hay operaciones pendientes, seguí con el respaldo. El panel incorpora `clinics.0003` y la importación de datos requiere `clinics.0004` y `clinics.0005`.
+
+El comando `migrate --check` de la guía anterior terminaba con código 1 cuando quedaban migraciones pendientes. Eso interrumpía la cadena de comandos antes de `dc up`. En ese caso `dc exec` seguía usando el contenedor anterior aunque la imagen nueva ya estuviera construida.
+
+### Respaldar y aplicar migraciones pendientes
+
+Revisá el plan y elegí una ventana de mantenimiento. Guardá una copia privada fuera del repositorio.
+
+~~~bash
+umask 077
+mkdir -p "$HOME/backups-vektop" &&
+backup="$HOME/backups-vektop/$(date +%Y%m%d-%H%M%S).dump" &&
+dc exec -T db sh -c 'pg_dump -U postgres -Fc "$POSTGRES_DB"' > "$backup" &&
+dc exec -T db pg_restore --list < "$backup" > /dev/null &&
+echo "Respaldo generado en $backup"
+~~~
+
+Continuá solo si apareció «Respaldo generado» y el plan es el esperado.
+
+~~~bash
+dc run --rm --no-deps backend python manage.py migrate --noinput
+~~~
+
+### Activar y verificar la imagen
+
+Con la base al día, ejecutá este bloque incluso si el plan estaba vacío.
+
+~~~bash
 dc run --rm --no-deps backend python manage.py migrate --check &&
 dc up -d --no-deps --no-build --wait backend celery celery-beat &&
+dc exec backend python manage.py help platform_operator &&
 dc ps
 ~~~
 
-El panel general incorpora `clinics.0003` y la importación de datos requiere `clinics.0004` y `clinics.0005`. Si falla `migrate --check`, seguí el apartado de migraciones pendientes al final de esta guía. Después del despliegue, [creá el primer operador](../administracion-clinicas.md) si todavía no existe.
+Si aparece la ayuda, el backend activo reconoce el comando. Si todavía no hay operador, [creá el primero](../administracion-clinicas.md).
 
 ## 2. Verificar
 
@@ -94,28 +129,3 @@ print("Cajas abiertas", CashSession.objects.filter(clinic=c, status="open").coun
 ~~~
 
 Si hay registros en el servidor y la web sigue vacía, verificá el host, la cuenta, la fecha y los filtros antes de sumar más ejemplos. Si faltan los registros, usá la vista previa del paso 3. El modo `--agenda` no incluye cirugía ni caja.
-
-## Si hay migraciones pendientes
-
-~~~bash
-dc run --rm --no-deps backend python manage.py migrate --plan
-~~~
-
-Si el plan es el esperado, prepará un respaldo antes de aplicar cambios. Este ejemplo crea una copia privada fuera del repositorio y comprueba que su índice se pueda leer.
-
-~~~bash
-umask 077
-mkdir -p "$HOME/backups-vektop" &&
-backup="$HOME/backups-vektop/$(date +%Y%m%d-%H%M%S).dump" &&
-dc exec -T db sh -c 'pg_dump -U postgres -Fc "$POSTGRES_DB"' > "$backup" &&
-dc exec -T db pg_restore --list < "$backup" > /dev/null &&
-echo "Respaldo generado en $backup"
-~~~
-
-Después de revisar el respaldo y la compatibilidad del plan, aplicá las migraciones en la ventana de mantenimiento y repetí los controles del paso 2.
-
-~~~bash
-dc run --rm --no-deps backend python manage.py migrate --noinput &&
-dc up -d --no-deps --no-build --wait backend celery celery-beat &&
-dc ps
-~~~
