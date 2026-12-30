@@ -48,7 +48,7 @@ export default function NewPatientPage({ owners, update }) {
     }
   }
 
-  return <div className="mx-auto w-full max-w-3xl pb-8 text-sm">
+  return <div className="w-full max-w-3xl pb-8 text-sm">
     <Link to={back} className="inline-flex items-center gap-2 text-slate-600 hover:text-teal-800"><ArrowLeft size={16}/>Volver a {origin ? origin.full_name : "Pacientes"}</Link>
     <h1 className="mt-5 text-2xl font-semibold tracking-tight">Nuevo paciente</h1>
     <ol className="my-6 flex items-center justify-between gap-2">
