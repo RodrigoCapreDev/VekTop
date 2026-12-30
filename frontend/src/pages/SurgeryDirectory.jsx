@@ -1,72 +1,105 @@
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
+import { localDay, shift } from "../data/mockData"
 import SurgeryPage from "./SurgeryPage"
 
 export default function SurgeryDirectory({ account }) {
-  const [data, setData] = useState(null)
+  const [day, setDay] = useState(localDay)
+  const [week, setWeek] = useState(false)
+  const [resources, setResources] = useState(null)
+  const [surgeries, setSurgeries] = useState([])
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
+  const [refresh, setRefresh] = useState(0)
 
-  async function loadAll() {
-    const [surgeries, surgeryTypes, patients, vets, rooms, shifts] = await Promise.all([
-      api("surgeries"),
+  useEffect(() => {
+    let active = true
+    Promise.all([
       api("surgery-types"),
       api("patients"),
       api("veterinarians"),
       api("rooms"),
       api("shifts"),
+      api("items"),
     ])
-    return {
-      surgeries,
-      surgeryTypes,
-      patients: patients.map(row => ({
-        id: row.id,
-        pet: row.name,
-        owner: row.owner.full_name,
-        species: row.species,
-        record: row.record_number,
-      })),
-      vets,
-      rooms: rooms.filter(r => r.kind === "surgery"),
-      shifts,
-    }
-  }
-
-  useEffect(() => {
-    let active = true
-    loadAll()
-      .then(result => { if (active) setData(result) })
+      .then(([surgeryTypes, patients, vets, rooms, shifts, items]) => {
+        if (!active) return
+        setResources({
+          surgeryTypes,
+          patients: patients.map(row => ({
+            id: row.id,
+            pet: row.name,
+            owner: row.owner.full_name,
+            species: row.species,
+            record: row.record_number,
+          })),
+          vets,
+          rooms: rooms.filter(r => r.kind === "surgery"),
+          shifts: shifts.filter(s => s.room_kind === "surgery"),
+          items,
+        })
+      })
       .catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [retry])
 
-  async function refreshSurgeries() {
-    const surgeries = await api("surgeries")
-    setData(current => current ? { ...current, surgeries } : current)
+  useEffect(() => {
+    if (!resources) return
+    let active = true
+    const endDay = week ? shift(day, 6) : day
+    const params = new URLSearchParams({ date_from: day, date_to: endDay })
+    api("surgeries?" + params.toString())
+      .then(rows => { if (active) setSurgeries(rows) })
+      .catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [resources, day, week, refresh])
+
+  async function reloadSurgery(id) {
+    const fresh = await api("surgeries/" + id)
+    setSurgeries(list => list.map(s => s.id === fresh.id ? fresh : s))
+    return fresh
   }
 
   async function createSurgery(body) {
-    await api("surgeries", body)
-    await refreshSurgeries()
+    const created = await api("surgeries", body)
+    setRefresh(n => n + 1)
+    return created
   }
 
   async function updateSurgery(id, patch) {
     const updated = await api("surgeries/" + id, patch, "PATCH")
-    setData(current => current ? {
-      ...current,
-      surgeries: current.surgeries.map(s => s.id === updated.id ? updated : s),
-    } : current)
+    setSurgeries(list => list.map(s => s.id === updated.id ? updated : s))
     return updated
   }
 
   async function addPreOp(surgeryId, body) {
     await api("surgeries/" + surgeryId + "/preops", body)
-    await refreshSurgeries()
+    return reloadSurgery(surgeryId)
+  }
+
+  async function createEstimate(surgeryId, body) {
+    await api("surgeries/" + surgeryId + "/estimates", body)
+    return reloadSurgery(surgeryId)
+  }
+
+  async function updateEstimate(surgeryId, estimateId, status) {
+    await api(`surgeries/${surgeryId}/estimates/${estimateId}`, { status }, "PATCH")
+    return reloadSurgery(surgeryId)
+  }
+
+  async function addDeposit(surgeryId, body) {
+    await api("surgeries/" + surgeryId + "/deposits", body)
+    return reloadSurgery(surgeryId)
+  }
+
+  async function signReport(surgeryId, body) {
+    await api("surgeries/" + surgeryId + "/reports", body)
+    return reloadSurgery(surgeryId)
   }
 
   async function createSurgeryType(body) {
     const created = await api("surgery-types", body)
-    setData(current => current ? {
+    setResources(current => current ? {
       ...current,
       surgeryTypes: [...current.surgeryTypes, created].sort((a, b) => a.name.localeCompare(b.name, "es")),
     } : current)
@@ -75,7 +108,7 @@ export default function SurgeryDirectory({ account }) {
 
   async function archiveSurgeryType(typeId) {
     await api("surgery-types/" + typeId, undefined, "DELETE")
-    setData(current => current ? {
+    setResources(current => current ? {
       ...current,
       surgeryTypes: current.surgeryTypes.filter(t => t.id !== typeId),
     } : current)
@@ -87,18 +120,28 @@ export default function SurgeryDirectory({ account }) {
       <button type="button" className="secondary" onClick={() => {
         setError("")
         setRetry(n => n + 1)
+        setRefresh(n => n + 1)
       }}>Reintentar</button>
     </div>
   )
-  if (!data) return <p role="status" className="text-sm text-slate-600">Cargando quirófano…</p>
+  if (!resources) return <p role="status" className="text-sm text-slate-600">Cargando agenda de quirófano…</p>
 
   return (
     <SurgeryPage
       account={account}
-      {...data}
+      {...resources}
+      surgeries={surgeries}
+      day={day}
+      setDay={setDay}
+      week={week}
+      setWeek={setWeek}
       createSurgery={createSurgery}
       updateSurgery={updateSurgery}
       addPreOp={addPreOp}
+      createEstimate={createEstimate}
+      updateEstimate={updateEstimate}
+      addDeposit={addDeposit}
+      signReport={signReport}
       createSurgeryType={createSurgeryType}
       archiveSurgeryType={archiveSurgeryType}
     />

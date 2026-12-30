@@ -1,5 +1,5 @@
-import React, { useState } from "react"
-import { Link, useNavigate, useOutletContext } from "react-router-dom"
+import React, { useEffect, useState } from "react"
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom"
 import { ArrowRight, Search, Plus, Cat, Dog } from "lucide-react"
 import { ageWeight } from "../data/patients"
 import PatientForm from "../components/PatientForm"
@@ -8,10 +8,16 @@ const normalize = value => value.toLowerCase().normalize("NFD").replace(/[\u0300
 
 export default function PatientsPage({ patients, update, owners }) {
   const { toggle } = useOutletContext()
-  const [search, setSearch] = useState("")
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialQuery = searchParams.get("q") || ""
+  const [search, setSearch] = useState(initialQuery)
   const [filter, setFilter] = useState("Todos")
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    setSearch(searchParams.get("q") || "")
+  }, [searchParams])
   const rows = patients.filter(p => (filter === "Todos" || filter === p.species + "s") &&
     [p.pet, p.owner, p.phone, p.record].some(value => normalize(value || "").includes(normalize(search))))
 
@@ -29,7 +35,10 @@ export default function PatientsPage({ patients, update, owners }) {
       <label className="relative w-full max-w-md">
         <Search size={16} className="absolute left-3 top-3 text-slate-500"/>
         <input className="field mt-0 pl-9" type="search" placeholder="Buscar por mascota, tutor o teléfono"
-          aria-label="Buscar paciente" value={search} onChange={e => setSearch(e.target.value)}/>
+          aria-label="Buscar paciente" value={search} onChange={e => {
+            setSearch(e.target.value)
+            if (searchParams.has("q")) setSearchParams({}, { replace: true })
+          }}/>
       </label>
       <div className="flex rounded-md bg-slate-100 p-1">
         {["Todos","Perros","Gatos"].map(label => <button key={label} aria-pressed={filter === label}

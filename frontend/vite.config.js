@@ -6,7 +6,10 @@ export default defineConfig(({ command }) => {
   if (command === "serve") {
     const target = process.env.BACKEND_URL || process.env.DOCKER_API_URL
     if (target) {
-      config.server = { proxy: { "^/api(?:/|[?]|$)": { target } } }
+      config.server = {
+        proxy: { "^/api(?:/|[?]|$)": { target } },
+        ...(process.env.DOCKER_API_URL && { watch: { usePolling: true } }),
+      }
     }
   }
   return config

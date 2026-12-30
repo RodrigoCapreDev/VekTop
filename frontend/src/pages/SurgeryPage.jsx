@@ -1,27 +1,127 @@
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
 import {
-  Activity, ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3,
-  DoorOpen, MessageCircle, Play, Plus, ShieldCheck, Stethoscope, Trash2,
-  TriangleAlert, X,
+  Activity, Check, ChevronLeft, ChevronRight, Clock3, Plus,
+  Trash2, TriangleAlert, X,
 } from "lucide-react"
-import { formatDay, localDay } from "../data/mockData"
-import { clock, minutes, shiftAssignment, shiftsForDay } from "../data/shifts"
+import { formatDay, localDay, shift } from "../data/mockData"
+import { clock, minutes, overlaps, shiftAssignment, shiftsForDay, weekdayOf } from "../data/shifts"
+import SurgeryModal from "../components/surgery/SurgeryModal"
 
-const surgeryStates = {
-  planned: ["Planificada", "bg-amber-100 text-amber-900"],
-  in_progress: ["En curso", "bg-sky-100 text-sky-900"],
-  completed: ["Finalizada", "bg-emerald-100 text-emerald-800"],
-  cancelled: ["Cancelada", "bg-red-100 text-red-800"],
-}
-
-const preopStates = {
-  pending: ["Prequirúrgico pendiente", "bg-amber-100 text-amber-900"],
-  fit: ["Prequirúrgico apto", "bg-emerald-100 text-emerald-800"],
-  unfit: ["Prequirúrgico no apto", "bg-red-100 text-red-800"],
+const surgeryCardStyles = {
+  planned: ["Planificada", "border-l-amber-400", "bg-amber-100 text-amber-900"],
+  in_progress: ["En curso", "border-l-sky-500", "bg-sky-100 text-sky-900"],
+  completed: ["Finalizada", "border-l-emerald-500", "bg-emerald-100 text-emerald-800"],
+  cancelled: ["Cancelada", "border-l-red-400", "bg-red-100 text-red-800"],
 }
 
 const durations = [30, 45, 60, 90, 120, 180]
+
+function roomShiftsForDay(shifts, day, roomId) {
+  const isoDay = weekdayOf(day) + 1
+  return shifts
+    .filter(r =>
+      r.weekday === isoDay &&
+      (!roomId || r.room_id === roomId) &&
+      (!r.valid_from || r.valid_from <= day) &&
+      (!r.valid_to || r.valid_to >= day)
+    )
+    .sort((a, b) => a.start_local.localeCompare(b.start_local))
+}
+
+function ColumnHeader({ column, week }) {
+  const dialog = useRef(null)
+  const { title, subtitle, data, slots } = column
+  return (
+    <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-l bg-slate-50 px-3 py-2.5">
+      {!week && (
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-semibold text-teal-800">
+          QX
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold first-letter:uppercase">{title}</span>
+        {subtitle && <span className="block truncate text-xs text-teal-700">{subtitle}</span>}
+      </div>
+      <span className="rounded-full border bg-white px-2 py-0.5 text-xs font-medium text-slate-600"
+        aria-label={data.length + " cirugías"}>{data.length}</span>
+      <button type="button" aria-label={"Ver horarios de " + title} title="Franjas de quirófano"
+        className="rounded-md p-1.5 text-slate-500 hover:bg-teal-100 hover:text-teal-800"
+        onClick={() => dialog.current.showModal()}>
+        <Clock3 size={16}/>
+      </button>
+      <dialog ref={dialog} aria-label={"Franjas de " + title}
+        className="m-auto w-[min(92vw,410px)] rounded-2xl border bg-white p-5 text-sm text-slate-900 shadow-xl backdrop:bg-slate-900/35">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-teal-700">Franjas de quirófano</p>
+            <h2 className="mt-1 font-semibold">{title}</h2>
+          </div>
+          <button type="button" aria-label="Cerrar" className="rounded-lg p-2 hover:bg-slate-100"
+            onClick={() => dialog.current.close()}><X size={18}/></button>
+        </div>
+        {!slots.length && <p className="text-slate-600">Sin turnos de quirófano asignados este día.</p>}
+        {slots.map(r => (
+          <div key={r.id} className="border-t py-3">
+            <p className="font-medium text-slate-900">{r.veterinarian_name}</p>
+            {r.veterinarian_specialty && <p className="text-xs text-teal-700">{r.veterinarian_specialty}</p>}
+            <div className="mt-1 flex justify-between gap-2 text-slate-600">
+              <span className="tabular-nums">{r.start_local}–{r.end_local}</span>
+              <span>{r.room_name}</span>
+            </div>
+          </div>
+        ))}
+      </dialog>
+    </div>
+  )
+}
+
+function SurgeryCard({ surgery, week, onSelect }) {
+  const [label, border, badge] = surgeryCardStyles[surgery.status]
+  const r = surgery.readiness || {}
+  const pills = [
+    ["Preop", r.preop_fit],
+    ["Presup.", r.estimate_accepted],
+    ["Seña", r.deposit_covered],
+    ["Conf.", r.confirmed],
+  ]
+  return (
+    <button type="button" onClick={onSelect}
+      className={`block w-full min-w-0 rounded-md border border-l-4 bg-white p-2.5 text-left text-xs transition hover:border-t-teal-300 hover:bg-teal-50/40 hover:shadow-sm ${border}`}>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="font-medium tabular-nums">{surgery.start_local}–{surgery.end_local}</span>
+        <span className={`rounded-full px-2 py-0.5 font-medium ${badge}`}>{label}</span>
+      </div>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <strong className="truncate text-sm">{surgery.pet_name}</strong>
+        <span className="rounded bg-slate-100 px-1 text-slate-600">{surgery.species}</span>
+        <span className="text-[11px] text-slate-500">{surgery.age_at_surgery}</span>
+        {surgery.alert && (
+          <TriangleAlert size={13} aria-label={"Alerta: " + surgery.alert} className="ml-auto shrink-0 text-amber-600"/>
+        )}
+      </div>
+      <p className="mt-1 truncate font-medium text-slate-800">
+        {surgery.surgery_type_code} · {surgery.surgery_type_name}
+      </p>
+      <div className="mt-1">
+        <p className="truncate text-slate-700">{surgery.veterinarian_name}</p>
+        {surgery.veterinarian_specialty && (
+          <p className="truncate text-[11px] text-teal-700">{surgery.veterinarian_specialty}</p>
+        )}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1 border-t pt-1.5">
+        {pills.map(([text, ok]) => (
+          <span key={text} className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+            ok ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+          }`}>
+            {ok ? "✓ " : "· "}{text}
+          </span>
+        ))}
+        {week && <span className="ml-auto text-[10px] text-slate-500">{surgery.room_name}</span>}
+      </div>
+    </button>
+  )
+}
 
 function SurgeryTypesDialog({ types, onCreate, onArchive, close }) {
   const ref = useRef(null)
@@ -100,113 +200,13 @@ function SurgeryTypesDialog({ types, onCreate, onArchive, close }) {
   )
 }
 
-function PreOpDialog({ surgery, account, vets, onSubmit, close }) {
+function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shifts, onSubmit, close }) {
   const ref = useRef(null)
   const idPrefix = useId()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  useEffect(() => { ref.current.showModal() }, [])
-
-  async function submit(e) {
-    e.preventDefault()
-    const values = Object.fromEntries(new FormData(e.currentTarget))
-    setBusy(true)
-    setError("")
-    try {
-      const body = {
-        result: values.result,
-        findings: values.findings.trim(),
-      }
-      if (account.role === "admin" && values.veterinarian_id) {
-        body.veterinarian_id = values.veterinarian_id
-      }
-      await onSubmit(surgery.id, body)
-      ref.current.close()
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
-      className="panel m-auto w-[min(94vw,540px)] backdrop:bg-slate-900/35">
-      <form onSubmit={submit} className="space-y-4 text-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 id={idPrefix + "-title"} className="text-xl font-semibold">Evaluación prequirúrgica</h2>
-            <p className="text-xs text-slate-600">{surgery.pet_name} · {surgery.surgery_type_name}</p>
-          </div>
-          <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            onClick={() => ref.current.close()}><X size={18}/></button>
-        </div>
-
-        {account.role === "admin" && (
-          <div>
-            <label htmlFor={idPrefix + "-eval"} className="block font-medium">Profesional evaluador</label>
-            <select id={idPrefix + "-eval"} name="veterinarian_id" required className="field"
-              defaultValue={surgery.veterinarian_id}>
-              {vets.map(v => (
-                <option key={v.id} value={v.id}>
-                  {v.full_name}{v.specialty ? " · " + v.specialty : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div>
-          <label htmlFor={idPrefix + "-result"} className="block font-medium">Resultado</label>
-          <select id={idPrefix + "-result"} name="result" required className="field" defaultValue="fit">
-            <option value="fit">Apto para cirugía</option>
-            <option value="pending">Pendiente de estudios</option>
-            <option value="unfit">No apto</option>
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-findings"} className="block font-medium">Hallazgos y estudios</label>
-          <textarea id={idPrefix + "-findings"} name="findings" required rows={3}
-            className="field min-h-24 resize-y"
-            placeholder="Ej. Hemograma, perfil bioquímico y electrocardiograma dentro de parámetros normales."/>
-        </div>
-
-        {!!surgery.preops.length && (
-          <div className="space-y-2 rounded-lg border bg-slate-50 p-3">
-            <p className="text-xs font-semibold text-slate-600">Evaluaciones previas ({surgery.preops.length})</p>
-            {surgery.preops.map(p => (
-              <div key={p.id} className="border-t pt-2 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{p.veterinarian_name}</span>
-                  <span className={"rounded-full px-2 py-0.5 font-medium " + preopStates[p.result][1]}>
-                    {preopStates[p.result][0]}
-                  </span>
-                </div>
-                <p className="mt-1 text-slate-600">{p.findings}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-        <div className="flex justify-end gap-2 border-t pt-3">
-          <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
-          <button type="submit" disabled={busy} className="primary disabled:opacity-50">
-            <Check size={16}/>{busy ? "Guardando…" : "Registrar evaluación"}
-          </button>
-        </div>
-      </form>
-    </dialog>
-  )
-}
-
-function NewSurgeryDialog({ patients, surgeryTypes, vets, rooms, shifts, onSubmit, close }) {
-  const ref = useRef(null)
-  const idPrefix = useId()
-  const [vetId, setVetId] = useState(vets[0]?.id || "")
+  const defaultVet = shifts[0]?.veterinarian_id || vets[0]?.id || ""
+  const [vetId, setVetId] = useState(defaultVet)
   const [roomId, setRoomId] = useState(rooms[0]?.id || "")
-  const [day, setDay] = useState(localDay)
+  const [day, setDay] = useState(defaultDay)
   const [start, setStart] = useState("09:00")
   const [duration, setDuration] = useState(60)
   const [busy, setBusy] = useState(false)
@@ -214,9 +214,8 @@ function NewSurgeryDialog({ patients, surgeryTypes, vets, rooms, shifts, onSubmi
   useEffect(() => { ref.current.showModal() }, [])
 
   const end = start ? clock(minutes(start) + Number(duration)) : ""
-  const surgeryShifts = shifts.filter(s => s.room_kind === "surgery")
-  const dayShifts = shiftsForDay(surgeryShifts, day, vetId).filter(s => !roomId || s.room_id === roomId)
-  const slot = start && end && shiftAssignment(surgeryShifts, vetId, day, start, end, roomId)
+  const dayShifts = shiftsForDay(shifts, day, vetId).filter(s => !roomId || s.room_id === roomId)
+  const slot = start && end && shiftAssignment(shifts, vetId, day, start, end, roomId)
   const ready = Boolean(patients.length && surgeryTypes.length && vets.length && rooms.length)
 
   async function submit(e) {
@@ -337,7 +336,7 @@ function NewSurgeryDialog({ patients, surgeryTypes, vets, rooms, shifts, onSubmi
         <div>
           <label htmlFor={idPrefix + "-inst"} className="block font-medium">Indicaciones preoperatorias</label>
           <textarea id={idPrefix + "-inst"} name="instructions" rows={2} className="field resize-y"
-            placeholder="Ej. Ayuno sólido de 12 h y líquido de 4 h. Traer análisis prequirúrgicos."/>
+            placeholder="Ej. Ayuno sólido de 12 h y líquido de 4 h. Traer estudios prequirúrgicos."/>
         </div>
 
         {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -360,256 +359,201 @@ export default function SurgeryPage({
   vets,
   rooms,
   shifts,
+  items,
+  day,
+  setDay,
+  week,
+  setWeek,
   createSurgery,
   updateSurgery,
   addPreOp,
+  createEstimate,
+  updateEstimate,
+  addDeposit,
+  signReport,
   createSurgeryType,
   archiveSurgeryType,
 }) {
   const { toggle, mine } = useOutletContext()
   const isAdmin = account.role === "admin"
   const canSchedule = !mine
-  const canEvaluate = isAdmin || mine
 
-  const [filter, setFilter] = useState("all")
+  const [vetFilter, setVetFilter] = useState("")
+  const [selectedId, setSelectedId] = useState(null)
   const [creating, setCreating] = useState(false)
   const [manageTypes, setManageTypes] = useState(false)
-  const [evaluating, setEvaluating] = useState(null)
-  const [actionError, setActionError] = useState("")
-  const [busyId, setBusyId] = useState(null)
 
-  const visible = surgeries.filter(s => filter === "all" || s.status === filter)
+  const days = Array.from({ length: week ? 7 : 1 }, (_, i) => shift(day, i))
+  const list = surgeries
+    .filter(s => days.includes(s.day) && (!vetFilter || s.veterinarian_id === vetFilter))
+    .sort((a, b) => a.start_local.localeCompare(b.start_local))
+
+  const columns = week
+    ? days.map(date => ({
+        key: date,
+        title: formatDay(date, true),
+        subtitle: "",
+        slots: roomShiftsForDay(shifts, date, null).filter(s => !vetFilter || s.veterinarian_id === vetFilter),
+        data: list.filter(s => s.day === date),
+      }))
+    : rooms.map(room => {
+        const roomSlots = roomShiftsForDay(shifts, day, room.id)
+          .filter(s => !vetFilter || s.veterinarian_id === vetFilter)
+        const surgeons = [...new Set(roomSlots.map(s =>
+          s.veterinarian_name + (s.veterinarian_specialty ? " · " + s.veterinarian_specialty : "")
+        ))]
+        return {
+          key: room.id,
+          title: room.name,
+          subtitle: surgeons.join(" / ") || "Sala quirúrgica",
+          slots: roomSlots,
+          data: list.filter(s => s.room_id === room.id),
+        }
+      })
+
+  const ranges = columns.flatMap(c => [
+    ...c.slots.map(r => ({ start: r.start_local, end: r.end_local })),
+    ...c.data.map(s => ({ start: s.start_local, end: s.end_local })),
+  ])
+  const firstHour = Math.min(8, ...ranges.map(r => +r.start.slice(0, 2)))
+  const finalHour = Math.max(19, ...ranges.map(r => +r.end.slice(0, 2) + (r.end.endsWith(":00") ? 0 : 1)))
 
   const metrics = [
-    ["Planificadas", surgeries.filter(s => s.status === "planned").length, "bg-amber-400"],
-    ["Aptas para iniciar", surgeries.filter(s => s.status === "planned" && s.latest_preop?.result === "fit" && s.confirmed_at).length, "bg-teal-700"],
-    ["En curso", surgeries.filter(s => s.status === "in_progress").length, "bg-sky-500"],
-    ["Finalizadas", surgeries.filter(s => s.status === "completed").length, "bg-emerald-500"],
+    [week ? "Cirugías de la semana" : day === localDay() ? "Cirugías hoy" : "Cirugías del día",
+      list.filter(s => s.status !== "cancelled").length, "bg-teal-700"],
+    ["Listas para operar",
+      list.filter(s => s.status === "planned" && s.readiness?.ready_to_start).length, "bg-emerald-500"],
+    ["En curso", list.filter(s => s.status === "in_progress").length, "bg-sky-500"],
+    ["Finalizadas", list.filter(s => s.status === "completed").length, "bg-slate-400"],
   ]
 
-  async function runUpdate(surgery, patch, confirmMessage) {
-    if (confirmMessage && !window.confirm(confirmMessage)) return
-    setActionError("")
-    setBusyId(surgery.id)
-    try {
-      await updateSurgery(surgery.id, patch)
-    } catch (err) {
-      setActionError(err.message)
-    } finally {
-      setBusyId(null)
-    }
-  }
+  const selectedSurgery = selectedId ? surgeries.find(s => s.id === selectedId) : null
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 text-sm">
-      <header className="flex flex-wrap items-center gap-3">
-        {toggle}
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Quirófano</h1>
-          <p className="text-xs text-slate-600">Programación quirúrgica, evaluaciones prequirúrgicas y seguimiento en sala</p>
-        </div>
-        <div className="ml-auto flex flex-wrap gap-2">
-          {isAdmin && (
-            <button type="button" className="secondary" onClick={() => setManageTypes(true)}>
-              <Activity size={16}/>Tipos de cirugía
-            </button>
-          )}
-          {canSchedule && (
-            <button type="button" className="primary" onClick={() => setCreating(true)}>
-              <Plus size={16}/>Programar cirugía
-            </button>
-          )}
-        </div>
-      </header>
-
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {metrics.map(([title, count, color]) => (
-          <div key={title} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-slate-600">
-            <span className={"size-2 rounded-full " + color}/>{title}
-            <strong className="ml-auto text-lg text-slate-900">{count}</strong>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
-          {[
-            ["all", "Todas"],
-            ["planned", "Planificadas"],
-            ["in_progress", "En curso"],
-            ["completed", "Finalizadas"],
-            ["cancelled", "Canceladas"],
-          ].map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={filter === key}
-              className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-              onClick={() => setFilter(key)}>{label}</button>
-          ))}
-        </div>
-        {!rooms.length && (
-          <p className="text-xs text-amber-900 sm:ml-auto">
-            Sin quirófano activo · <Link to="/horarios" className="font-semibold underline">Crear sala de tipo Cirugía</Link>
-          </p>
+  return <>
+    <div className="flex flex-wrap items-center gap-3">
+      {toggle}
+      <h1 className="text-2xl font-semibold tracking-tight">Quirófano</h1>
+      <span className="text-sm text-slate-600 first-letter:uppercase">
+        {formatDay(day)}{week && " – " + formatDay(days[6], true)}
+      </span>
+      <div className="ml-auto flex flex-wrap gap-2">
+        {isAdmin && (
+          <button type="button" className="secondary" onClick={() => setManageTypes(true)}>
+            <Activity size={16}/>Tipos de cirugía
+          </button>
+        )}
+        {canSchedule && (
+          <button type="button" className="primary" onClick={() => setCreating(true)}>
+            <Plus size={16}/>Programar cirugía
+          </button>
         )}
       </div>
-
-      {actionError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800">{actionError}</p>}
-
-      {!visible.length ? (
-        <div className="rounded-xl border bg-slate-50 p-8 text-center text-slate-600">
-          <p>No hay cirugías registradas con este filtro.</p>
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          {visible.map(s => {
-            const [statusLabel, statusBadge] = surgeryStates[s.status]
-            const preop = s.latest_preop
-            const canActOnThis = isAdmin || account.role === "receptionist" || account.veterinarian_id === s.veterinarian_id
-            const isBusy = busyId === s.id
-            return (
-              <article key={s.id} className="space-y-4 rounded-xl border bg-white p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">{s.surgery_type_code}</span>
-                      <h2 className="text-lg font-semibold text-slate-900">{s.surgery_type_name}</h2>
-                      <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + statusBadge}>{statusLabel}</span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
-                      <span className="flex items-center gap-1.5 font-medium text-slate-800 first-letter:uppercase">
-                        <CalendarDays size={14} className="text-teal-700"/>{formatDay(s.day)}
-                      </span>
-                      <span className="flex items-center gap-1.5 tabular-nums">
-                        <Clock3 size={14}/>{s.start_local}–{s.end_local} h
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <DoorOpen size={14}/>{s.room_name}
-                      </span>
-                    </div>
-                  </div>
-                  <Link to={"/pacientes/" + s.pet_id}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline">
-                    Ver ficha ({s.record_number}) <ArrowUpRight size={14}/>
-                  </Link>
-                </div>
-
-                <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
-                  <div>
-                    <p className="text-xs text-slate-500">Paciente y tutor</p>
-                    <p className="font-semibold text-slate-900">
-                      {s.pet_name} <span className="font-normal text-slate-600">· {[s.species, s.breed].filter(Boolean).join(" / ")}</span>
-                    </p>
-                    <p className="text-xs text-slate-600">{s.owner_name}</p>
-                    {s.owner_phone && (
-                      <a href={"https://wa.me/" + s.owner_phone.replace(/\D/g, "")} target="_blank" rel="noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 text-xs text-teal-700 hover:underline">
-                        <MessageCircle size={13}/>{s.owner_phone}
-                      </a>
-                    )}
-                    {s.alert && (
-                      <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-900">
-                        <TriangleAlert size={12}/>{s.alert}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-slate-500">Cirujano</p>
-                    <p className="font-semibold text-slate-900">{s.veterinarian_name}</p>
-                    <p className="text-xs text-teal-700">{s.veterinarian_specialty || "Sin especialidad"}</p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <p className="text-xs text-slate-500">Preparación</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + (preop ? preopStates[preop.result][1] : "bg-slate-100 text-slate-700")}>
-                        {preop ? preopStates[preop.result][0] : "Sin prequirúrgico"}
-                      </span>
-                      <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + (s.confirmed_at ? "bg-teal-100 text-teal-800" : "bg-slate-100 text-slate-700")}>
-                        {s.confirmed_at ? "Confirmada" : "Sin confirmar"}
-                      </span>
-                    </div>
-                    {preop && (
-                      <p className="text-xs text-slate-600 line-clamp-2" title={preop.findings}>
-                        {preop.veterinarian_name}: {preop.findings}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {s.instructions && (
-                  <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
-                    <strong>Indicaciones:</strong> {s.instructions}
-                  </p>
-                )}
-
-                {!["completed", "cancelled"].includes(s.status) && (
-                  <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                    {canEvaluate && (
-                      <button type="button" className="secondary" disabled={isBusy}
-                        onClick={() => setEvaluating(s)}>
-                        <Stethoscope size={15}/>Evaluación prequirúrgica
-                      </button>
-                    )}
-                    {canSchedule && s.status === "planned" && !s.confirmed_at && (
-                      <button type="button" className="secondary" disabled={isBusy}
-                        onClick={() => runUpdate(s, { confirm: true })}>
-                        <ShieldCheck size={15}/>Confirmar cirugía
-                      </button>
-                    )}
-                    {canActOnThis && s.status === "planned" && (
-                      <button type="button" className="primary disabled:opacity-50" disabled={isBusy}
-                        onClick={() => runUpdate(s, { status: "in_progress" })}>
-                        <Play size={15}/>Iniciar cirugía
-                      </button>
-                    )}
-                    {canActOnThis && s.status === "in_progress" && (
-                      <button type="button" className="primary disabled:opacity-50" disabled={isBusy}
-                        onClick={() => runUpdate(s, { status: "completed" }, "¿Marcar esta cirugía como finalizada?")}>
-                        <CheckCircle2 size={15}/>Finalizar cirugía
-                      </button>
-                    )}
-                    {canSchedule && s.status === "planned" && (
-                      <button type="button" className="secondary ml-auto text-red-700" disabled={isBusy}
-                        onClick={() => runUpdate(s, { status: "cancelled" }, "¿Cancelar la cirugía de " + s.pet_name + "? Se liberará el quirófano.")}>
-                        Cancelar
-                      </button>
-                    )}
-                  </div>
-                )}
-              </article>
-            )
-          })}
-        </div>
-      )}
-
-      {creating && (
-        <NewSurgeryDialog
-          patients={patients}
-          surgeryTypes={surgeryTypes}
-          vets={vets}
-          rooms={rooms}
-          shifts={shifts}
-          onSubmit={createSurgery}
-          close={() => setCreating(false)}
-        />
-      )}
-      {manageTypes && (
-        <SurgeryTypesDialog
-          types={surgeryTypes}
-          onCreate={createSurgeryType}
-          onArchive={archiveSurgeryType}
-          close={() => setManageTypes(false)}
-        />
-      )}
-      {evaluating && (
-        <PreOpDialog
-          surgery={evaluating}
-          account={account}
-          vets={vets}
-          onSubmit={addPreOp}
-          close={() => setEvaluating(null)}
-        />
-      )}
     </div>
-  )
+
+    <div className="my-4 flex flex-wrap items-center gap-2">
+      <button type="button" className="secondary" onClick={() => setDay(localDay())}>Hoy</button>
+      {[-1, 1].map(n => (
+        <button key={n} type="button" aria-label={n < 0 ? "Anterior" : "Siguiente"} className="secondary"
+          onClick={() => setDay(shift(day, n * days.length))}>
+          {n < 0 ? <ChevronLeft size={16}/> : <ChevronRight size={16}/>}
+        </button>
+      ))}
+      <div className="flex rounded-md bg-slate-100 p-1">
+        {["Día", "Semana"].map((title, i) => (
+          <button key={title} type="button" aria-pressed={week === !!i}
+            className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
+            onClick={() => setWeek(!!i)}>{title}</button>
+        ))}
+      </div>
+      <select aria-label="Filtrar por cirujano" value={vetFilter} className="field sm:ml-auto sm:w-auto"
+        onChange={e => setVetFilter(e.target.value)}>
+        <option value="">Todos los cirujanos ({vets.length})</option>
+        {vets.map(v => (
+          <option key={v.id} value={v.id}>
+            {v.full_name}{v.specialty ? " · " + v.specialty : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+
+    <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+      {metrics.map(([title, count, color]) => (
+        <div key={title} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-slate-600">
+          <span className={"size-2 rounded-full " + color}/>{title}
+          <strong className="ml-auto text-lg text-slate-900">{count}</strong>
+        </div>
+      ))}
+    </div>
+
+    {!rooms.length ? (
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+        Todavía no hay salas de tipo <strong>Cirugía</strong> configuradas.{" "}
+        {!mine && <Link to="/horarios" className="font-semibold underline">Crear quirófano en Horarios y consultorios</Link>}
+      </div>
+    ) : (
+      <div className="min-h-80 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de quirófano">
+        <div className="grid" style={{ gridTemplateColumns: "60px repeat(" + columns.length + ", minmax(270px, 1fr))" }}>
+          <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
+          {columns.map(c => <ColumnHeader key={c.key} column={c} week={week}/>)}
+          {Array.from({ length: finalHour - firstHour }, (_, i) => String(i + firstHour).padStart(2, "0")).map(hour => (
+            <React.Fragment key={hour}>
+              <div className="sticky left-0 z-[1] border-b bg-white p-2 text-xs tabular-nums text-slate-600">{hour}:00</div>
+              {columns.map(c => (
+                <div key={c.key} className="min-h-24 space-y-2 border-b border-l p-2">
+                  {!c.slots.some(r => overlaps(
+                    { start: r.start_local, end: r.end_local },
+                    { start: hour + ":00", end: String(+hour + 1).padStart(2, "0") + ":00" }
+                  )) && (
+                    <p className="rounded bg-slate-50 p-3 text-center text-xs text-slate-500">Sin turno de quirófano</p>
+                  )}
+                  {c.data.filter(s => s.start_local.startsWith(hour)).map(s => (
+                    <SurgeryCard key={s.id} surgery={s} week={week} onSelect={() => setSelectedId(s.id)}/>
+                  ))}
+                </div>
+              ))}
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    )}
+
+    {selectedSurgery && (
+      <SurgeryModal
+        surgery={selectedSurgery}
+        account={account}
+        vets={vets}
+        items={items}
+        onUpdate={updateSurgery}
+        onAddPreOp={addPreOp}
+        onCreateEstimate={createEstimate}
+        onUpdateEstimate={updateEstimate}
+        onAddDeposit={addDeposit}
+        onSignReport={signReport}
+        close={() => setSelectedId(null)}
+      />
+    )}
+    {creating && (
+      <NewSurgeryDialog
+        defaultDay={day}
+        patients={patients}
+        surgeryTypes={surgeryTypes}
+        vets={vets}
+        rooms={rooms}
+        shifts={shifts}
+        onSubmit={async body => {
+          const created = await createSurgery(body)
+          if (created?.day) setDay(created.day)
+        }}
+        close={() => setCreating(false)}
+      />
+    )}
+    {manageTypes && (
+      <SurgeryTypesDialog
+        types={surgeryTypes}
+        onCreate={createSurgeryType}
+        onArchive={archiveSurgeryType}
+        close={() => setManageTypes(false)}
+      />
+    )}
+  </>
 }
