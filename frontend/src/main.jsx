@@ -5,6 +5,7 @@ import AppLayout from "./components/layout/AppLayout"
 import LandingPage from "./pages/LandingPage"
 import LoginPage from "./pages/LoginPage"
 import AgendaDirectory from "./pages/AgendaDirectory"
+import ConsultationPage from "./pages/ConsultationPage"
 import ConsultationsDirectory from "./pages/ConsultationsDirectory"
 import ConfirmPage from "./pages/ConfirmPage"
 import TvPage from "./pages/TvPage"
@@ -47,6 +48,9 @@ function App() {
           ? <CatalogPage account={account}/>
           : <Navigate to={home} replace/>}/>
         <Route path="/quirofano" element={account ? <SurgeryDirectory account={account}/> : null}/>
+        <Route path="/consultas/:patientId/:encounterId" element={mine || account?.role === "admin"
+          ? <ConsultationPage account={account}/>
+          : <Navigate to="/consultas" replace/>}/>
         <Route path="/consultas" element={account ? <ConsultationsDirectory account={account}/> : null}/>
         <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
         <Route path="/agenda" element={<Navigate to={home} replace/>}/>

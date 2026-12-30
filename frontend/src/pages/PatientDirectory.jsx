@@ -108,29 +108,6 @@ export default function PatientDirectory({ account }) {
     return normalizeAppointment(row)
   }
 
-  function syncWeightFromEncounter(enc) {
-    const w = enc?.latest_note?.signed_at ? enc.latest_note.weight_kg : null
-    if (!w) return
-    setDirectory(current => current ? {
-      ...current,
-      patients: current.patients.map(p => p.id === enc.pet_id ? { ...p, weight: String(Number(w).toFixed(2)) } : p),
-    } : current)
-  }
-
-  async function createEncounter(body) {
-    const created = await api("encounters", body)
-    syncWeightFromEncounter(created)
-    setApptRefresh(n => n + 1)
-    return created
-  }
-
-  async function saveClinicalNote(encounterId, body) {
-    const updated = await api("encounters/" + encounterId + "/notes", body)
-    syncWeightFromEncounter(updated)
-    setApptRefresh(n => n + 1)
-    return updated
-  }
-
   async function closeEncounter(encounterId) {
     const closed = await api("encounters/" + encounterId + "/close", {})
     setApptRefresh(n => n + 1)
@@ -161,8 +138,6 @@ export default function PatientDirectory({ account }) {
         encounters={encounters}
         update={update}
         save={saveAppointment}
-        createEncounter={createEncounter}
-        saveClinicalNote={saveClinicalNote}
         closeEncounter={closeEncounter}
         archive={archive}
       />

@@ -311,7 +311,7 @@ export default function ConsultationsPage({
                 <AnimalBadge species={enc.species}/>
                 <div className="min-w-0 flex-1 basis-60">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link to={`/pacientes/${enc.pet_id}?consulta=${enc.id}`}
+                    <Link to={canStart ? `/consultas/${enc.pet_id}/${enc.id}` : `/pacientes/${enc.pet_id}`}
                       className="text-base font-semibold text-slate-900 hover:text-teal-800 hover:underline">
                       {enc.pet_name}
                     </Link>
@@ -349,7 +349,7 @@ export default function ConsultationsPage({
                     Ficha <ArrowUpRight size={14}/>
                   </Link>
                   {canStart && (
-                    <Link to={`/pacientes/${enc.pet_id}?consulta=${enc.id}`} className="primary">
+                    <Link to={`/consultas/${enc.pet_id}/${enc.id}`} className="primary">
                       <Stethoscope size={15}/>Continuar consulta
                     </Link>
                   )}

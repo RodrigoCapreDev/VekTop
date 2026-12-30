@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom"
+import { Link, Navigate, useOutletContext, useParams, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
   MessageCircle, Pencil, Plus, Syringe, TriangleAlert, User, Zap,
@@ -53,6 +53,11 @@ function ageLabel(birth) {
 export default function PatientPage(props) {
   const { id } = useParams()
   const { toggle, mine } = useOutletContext()
+  const [params] = useSearchParams()
+  const encounterId = params.get("consulta")
+  if (encounterId && (mine || props.account.role === "admin")) {
+    return <Navigate replace to={`/consultas/${id}/${encodeURIComponent(encounterId)}`}/>
+  }
   const patient = props.patients.find(p => p.id === id)
   return <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
     <div className="mb-4 flex items-center gap-3 text-sm text-slate-600">
@@ -79,28 +84,15 @@ function Profile({
   save,
   update,
   owners,
-  createEncounter,
-  saveClinicalNote,
   closeEncounter,
   archive,
 }) {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const initialEncounterId = searchParams.get("consulta")
   const [editing, edit] = useState(false)
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
   const [activeTab, setActiveTab] = useState("history")
   const [message, notify] = useState("")
 
-  useEffect(() => {
-    if (initialEncounterId) setActiveTab("history")
-  }, [initialEncounterId])
-
-  function clearInitialEncounter() {
-    const next = new URLSearchParams(searchParams)
-    next.delete("consulta")
-    setSearchParams(next, { replace: true })
-  }
   const { visits, upcoming } = summary(p, items)
   const others = patients.filter(a => a.id !== p.id && a.ownerId === p.ownerId)
   const dirty = notes !== (p.notes || "")
@@ -254,13 +246,8 @@ function Profile({
             patient={p}
             account={account}
             encounters={encounters}
-            appointments={items}
             vets={vets}
             rooms={rooms}
-            initialEncounterId={initialEncounterId}
-            onConsumedInitialEncounter={clearInitialEncounter}
-            onCreateEncounter={createEncounter}
-            onSaveNote={saveClinicalNote}
             onCloseEncounter={closeEncounter}
           />
         )}

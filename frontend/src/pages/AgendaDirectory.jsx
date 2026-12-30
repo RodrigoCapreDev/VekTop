@@ -112,14 +112,14 @@ export default function AgendaDirectory({ account }) {
 
   async function startConsultation(appt) {
     if (appt.encounterId) {
-      navigate(`/pacientes/${appt.patientId}?consulta=${appt.encounterId}`)
+      navigate(`/consultas/${appt.patientId}/${appt.encounterId}`)
       return
     }
     const created = await api("encounters", {
       appointment_id: appt.id,
       kind: "consultation",
     })
-    navigate(`/pacientes/${appt.patientId}?consulta=${created.id}`)
+    navigate(`/consultas/${appt.patientId}/${created.id}`)
   }
 
   if (error) return (
