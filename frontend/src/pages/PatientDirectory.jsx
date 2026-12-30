@@ -9,6 +9,7 @@ function profile(row) {
   return {
     id: row.id, record: row.record_number, pet: row.name, species: row.species, breed: row.breed,
     ownerId: row.owner_id, owner: row.owner.full_name, phone: row.owner.phone, email: row.owner.email,
+    ownerDocument: row.owner.document || "",
     birth: row.birth_date || "", weight: row.reference_weight_kg || "",
     sex: { male: "Macho", female: "Hembra", unknown: "" }[row.sex],
     neutered: row.neutered === null ? "" : row.neutered ? "Sí" : "No",

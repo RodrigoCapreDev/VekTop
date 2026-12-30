@@ -1,20 +1,32 @@
 import React, { useState } from "react"
 import { Link, useOutletContext, useParams } from "react-router-dom"
 import {
-  ArrowLeft, ArrowRight, CalendarSync, Mail, MessageCircle,
-  Pencil, Plus, Syringe, TriangleAlert,
+  ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
+  MessageCircle, Pencil, Plus, Syringe, TriangleAlert, User,
 } from "lucide-react"
 import { formatDay, localDay, states } from "../data/mockData"
-import { ageWeight, shortDate, summary } from "../data/patients"
+import { shortDate, summary } from "../data/patients"
 import PatientForm from "../components/PatientForm"
 import AppointmentModal from "../components/appointments/AppointmentModal"
+
+function ageLabel(birth) {
+  if (!birth) return "Sin dato"
+  const date = localDay()
+  const years = Number(date.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(date.slice(5) < birth.slice(5))
+  if (years >= 1) return years === 1 ? "1 año" : years + " años"
+  const months = (Number(date.slice(0, 4)) - Number(birth.slice(0, 4))) * 12 +
+    (Number(date.slice(5, 7)) - Number(birth.slice(5, 7))) -
+    Number(date.slice(8, 10) < birth.slice(8, 10))
+  if (months <= 0) return "Menos de 1 mes"
+  return months === 1 ? "1 mes" : months + " meses"
+}
 
 export default function PatientPage(props) {
   const { id } = useParams()
   const { toggle, mine } = useOutletContext()
   const patient = props.patients.find(p => p.id === id)
   return <>
-    <div className="mb-6 flex items-center gap-3 text-sm text-slate-600">
+    <div className="mb-4 flex items-center gap-3 text-sm text-slate-600">
       {toggle}
       <Link className="flex items-center gap-2 hover:text-teal-700" to="/pacientes">
         <ArrowLeft size={16}/>Volver a Pacientes
@@ -34,6 +46,7 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
   const { visits, upcoming } = summary(p, items)
   const others = patients.filter(a => a.id !== p.id && a.ownerId === p.ownerId)
   const dirty = notes !== (p.notes || "")
+  const SpeciesIcon = p.species === "Gato" ? Cat : Dog
 
   const [failure, setFailure] = useState("")
   const [saving, setSaving] = useState(false)
@@ -49,82 +62,104 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
     }
   }
 
+  const carnetFields = [
+    ["Especie", p.species || "Sin dato"],
+    ["Raza", p.breed || "Sin dato"],
+    ["Edad", ageLabel(p.birth) + (p.birth ? " · " + shortDate(p.birth) : "")],
+    ["Peso de ref.", p.weight ? Number(p.weight).toLocaleString("es-AR") + " kg" : "Sin dato"],
+    ["Sexo", p.sex || "Sin dato"],
+    ["Castración", p.neutered || "Sin dato"],
+  ]
+
   return <>
-    <header className="mb-6 flex flex-wrap items-center gap-4 border-b pb-6">
-      <div className="grid size-16 place-items-center rounded-full bg-teal-50 text-xl font-semibold text-teal-800">
-        {p.pet.slice(0, 2).toUpperCase()}
+    {/* Header tipo carnet del paciente */}
+    <header className="mb-6 overflow-hidden rounded-2xl border bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-teal-700 to-teal-800 px-5 py-2.5 text-xs text-teal-50">
+        <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider">
+          <IdCard size={15}/>Carnet del paciente
+        </span>
+        <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono font-semibold text-white">
+          {p.record}
+        </span>
       </div>
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="text-xs font-medium text-slate-600">{p.record}</p>
-        <div className="my-1 flex flex-wrap items-center gap-3">
-          <h1 className="break-all text-3xl font-semibold">{p.pet}</h1>
-          {p.alert && (
-            <span className="flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">
-              <TriangleAlert size={14}/>{p.alert}
-            </span>
-          )}
+
+      <div className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="relative grid size-16 shrink-0 place-items-center rounded-2xl border border-teal-100 bg-teal-50 text-teal-800">
+            <SpeciesIcon size={30}/>
+          </div>
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="break-all text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                {p.pet}
+              </h1>
+              {p.alert && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
+                  <TriangleAlert size={14}/>{p.alert}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-sm text-slate-600">
+              {[p.species, p.breed].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="secondary" onClick={() => edit(true)}>
+              <Pencil size={15}/>Editar
+            </button>
+            {!mine && save && (
+              <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
+                onClick={() => schedule({})}>
+                <Plus size={16}/>Agendar turno
+              </button>
+            )}
+          </div>
         </div>
-        <p className="text-sm text-slate-600">
-          {[p.species, p.breed, ageWeight(p), p.sex, p.neutered && "Castración: " + p.neutered].filter(Boolean).join(" · ")}
-        </p>
+
+        <dl className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
+          {carnetFields.map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-slate-50 px-3 py-2">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+              <dd className="mt-0.5 font-semibold text-slate-900">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="secondary" onClick={() => edit(true)}>
-          <Pencil size={15}/>Editar
-        </button>
-        {!mine && save && (
-          <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
-            onClick={() => schedule({})}>
-            <Plus size={16}/>Agendar turno
-          </button>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t bg-slate-50 px-5 py-3 text-xs text-slate-700 sm:px-6">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+          <User size={14} className="text-teal-700"/>
+          Tutor: {p.owner}
+          {p.ownerDocument && <span className="font-normal text-slate-500">· DNI {p.ownerDocument}</span>}
+        </span>
+        {p.phone && (
+          <a className="inline-flex items-center gap-1.5 font-medium text-teal-700 hover:underline"
+            target="_blank" rel="noreferrer" href={"https://wa.me/" + p.phone.replace(/\D/g, "")}>
+            <MessageCircle size={14}/>{p.phone}
+          </a>
+        )}
+        {p.email && (
+          <a className="inline-flex items-center gap-1.5 break-all text-teal-700 hover:underline"
+            href={"mailto:" + p.email}>
+            <Mail size={14}/>{p.email}
+          </a>
+        )}
+        {!!others.length && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+            <span className="text-slate-500">Otras mascotas:</span>
+            {others.map(a => (
+              <Link key={a.id} to={"/pacientes/" + a.id}
+                className="inline-flex items-center gap-1 rounded-full border bg-white px-2.5 py-0.5 font-medium text-teal-800 hover:border-teal-300 hover:bg-teal-50">
+                {a.pet} ({a.species})<ArrowRight size={12}/>
+              </Link>
+            ))}
+          </div>
         )}
       </div>
     </header>
 
-    <div className="grid gap-6 text-sm xl:grid-cols-[7fr_13fr]">
-      <div className="min-w-0 space-y-4">
-        <section className="space-y-3 rounded-lg border p-5">
-          <h2 className="font-semibold">Datos del tutor</h2>
-          <p>{p.owner}</p>
-          {p.phone && (
-            <a className="flex items-center gap-2 text-teal-700" target="_blank" rel="noreferrer"
-              href={"https://wa.me/" + p.phone.replace(/\D/g, "")}>
-              <MessageCircle size={16}/>{p.phone}
-            </a>
-          )}
-          {p.email && (
-            <a className="flex items-center gap-2 break-all text-teal-700" href={"mailto:" + p.email}>
-              <Mail size={16}/>{p.email}
-            </a>
-          )}
-          {!!others.length && <div className="border-t pt-4">
-            <h3 className="mb-2 text-xs text-slate-600">Otras mascotas del tutor</h3>
-            {others.map(a => (
-              <Link key={a.id} to={"/pacientes/" + a.id} className="flex items-center justify-between py-1 text-teal-700">
-                {a.pet} · {a.species}<ArrowRight size={15}/>
-              </Link>
-            ))}
-          </div>}
-        </section>
-        <section className="space-y-3 rounded-lg border p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="notes" className="font-semibold">Notas importantes</label>
-            <span className="text-xs text-teal-700" aria-live="polite">{dirty ? "Sin guardar" : "Guardado"}</span>
-          </div>
-          <textarea id="notes" className="field min-h-36 resize-y" value={notes} onChange={e => setNotes(e.target.value)}/>
-          <button type="button" disabled={!dirty || saving} className="secondary disabled:opacity-60"
-            onClick={() => run(() => update({ id: p.id, notes, notesOnly: true }))}>
-            Guardar notas
-          </button>
-        </section>
-        {failure && <p role="alert" className="text-red-700">{failure}</p>}
-        {archive && (
-          <button type="button" disabled={saving} className="secondary text-red-700" onClick={() => {
-            if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el tutor.")) run(archive)
-          }}>Archivar paciente</button>
-        )}
-      </div>
-
+    {/* Contenido debajo del carnet */}
+    <div className="grid gap-6 text-sm xl:grid-cols-[13fr_7fr]">
       <section className="min-w-0">
         <div className="mb-5 flex flex-wrap gap-4 border-b">
           {["Turnos y visitas", "Vacunas"].map((title, i) => (
@@ -189,6 +224,26 @@ function Profile({ mine, p, patients, items, vets = [], shifts = [], save, updat
           ))}
         </>}
       </section>
+
+      <aside className="min-w-0 space-y-4">
+        <section className="space-y-3 rounded-xl border bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="notes" className="font-semibold">Notas importantes</label>
+            <span className="text-xs text-teal-700" aria-live="polite">{dirty ? "Sin guardar" : "Guardado"}</span>
+          </div>
+          <textarea id="notes" className="field min-h-36 resize-y" value={notes} onChange={e => setNotes(e.target.value)}/>
+          <button type="button" disabled={!dirty || saving} className="secondary disabled:opacity-60"
+            onClick={() => run(() => update({ id: p.id, notes, notesOnly: true }))}>
+            Guardar notas
+          </button>
+        </section>
+        {failure && <p role="alert" className="text-red-700">{failure}</p>}
+        {archive && (
+          <button type="button" disabled={saving} className="secondary text-red-700" onClick={() => {
+            if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el tutor.")) run(archive)
+          }}>Archivar paciente</button>
+        )}
+      </aside>
     </div>
 
     {editing && (
