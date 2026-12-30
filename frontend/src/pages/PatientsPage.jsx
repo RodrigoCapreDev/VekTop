@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom"
-import { ArrowRight, Search, Plus, Cat, Dog } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Search, Plus, Cat, Dog } from "lucide-react"
 import { ageWeight } from "../data/patients"
 import PatientForm from "../components/PatientForm"
 
@@ -60,11 +60,22 @@ export default function PatientsPage({ patients, update, owners }) {
               <p className="truncate text-xs text-slate-600">{[p.species,p.breed].filter(Boolean).join(" · ")}</p></div>
           </div>
           <span>{ageWeight(p)}</span>
-          <div className="truncate pr-2">
-            <Link to={"/clientes/" + p.ownerId} className="font-medium text-slate-900 hover:text-teal-700 hover:underline">
-              {p.owner}
-            </Link>
-            <p className="text-xs text-slate-600">{p.phone || "Sin teléfono"}</p>
+          <div className="min-w-0 pr-2">
+            {p.ownerId ? (
+              <Link to={"/clientes/" + p.ownerId}
+                className="group inline-flex max-w-full flex-col rounded-md px-1.5 py-0.5 -mx-1.5 hover:bg-teal-50">
+                <span className="inline-flex items-center gap-1 font-medium text-teal-800 group-hover:underline">
+                  <span className="truncate">{p.owner}</span>
+                  <ArrowUpRight size={14} aria-hidden="true" className="shrink-0 opacity-75 group-hover:opacity-100"/>
+                </span>
+                <span className="truncate text-xs text-slate-600">{p.phone || "Sin teléfono"}</span>
+              </Link>
+            ) : (
+              <>
+                <span className="block truncate font-medium text-slate-900">{p.owner}</span>
+                <p className="text-xs text-slate-600">{p.phone || "Sin teléfono"}</p>
+              </>
+            )}
           </div>
           <span>{p.record}</span>
           <span className="truncate pr-3 text-amber-800" title={p.alert}>{p.alert || "—"}</span>
