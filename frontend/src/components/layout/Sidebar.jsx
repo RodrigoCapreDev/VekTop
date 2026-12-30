@@ -42,7 +42,7 @@ export default function Sidebar({ close, mine, account }) {
             to: "/caja?vista=open",
             icon: Receipt,
             title: "Facturación",
-            subtitle: "Comandas, ventas, caja y catálogo",
+            subtitle: "Comandas, ventas y catálogo",
             active: pathname.startsWith("/caja") || pathname.startsWith("/catalogo"),
           },
         ]
@@ -56,18 +56,18 @@ export default function Sidebar({ close, mine, account }) {
         <button type="button" aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
       <p className="truncate px-2 font-medium text-slate-700" title={account.name}>{account.name}</p>
-      <nav aria-label="Secciones principales" className="grid gap-1.5">
+      <nav aria-label="Secciones principales" className="grid min-w-0 gap-1.5">
         {primarySections.map(({ to, icon: Icon, title, subtitle, active }) => (
           <Link key={title} to={to} aria-current={active ? "page" : undefined}
             className={
-              "flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors " +
+              "flex w-full min-w-0 items-start gap-3 overflow-hidden rounded-xl px-3 py-2.5 transition-colors " +
               (active
                 ? "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-200"
                 : "text-slate-700 hover:bg-slate-100")
             }>
             <Icon size={18} className="mt-0.5 shrink-0"/>
-            <span className="min-w-0">
-              <span className="block font-semibold leading-tight">{title}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold leading-tight">{title}</span>
               <span className={"mt-0.5 block truncate text-xs " + (active ? "text-teal-800" : "text-slate-500")}>
                 {subtitle}
               </span>

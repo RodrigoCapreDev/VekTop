@@ -1,58 +1,14 @@
 import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { authenticatedRequest as api } from "../../useSession"
 import {
   AlertTriangle, Check, FileCheck2, FileText, Plus, Printer,
-  Receipt, RotateCcw, Stethoscope, Trash2, Wallet, X,
+  Receipt, RotateCcw, Trash2, Wallet, X,
 } from "lucide-react"
 import {
   ars, formatDateTime, orderKindLabels, orderStatusStyles,
   paymentMethods, paymentStatusStyles,
 } from "../../data/billing"
-
-function ConsultationSummary({ encounterId }) {
-  const [visit, setVisit] = useState(null)
-  const [error, setError] = useState("")
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    let active = true
-    api("encounters/" + encounterId)
-      .then(data => { if (active) setVisit(data) })
-      .catch(err => { if (active) setError(err.message) })
-    return () => { active = false }
-  }, [encounterId, retry])
-
-  if (error) return <p role="alert" className="text-sm text-red-700">
-    No se pudo cargar la nota. {error}{" "}
-    <button type="button" className="underline" onClick={() => { setError(""); setRetry(n => n + 1) }}>Reintentar</button>
-  </p>
-  if (!visit) return <p role="status" className="text-sm text-slate-600">Cargando nota de consulta…</p>
-  const note = visit.latest_note
-  if (!note) return <p className="text-sm text-slate-600">La consulta todavía no tiene una nota guardada.</p>
-  const details = [
-    ["Antecedentes", note.history], ["Examen general", note.general_exam],
-    ["Examen específico", note.specific_exam], ["Diagnóstico presuntivo", note.presumptive_diagnosis],
-    ["Peso", note.weight_kg && note.weight_kg + " kg"],
-    ["Temperatura", note.temperature_c && note.temperature_c + " °C"],
-  ].filter(([, text]) => text)
-  return <section className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/60 p-4 text-sm">
-    <div className="flex flex-wrap items-center gap-2">
-      <Stethoscope size={17} className="text-teal-800"/>
-      <h2 className="font-semibold">Nota de consulta</h2>
-      <span className="text-xs text-slate-600">{note.author_name} · {formatDateTime(note.signed_at || note.updated_at)}</span>
-      <span className={"rounded-full px-2 py-0.5 text-xs font-medium " + (note.signed_at ? "bg-teal-100 text-teal-900" : "bg-amber-100 text-amber-900")}>
-        {note.signed_at ? "Firmada" : "Borrador"}
-      </span>
-    </div>
-    <p className="whitespace-pre-wrap break-words"><strong>Motivo</strong> · {note.reason}</p>
-    {note.treatment && <p className="whitespace-pre-wrap break-words"><strong>Tratamiento e indicaciones</strong> · {note.treatment}</p>}
-    {!!details.length && <details>
-      <summary className="cursor-pointer font-medium text-teal-800">Más datos de la consulta</summary>
-      {details.map(([title, text]) => <p key={title} className="mt-2 whitespace-pre-wrap break-words"><strong>{title}</strong> · {text}</p>)}
-    </details>}
-  </section>
-}
 
 const esc = value =>
   String(value ?? "")
@@ -330,9 +286,6 @@ export default function OrderModal({
             </div>
           </div>
 
-          {order.kind === "consultation" && order.encounter_id &&
-            <ConsultationSummary key={order.encounter_id} encounterId={order.encounter_id}/>}
-
           {/* Pestañas */}
           <div role="tablist" aria-label={"Secciones de la " + documentLabel} className="flex gap-3 overflow-x-auto whitespace-nowrap border-b">
             {tabs.map(([key, label, Icon]) => (
@@ -462,7 +415,10 @@ export default function OrderModal({
                     )}
                   </div>
                   <button type="button" disabled={busy} className="primary disabled:opacity-50"
-                    onClick={() => runAction(() => onCloseOrder(order.id, zeroReason.trim()), "Comanda cerrada: pasó a ser una venta.")}>
+                    onClick={() => runAction(async () => {
+                      await onCloseOrder(order.id, zeroReason.trim())
+                      setTab(balance > 0 ? "payments" : "documents")
+                    }, "Venta confirmada.")}>
                     <Check size={15}/>Cerrar y pasar a venta
                   </button>
                 </div>

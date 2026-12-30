@@ -463,12 +463,12 @@ export default function BillingPage({
                       </span>
                       <p className="mt-1 text-xs text-slate-500">{formatDateTime(tab === "closed" ? o.closed_at || o.created_at : o.created_at)}</p>
                     </th>
-                    <td className="profile-cell px-4 py-3">
-                      <Link to={"/clientes/" + o.owner_id} className="profile-link font-semibold text-teal-800 hover:underline">
+                    <td className="px-4 py-3">
+                      <Link to={"/clientes/" + o.owner_id} className="font-semibold text-teal-800 hover:underline">
                         {o.owner_name}
                       </Link>
                       {o.pet_name ? (
-                        <Link to={"/pacientes/" + o.pet_id} className="profile-extra block text-xs text-slate-600 hover:text-teal-800 hover:underline">
+                        <Link to={"/pacientes/" + o.pet_id} className="block text-xs text-slate-600 hover:text-teal-800 hover:underline">
                           {o.pet_name} · {o.species}
                         </Link>
                       ) : (
@@ -549,8 +549,8 @@ export default function BillingPage({
                     {formatDateTime(p.paid_at)}
                     <p className="text-[11px] text-slate-500">Cobró {p.received_by_name}</p>
                   </th>
-                  <td className="profile-cell px-4 py-3">
-                    <Link to={"/clientes/" + p.owner_id} className="profile-link font-semibold text-teal-800 hover:underline">
+                  <td className="px-4 py-3">
+                    <Link to={"/clientes/" + p.owner_id} className="font-semibold text-teal-800 hover:underline">
                       {p.owner_name}
                     </Link>
                     {p.surgery_label && <p className="text-xs text-slate-500">{p.surgery_label}</p>}
