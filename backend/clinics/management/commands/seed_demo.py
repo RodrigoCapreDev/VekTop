@@ -15,7 +15,7 @@ from accounts.models import User, Veterinarian
 from appointments.models import Appointment, Room, Shift
 from billing.models import Payment, ServiceOrder
 from catalog.models import Estimate, EstimateLine, Item
-from clinical.models import Encounter
+from clinical.models import ClinicalNote, Encounter
 from clinics.models import Branch, Clinic
 from patients.models import Breed, Owner, Pet, Species
 from surgery.models import PreOp, Surgery, SurgeryReport, SurgeryType
@@ -590,6 +590,174 @@ class Command(BaseCommand):
                 description="Ovariohisterectomía felina",
                 quantity=Decimal("1"),
                 unit_price=Decimal("95000.00"),
+            )
+
+        # Historia clínica realista de consultas para poder inspeccionar cada ficha.
+        if not Encounter.objects.filter(clinic=clinic, kind="consultation").exists():
+            milo_appt = Appointment.objects.filter(
+                clinic=clinic, pet=pets["Milo"], status="attended"
+            ).first()
+            e_milo_now = Encounter.objects.create(
+                clinic=clinic,
+                appointment=milo_appt,
+                pet=pets["Milo"],
+                owner=pets["Milo"].owner,
+                veterinarian=vets["valeria"],
+                room=rooms["Consultorio 1"],
+                opened_at=milo_appt.starts_at if milo_appt else timezone.now() - timedelta(hours=2),
+                closed_at=milo_appt.ends_at if milo_appt else timezone.now() - timedelta(hours=1),
+                kind="consultation",
+                status="closed",
+            )
+            ServiceOrder.objects.create(clinic=clinic, encounter=e_milo_now, status="open", currency="ARS")
+            ClinicalNote.objects.create(
+                clinic=clinic,
+                encounter=e_milo_now,
+                version=1,
+                author=vets["valeria"],
+                weight_kg=Decimal("18.00"),
+                temperature_c=Decimal("38.5"),
+                reason="Control general anual y refuerzo antirrábico",
+                history="Tutora refiere excelente apetito, actividad normal y sin episodios digestivos ni prurito desde el último control.",
+                general_exam="Estado general óptimo, mucosas rosadas, TRC < 2 s, hidratación adecuada, linfonódulos palpables normales. Auscultación cardiopulmonar sin soplos ni rales.",
+                specific_exam="Piel y pelaje íntegros sin lesiones ventrales. Cavidad oral con sarro grado I en premolares superiores. Oídos limpios.",
+                presumptive_diagnosis="Paciente clínicamente sano",
+                treatment="Se aplica refuerzo antirrábico anual (SC). Mantener balanceado adulto dos tomas diarias. Próximo control en 6 meses o ante cambios.",
+                signed_at=e_milo_now.closed_at,
+            )
+
+            d_derm = timezone.now() - timedelta(days=76)
+            e_milo_derm = Encounter.objects.create(
+                clinic=clinic,
+                pet=pets["Milo"],
+                owner=pets["Milo"].owner,
+                veterinarian=vets["tomas"],
+                room=rooms["Consultorio 2"],
+                opened_at=d_derm,
+                closed_at=d_derm + timedelta(minutes=30),
+                kind="consultation",
+                status="closed",
+            )
+            ServiceOrder.objects.create(clinic=clinic, encounter=e_milo_derm, status="open", currency="ARS")
+            ClinicalNote.objects.create(
+                clinic=clinic,
+                encounter=e_milo_derm,
+                version=1,
+                author=vets["tomas"],
+                weight_kg=Decimal("17.60"),
+                temperature_c=Decimal("38.6"),
+                reason="Prurito abdominal y enrojecimiento leve",
+                history="Comenzó a rascarse la zona ventral hace 5 días tras paseo por parque. Sin cambios en la dieta.",
+                general_exam="Alerta, normohidratado, mucosas rosadas, temperatura normal.",
+                specific_exam="Eritema difuso leve en región inguinal y ventral, sin pústulas ni alopecia. Raspaje negativo.",
+                presumptive_diagnosis="Dermatitis alérgica de contacto",
+                treatment="Baño medicado con clorhexidina 2 % dos veces por semana durante 14 días. Pipeta antiparasitaria al día.",
+                signed_at=d_derm + timedelta(minutes=25),
+            )
+            ClinicalNote.objects.create(
+                clinic=clinic,
+                encounter=e_milo_derm,
+                version=2,
+                author=vets["tomas"],
+                weight_kg=Decimal("17.80"),
+                temperature_c=Decimal("38.6"),
+                reason="Prurito abdominal y enrojecimiento leve",
+                history="Comenzó a rascarse la zona ventral hace 5 días tras paseo por parque. Sin cambios en la dieta.",
+                general_exam="Alerta, normohidratado, mucosas rosadas, temperatura normal.",
+                specific_exam="Eritema difuso leve en región inguinal y ventral, sin pústulas ni alopecia. Raspaje negativo.",
+                presumptive_diagnosis="Dermatitis alérgica de contacto",
+                treatment="Baño medicado con clorhexidina 2 % dos veces por semana durante 14 días. Evitar penicilinas por antecedente de sensibilidad. Control en 15 días.",
+                signed_at=d_derm + timedelta(minutes=35),
+                amendment_reason="Ajuste de peso corregido (17,8 kg) y aclaración de alergia a penicilina en indicaciones.",
+            )
+
+            d_prev = timezone.now() - timedelta(days=210)
+            e_milo_prev = Encounter.objects.create(
+                clinic=clinic,
+                pet=pets["Milo"],
+                owner=pets["Milo"].owner,
+                veterinarian=vets["valeria"],
+                room=rooms["Consultorio 1"],
+                opened_at=d_prev,
+                closed_at=d_prev + timedelta(minutes=25),
+                kind="consultation",
+                status="closed",
+            )
+            ServiceOrder.objects.create(clinic=clinic, encounter=e_milo_prev, status="open", currency="ARS")
+            ClinicalNote.objects.create(
+                clinic=clinic,
+                encounter=e_milo_prev,
+                version=1,
+                author=vets["valeria"],
+                weight_kg=Decimal("17.40"),
+                temperature_c=Decimal("38.4"),
+                reason="Desparasitación interna y control preventivo",
+                history="Sin síntomas. Heces formadas, consumo de agua normal.",
+                general_exam="Parámetros vitales dentro de rango normal. Condición corporal 5/9.",
+                specific_exam="Abdomen blando, depresible e indoloro a la palpación.",
+                presumptive_diagnosis="Control preventivo sin hallazgos",
+                treatment="Antiparasitario interno de amplio espectro (dosis para 18 kg), repetir en 15 días.",
+                signed_at=d_prev + timedelta(minutes=25),
+            )
+
+            # Rocco — evaluación prequirúrgica clínica.
+            d_rocco = timezone.now() - timedelta(days=2)
+            e_rocco = Encounter.objects.create(
+                clinic=clinic,
+                pet=pets["Rocco"],
+                owner=pets["Rocco"].owner,
+                veterinarian=vets["valeria"],
+                room=rooms["Consultorio 1"],
+                opened_at=d_rocco,
+                closed_at=d_rocco + timedelta(minutes=30),
+                kind="consultation",
+                status="closed",
+            )
+            ServiceOrder.objects.create(clinic=clinic, encounter=e_rocco, status="open", currency="ARS")
+            ClinicalNote.objects.create(
+                clinic=clinic,
+                encounter=e_rocco,
+                version=1,
+                author=vets["valeria"],
+                weight_kg=Decimal("12.50"),
+                temperature_c=Decimal("38.7"),
+                reason="Evaluación clínica previa a cirugía de tejidos blandos",
+                history="Nódulo subcutáneo en flanco izquierdo de crecimiento lento en 3 meses. Sin decaimiento ni vómitos.",
+                general_exam="Paciente braquicéfalo alerta, mucosas rosadas, buena saturación basal en reposo. FC 110 lpm.",
+                specific_exam="Nódulo móvil, delimitado de 2 cm en flanco izquierdo, indoloro. Narinas con estenosis leve propia de la raza.",
+                presumptive_diagnosis="Masa subcutánea benigna a confirmar por histopatología",
+                treatment="Se solicitan hemograma y perfil bioquímico. Apto para exéresis quirúrgica con protocolo anestésico de vía aérea segura.",
+                signed_at=d_rocco + timedelta(minutes=30),
+            )
+
+            # Toby — control cardiológico.
+            d_toby = timezone.now() - timedelta(days=14)
+            e_toby = Encounter.objects.create(
+                clinic=clinic,
+                pet=pets["Toby"],
+                owner=pets["Toby"].owner,
+                veterinarian=vets["sofia"],
+                room=rooms["Ecografía"],
+                opened_at=d_toby,
+                closed_at=d_toby + timedelta(minutes=35),
+                kind="consultation",
+                status="closed",
+            )
+            ServiceOrder.objects.create(clinic=clinic, encounter=e_toby, status="open", currency="ARS")
+            ClinicalNote.objects.create(
+                clinic=clinic,
+                encounter=e_toby,
+                version=1,
+                author=vets["sofia"],
+                weight_kg=Decimal("6.40"),
+                temperature_c=Decimal("38.5"),
+                reason="Control de soplo grado I y evaluación previa a limpieza dental",
+                history="Tutora comenta halitosis marcada desde hace 2 meses. Tolerancia al ejercicio conservada, sin tos nocturna.",
+                general_exam="Paciente geronte alerta, normohidratado. Soplo sistólico mitral grado I/VI compensado.",
+                specific_exam="Enfermedad periodontal grado II en premolares y molares con gingivitis moderada.",
+                presumptive_diagnosis="Enfermedad periodontal grado II · Soplo mitral grado I compensado",
+                treatment="Indicación de electrocardiograma previo a limpieza dental con anestesia inhalatoria.",
+                signed_at=d_toby + timedelta(minutes=35),
             )
 
         return credentials

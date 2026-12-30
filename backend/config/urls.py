@@ -5,6 +5,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from accounts.views import LoginView, VeterinarianViewSet
 from appointments.views import AppointmentViewSet, RoomViewSet, ShiftScheduleView
 from catalog.views import ItemViewSet
+from clinical.views import EncounterViewSet
 from clinics.views import ClinicSettingsView
 from patients.views import OwnerViewSet, PetViewSet
 from surgery.views import SurgeryTypeViewSet, SurgeryViewSet
@@ -15,6 +16,7 @@ router.register("patients", PetViewSet, basename="patient")
 router.register("veterinarians", VeterinarianViewSet, basename="veterinarian")
 router.register("rooms", RoomViewSet, basename="room")
 router.register("appointments", AppointmentViewSet, basename="appointment")
+router.register("encounters", EncounterViewSet, basename="encounter")
 router.register("items", ItemViewSet, basename="item")
 router.register("surgery-types", SurgeryTypeViewSet, basename="surgery-type")
 router.register("surgeries", SurgeryViewSet, basename="surgery")
