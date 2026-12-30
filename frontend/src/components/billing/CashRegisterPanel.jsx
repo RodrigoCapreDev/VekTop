@@ -1,24 +1,40 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import {
   AlertTriangle, ArrowDownCircle, ArrowLeftRight, ArrowUpCircle,
-  Lock, Printer, Unlock,
+  Lock, Printer, Receipt, Unlock,
 } from "lucide-react"
 import { shortDate } from "../../data/patients"
-import { ars, formatDateTime } from "../../data/billing"
+import { ars, formatDateTime, orderKindLabels } from "../../data/billing"
 import { diffMeta, printCashCloseReport } from "./CashSessionModals"
 
-function buildSessionLedger(session, payments) {
+function linkedOrdersForPayment(pay, ordersById) {
+  const seen = new Set()
+  const linked = []
+  for (const alloc of pay.allocations || []) {
+    if (alloc.reversed_at) continue
+    if (seen.has(alloc.order_id)) continue
+    seen.add(alloc.order_id)
+    const ord = ordersById.get(alloc.order_id)
+    if (ord) linked.push(ord)
+  }
+  return linked
+}
+
+function buildSessionLedger(session, payments, ordersById) {
   if (!session) return []
   const openedMs = Date.parse(session.opened_at)
   const closedMs = session.closed_at ? Date.parse(session.closed_at) : Infinity
   const rows = []
 
   for (const pay of payments) {
+    const linkedOrders = linkedOrdersForPayment(pay, ordersById)
     const paidMs = Date.parse(pay.paid_at)
     if (paidMs >= openedMs && paidMs <= closedMs) {
       rows.push({
         id: "pay-" + pay.id,
+        paymentId: pay.id,
+        paymentKind: pay.kind,
         direction: "in",
         kind: pay.kind === "deposit" ? "Seña" : "Cobro",
         occurredAt: pay.paid_at,
@@ -30,6 +46,8 @@ function buildSessionLedger(session, payments) {
         detail: [pay.surgery_label, pay.reference ? "Ref: " + pay.reference : ""].filter(Boolean).join(" · "),
         actor: pay.received_by_name,
         amount: Number(pay.amount),
+        linkedOrders,
+        availableAmount: Number(pay.available_amount || 0),
       })
     }
     for (const ref of pay.refunds || []) {
@@ -37,6 +55,8 @@ function buildSessionLedger(session, payments) {
       if (refMs >= openedMs && refMs <= closedMs) {
         rows.push({
           id: "ref-" + ref.id,
+          paymentId: pay.id,
+          paymentKind: pay.kind,
           direction: "out",
           kind: "Devolución",
           occurredAt: ref.refunded_at,
@@ -48,6 +68,8 @@ function buildSessionLedger(session, payments) {
           detail: ref.reason,
           actor: ref.authorized_by_name,
           amount: Number(ref.amount),
+          linkedOrders,
+          availableAmount: 0,
         })
       }
     }
@@ -57,6 +79,8 @@ function buildSessionLedger(session, payments) {
     const movMs = Date.parse(mov.occurred_at)
     rows.push({
       id: "mov-" + mov.id,
+      paymentId: null,
+      paymentKind: null,
       direction: mov.kind === "in" ? "in" : "out",
       kind: mov.kind === "in" ? "Ingreso caja" : "Egreso caja",
       occurredAt: mov.occurred_at,
@@ -68,6 +92,8 @@ function buildSessionLedger(session, payments) {
       detail: mov.kind === "in" ? "Movimiento manual de ingreso" : "Movimiento manual de egreso",
       actor: mov.recorded_by_name,
       amount: Number(mov.amount),
+      linkedOrders: [],
+      availableAmount: 0,
     })
   }
 
@@ -78,14 +104,21 @@ export default function CashRegisterPanel({
   openSession,
   cashSessions = [],
   payments = [],
+  orders = [],
   onOpenCash,
   onAddMovement,
   onCloseCash,
   onViewSession,
+  onViewPayment,
+  onViewOrder,
 }) {
   const [ledgerFilter, setLedgerFilter] = useState("all")
 
-  const ledger = buildSessionLedger(openSession, payments)
+  const ordersById = useMemo(() => new Map(orders.map(o => [o.id, o])), [orders])
+  const ledger = useMemo(
+    () => buildSessionLedger(openSession, payments, ordersById),
+    [openSession, payments, ordersById]
+  )
   const totalInflows = ledger
     .filter(r => r.direction === "in")
     .reduce((sum, r) => sum + r.amount, 0)
@@ -101,6 +134,7 @@ export default function CashRegisterPanel({
   })
 
   const lastClosed = cashSessions.find(s => s.status === "closed") || null
+  const byMethod = openSession?.summary?.by_method || []
 
   return (
     <div className="space-y-6">
@@ -208,56 +242,81 @@ export default function CashRegisterPanel({
                 </p>
               </div>
             </div>
+
+            {/* Desglose compacto por medio de pago (ancho completo) */}
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-xs">
+              <span className="font-semibold text-slate-700">Por medio hoy:</span>
+              {byMethod.length ? (
+                byMethod.map(m => (
+                  <span
+                    key={m.method}
+                    className="inline-flex items-center gap-1.5 rounded-lg border bg-slate-50 px-2.5 py-1 text-slate-800">
+                    <span className="font-medium">{m.method}</span>
+                    <span className="text-slate-500">({m.count})</span>
+                    <strong className="tabular-nums text-slate-950">{ars(m.net)}</strong>
+                  </span>
+                ))
+              ) : (
+                <span className="text-slate-500">Sin cobros registrados todavía.</span>
+              )}
+              <span className="ml-auto flex flex-wrap items-center gap-3 text-slate-600">
+                <span>Cobrado neto: <strong className="tabular-nums text-slate-900">{ars(openSession.summary?.net_collected)}</strong></span>
+                <span>Total jornada: <strong className="tabular-nums text-teal-900">{ars(openSession.expected_total)}</strong></span>
+              </span>
+            </div>
           </section>
 
-          {/* Ingresos y egresos del día + Desglose por medio */}
-          <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
-            <section className="space-y-3 rounded-xl border bg-white p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold text-slate-900">
-                    Ingresos y egresos del día ({ledger.length})
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    Detalle cronológico de cobros, señas, devoluciones y movimientos manuales de caja.
-                  </p>
-                </div>
-                <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
-                  {[
-                    ["all", "Todos"],
-                    ["in", "Ingresos"],
-                    ["out", "Egresos"],
-                    ["cash", "Solo efectivo"],
-                  ].map(([key, label]) => (
-                    <button key={key} type="button" aria-pressed={ledgerFilter === key}
-                      onClick={() => setLedgerFilter(key)}
-                      className="rounded px-2.5 py-1 text-xs font-medium aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
-                      {label}
-                    </button>
-                  ))}
-                </div>
+          {/* Ingresos y egresos del día — ANCHO COMPLETO */}
+          <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Ingresos y egresos del día ({ledger.length})
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Detalle cronológico de cobros, señas, devoluciones y movimientos manuales. Tocá un cobro o su venta para ver el detalle.
+                </p>
               </div>
+              <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
+                {[
+                  ["all", "Todos"],
+                  ["in", "Ingresos"],
+                  ["out", "Egresos"],
+                  ["cash", "Solo efectivo"],
+                ].map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={ledgerFilter === key}
+                    onClick={() => setLedgerFilter(key)}
+                    className="rounded px-2.5 py-1 text-xs font-medium aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-              <div tabIndex={0} role="region" aria-label="Ingresos y egresos del día"
-                className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[560px] border-collapse text-left text-xs">
-                  <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
-                    <tr className="border-b">
-                      <th scope="col" className="px-3 py-2.5">Hora</th>
-                      <th scope="col" className="px-3 py-2.5">Tipo</th>
-                      <th scope="col" className="px-3 py-2.5">Concepto / Cliente</th>
-                      <th scope="col" className="px-3 py-2.5">Medio</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">Importe</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {filteredLedger.map(row => (
+            <div tabIndex={0} role="region" aria-label="Ingresos y egresos del día"
+              className="overflow-x-auto rounded-xl border">
+              <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+                <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                  <tr className="border-b">
+                    <th scope="col" className="px-4 py-3">Hora</th>
+                    <th scope="col" className="px-4 py-3">Tipo</th>
+                    <th scope="col" className="px-4 py-3">Concepto / Cliente</th>
+                    <th scope="col" className="px-4 py-3">Venta / Origen</th>
+                    <th scope="col" className="px-4 py-3">Medio</th>
+                    <th scope="col" className="px-4 py-3 text-right">Importe</th>
+                    <th scope="col" className="px-4 py-3 text-right">Detalle</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {filteredLedger.map(row => {
+                    const primaryOrder = row.linkedOrders.length === 1 ? row.linkedOrders[0] : null
+                    return (
                       <tr key={row.id} className="hover:bg-slate-50/70">
-                        <th scope="row" className="whitespace-nowrap px-3 py-2.5 font-normal text-slate-600">
+                        <th scope="row" className="whitespace-nowrap px-4 py-3 font-normal text-slate-600">
                           {formatDateTime(row.occurredAt)}
                         </th>
-                        <td className="whitespace-nowrap px-3 py-2.5">
-                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
                             row.direction === "in"
                               ? "bg-emerald-50 text-emerald-800"
                               : "bg-red-50 text-red-800"
@@ -266,7 +325,7 @@ export default function CashRegisterPanel({
                             {row.kind}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-4 py-3">
                           {row.ownerId ? (
                             <Link to={"/clientes/" + row.ownerId} className="font-semibold text-teal-800 hover:underline">
                               {row.title}
@@ -278,71 +337,66 @@ export default function CashRegisterPanel({
                             {[row.detail, row.actor].filter(Boolean).join(" · ")}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">{row.method}</td>
-                        <td className={`whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums ${
+                        <td className="px-4 py-3">
+                          {primaryOrder ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewOrder && onViewOrder(primaryOrder.id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 text-left font-medium text-teal-900 hover:bg-teal-100/70">
+                              <Receipt size={12} className="shrink-0"/>
+                              <span className="truncate max-w-52">
+                                {primaryOrder.status === "closed" ? "Venta" : "Comanda"} · {orderKindLabels[primaryOrder.kind]?.[0] || primaryOrder.kind}
+                                {primaryOrder.pet_name ? ` · ${primaryOrder.pet_name}` : ""}
+                                {primaryOrder.active_internal_document ? ` (${primaryOrder.active_internal_document.number})` : ""}
+                              </span>
+                            </button>
+                          ) : row.linkedOrders.length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewPayment && onViewPayment(row.paymentId)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 font-medium text-teal-900 hover:bg-teal-100/70">
+                              <Receipt size={12}/>{row.linkedOrders.length} ventas asociadas
+                            </button>
+                          ) : row.paymentId ? (
+                            <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                              {row.paymentKind === "deposit" ? "Seña sin aplicar" : "Saldo a favor (sin venta)"}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-500">Movimiento de caja</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">{row.method}</td>
+                        <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${
                           row.direction === "in" ? "text-emerald-700" : "text-red-700"
                         }`}>
                           {row.direction === "in" ? "+" : "−"}{ars(row.amount)}
                         </td>
-                      </tr>
-                    ))}
-                    {!filteredLedger.length && (
-                      <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                          No hay movimientos en esta vista todavía.
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          {row.paymentId && onViewPayment ? (
+                            <button
+                              type="button"
+                              onClick={() => onViewPayment(row.paymentId)}
+                              className="secondary py-1 text-xs">
+                              Ver cobro
+                            </button>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </td>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className="space-y-3 rounded-xl border bg-white p-5">
-              <div>
-                <h2 className="font-semibold text-slate-900">Totales por medio de pago</h2>
-                <p className="text-xs text-slate-600">Resumen neto de la jornada abierta.</p>
-              </div>
-              <div tabIndex={0} role="region" aria-label="Totales por medio de pago"
-                className="overflow-x-auto rounded-lg border">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
-                    <tr className="border-b">
-                      <th scope="col" className="px-3 py-2">Medio</th>
-                      <th scope="col" className="px-3 py-2 text-right">Ops.</th>
-                      <th scope="col" className="px-3 py-2 text-right">Neto</th>
+                    )
+                  })}
+                  {!filteredLedger.length && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                        No hay movimientos en esta vista todavía.
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {(openSession.summary?.by_method || []).map(m => (
-                      <tr key={m.method}>
-                        <th scope="row" className="px-3 py-2 font-medium text-slate-900">{m.method}</th>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-600">{m.count}</td>
-                        <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">{ars(m.net)}</td>
-                      </tr>
-                    ))}
-                    {!(openSession.summary?.by_method || []).length && (
-                      <tr>
-                        <td colSpan={3} className="px-3 py-6 text-center text-slate-500">
-                          Sin cobros hoy todavía.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <dl className="space-y-1 rounded-lg border bg-slate-50 p-3 text-xs">
-                <div className="flex justify-between">
-                  <dt className="text-slate-600">Cobrado neto (todos los medios)</dt>
-                  <dd className="font-semibold tabular-nums text-slate-900">{ars(openSession.summary?.net_collected)}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-slate-600">Total jornada (con fondo inicial)</dt>
-                  <dd className="font-semibold tabular-nums text-teal-900">{ars(openSession.expected_total)}</dd>
-                </div>
-              </dl>
-            </section>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
 

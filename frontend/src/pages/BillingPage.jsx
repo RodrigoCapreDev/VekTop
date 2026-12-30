@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
-  Check, Lock, RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
+  Check, Lock, Receipt, RotateCcw, Search, ShoppingBag, Unlock, Wallet, X,
 } from "lucide-react"
 import { localDay } from "../data/mockData"
 import { shortDate } from "../data/patients"
@@ -11,6 +11,7 @@ import {
 } from "../data/billing"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
+import PaymentDetailModal from "../components/billing/PaymentDetailModal"
 import CashRegisterPanel from "../components/billing/CashRegisterPanel"
 import {
   CashMovementModal, CashSessionDetailModal, CloseCashModal, OpenCashModal,
@@ -237,6 +238,7 @@ export default function BillingPage({
   }, [tab])
 
   const [selectedOrderId, setSelectedOrderId] = useState(null)
+  const [selectedPaymentId, setSelectedPaymentId] = useState(null)
   const [creatingSale, setCreatingSale] = useState(false)
   const [creatingPayment, setCreatingPayment] = useState(false)
   const [refundTarget, setRefundTarget] = useState(null)
@@ -299,6 +301,8 @@ export default function BillingPage({
   })
 
   const selectedOrder = selectedOrderId ? orders.find(o => o.id === selectedOrderId) : null
+  const selectedPayment = selectedPaymentId ? payments.find(p => p.id === selectedPaymentId) : null
+  const ordersById = new Map(orders.map(o => [o.id, o]))
 
   return (
     <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
@@ -343,10 +347,13 @@ export default function BillingPage({
             openSession={openSession}
             cashSessions={cashSessions}
             payments={payments}
+            orders={orders}
             onOpenCash={() => setOpeningCash(true)}
             onAddMovement={() => setAddingMovement(true)}
             onCloseCash={() => setClosingCash(true)}
             onViewSession={id => setViewingSessionId(id)}
+            onViewPayment={id => setSelectedPaymentId(id)}
+            onViewOrder={id => setSelectedOrderId(id)}
           />
         </div>
       )}
@@ -528,71 +535,108 @@ export default function BillingPage({
       {tab === "payments" && (
         <div role="region" aria-label="Cobros y señas"
           tabIndex={0} className="overflow-x-auto rounded-xl border bg-white">
-          <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
               <tr className="border-b">
                 <th scope="col" className="px-4 py-3">Fecha</th>
                 <th scope="col" className="px-4 py-3">Cliente</th>
                 <th scope="col" className="px-4 py-3">Tipo / Medio</th>
+                <th scope="col" className="px-4 py-3">Venta asociada</th>
                 <th scope="col" className="px-4 py-3 text-right">Recibido</th>
-                <th scope="col" className="px-4 py-3 text-right">Aplicado</th>
                 <th scope="col" className="px-4 py-3 text-right">Disponible</th>
-                {isAdmin && <th scope="col" className="px-4 py-3 text-right">Acciones</th>}
+                <th scope="col" className="px-4 py-3 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y">
-              {filteredPayments.map(p => (
-                <tr key={p.id} className="hover:bg-slate-50/70">
-                  <th scope="row" className="whitespace-nowrap px-4 py-3 text-xs font-normal text-slate-600">
-                    {formatDateTime(p.paid_at)}
-                    <p className="text-[11px] text-slate-500">Cobró {p.received_by_name}</p>
-                  </th>
-                  <td className="px-4 py-3">
-                    <Link to={"/clientes/" + p.owner_id} className="font-semibold text-teal-800 hover:underline">
-                      {p.owner_name}
-                    </Link>
-                    {p.surgery_label && <p className="text-xs text-slate-500">{p.surgery_label}</p>}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    <span className={`mr-1.5 rounded-full px-2 py-0.5 font-medium ${
-                      p.kind === "deposit" ? "bg-slate-100 text-slate-900" : "bg-teal-50 text-teal-800"
-                    }`}>
-                      {p.kind === "deposit" ? "Seña" : "Cobro"}
-                    </span>
-                    <span className="font-medium text-slate-800">{p.method}</span>
-                    {p.reference && <span className="ml-1.5 text-slate-500">Ref: {p.reference}</span>}
-                    {Number(p.refunded_amount) > 0 && (
-                      <p className="mt-0.5 text-[11px] text-red-700">Devuelto: {ars(p.refunded_amount)}</p>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
-                    {ars(p.amount)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-700">
-                    {ars(p.allocated_amount)}
-                  </td>
-                  <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${
-                    Number(p.available_amount) > 0 ? "text-teal-800" : "text-slate-500"
-                  }`}>
-                    {ars(p.available_amount)}
-                  </td>
-                  {isAdmin && (
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      {Number(p.available_amount) > 0 ? (
-                        <button type="button" className="secondary py-1 text-xs text-red-700"
-                          onClick={() => setRefundTarget(p)}>
-                          <RotateCcw size={13}/>Devolver
-                        </button>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
+              {filteredPayments.map(p => {
+                const activeAllocs = (p.allocations || []).filter(a => !a.reversed_at)
+                const linkedOrders = []
+                const seenIds = new Set()
+                for (const a of activeAllocs) {
+                  if (seenIds.has(a.order_id)) continue
+                  seenIds.add(a.order_id)
+                  const ord = ordersById.get(a.order_id)
+                  if (ord) linkedOrders.push(ord)
+                }
+                const primaryOrder = linkedOrders.length === 1 ? linkedOrders[0] : null
+                return (
+                  <tr key={p.id} className="hover:bg-slate-50/70">
+                    <th scope="row" className="whitespace-nowrap px-4 py-3 text-xs font-normal text-slate-600">
+                      {formatDateTime(p.paid_at)}
+                      <p className="text-[11px] text-slate-500">Cobró {p.received_by_name}</p>
+                    </th>
+                    <td className="px-4 py-3">
+                      <Link to={"/clientes/" + p.owner_id} className="font-semibold text-teal-800 hover:underline">
+                        {p.owner_name}
+                      </Link>
+                      {p.surgery_label && <p className="text-xs text-slate-500">{p.surgery_label}</p>}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <span className={`mr-1.5 rounded-full px-2 py-0.5 font-medium ${
+                        p.kind === "deposit" ? "bg-slate-100 text-slate-900" : "bg-teal-50 text-teal-800"
+                      }`}>
+                        {p.kind === "deposit" ? "Seña" : "Cobro"}
+                      </span>
+                      <span className="font-medium text-slate-800">{p.method}</span>
+                      {p.reference && <span className="ml-1.5 text-slate-500">Ref: {p.reference}</span>}
+                      {Number(p.refunded_amount) > 0 && (
+                        <p className="mt-0.5 text-[11px] text-red-700">Devuelto: {ars(p.refunded_amount)}</p>
                       )}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td className="px-4 py-3 text-xs">
+                      {primaryOrder ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderId(primaryOrder.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 font-medium text-teal-900 hover:bg-teal-100/70">
+                          <Receipt size={12}/>
+                          {primaryOrder.status === "closed" ? "Venta" : "Comanda"} · {orderKindLabels[primaryOrder.kind]?.[0] || primaryOrder.kind}
+                          {primaryOrder.pet_name ? ` · ${primaryOrder.pet_name}` : ""}
+                        </button>
+                      ) : linkedOrders.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPaymentId(p.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 font-medium text-teal-900 hover:bg-teal-100/70">
+                          <Receipt size={12}/>{linkedOrders.length} ventas
+                        </button>
+                      ) : (
+                        <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                          {p.kind === "deposit" ? "Seña sin aplicar" : "Saldo a favor"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
+                      {ars(p.amount)}
+                      {Number(p.allocated_amount) > 0 && (
+                        <p className="text-[11px] font-normal text-slate-500">Aplic.: {ars(p.allocated_amount)}</p>
+                      )}
+                    </td>
+                    <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${
+                      Number(p.available_amount) > 0 ? "text-teal-800" : "text-slate-500"
+                    }`}>
+                      {ars(p.available_amount)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button type="button" className="secondary py-1 text-xs"
+                          onClick={() => setSelectedPaymentId(p.id)}>
+                          Ver detalle
+                        </button>
+                        {isAdmin && Number(p.available_amount) > 0 && (
+                          <button type="button" className="secondary py-1 text-xs text-red-700"
+                            onClick={() => setRefundTarget(p)}>
+                            <RotateCcw size={13}/>Devolver
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
               {!filteredPayments.length && (
                 <tr>
-                  <td colSpan={isAdmin ? 7 : 6} className="px-4 py-10 text-center text-slate-600">
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate-600">
                     No hay cobros ni señas registrados con ese filtro.
                   </td>
                 </tr>
@@ -663,6 +707,18 @@ export default function BillingPage({
         <CashSessionDetailModal
           session={viewingSession}
           close={() => setViewingSessionId(null)}
+        />
+      )}
+
+      {selectedPayment && (
+        <PaymentDetailModal
+          payment={selectedPayment}
+          orders={orders}
+          isAdmin={isAdmin}
+          onOpenOrder={id => setSelectedOrderId(id)}
+          onAllocatePayment={onAllocatePayment}
+          onRefund={pay => setRefundTarget(pay)}
+          close={() => setSelectedPaymentId(null)}
         />
       )}
 
