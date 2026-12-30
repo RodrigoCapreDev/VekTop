@@ -118,3 +118,43 @@
   label .field { @apply mt-1.5; }
   .panel { @apply rounded-xl border bg-white p-5 text-slate-900 shadow-sm sm:p-7; }
 }
+
+@layer components {
+  .field {
+    @apply text-slate-900 placeholder:text-slate-400 transition-[border-color,box-shadow] hover:border-slate-300 focus:border-teal-600 focus:outline-none focus:ring-3 focus:ring-teal-700/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500;
+  }
+  select.field:not([multiple]) {
+    @apply cursor-pointer appearance-none truncate pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23475569' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right .7rem center;
+    background-size: 1.1rem;
+  }
+  dialog:modal {
+    @apply rounded-2xl border-slate-200 shadow-2xl;
+  }
+  dialog:modal::backdrop {
+    background: rgb(15 23 42 / 38%);
+    backdrop-filter: blur(4px);
+  }
+  dialog .field, .patient-steps .field {
+    @apply min-h-10 rounded-lg border-slate-200 font-normal shadow-xs;
+  }
+  dialog label, .patient-steps label { @apply block text-sm font-medium text-slate-700; }
+  dialog label + .field, dialog label + div:has([role="combobox"]) { @apply mt-1.5; }
+  dialog button[aria-label="Cerrar"] { @apply grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200; }
+  dialog :is(.primary, .secondary), .patient-steps :is(.primary, .secondary) {
+    @apply min-h-10 rounded-lg px-4;
+  }
+  :is(.primary, .secondary):disabled { @apply cursor-not-allowed opacity-50; }
+  @media (max-width: 640px) {
+    dialog .field, .patient-steps .field { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] { animation: show-dialog .16s ease-out; }
+    @keyframes show-dialog { from { opacity: 0; translate: 0 6px; } }
+  }
+  @media (forced-colors: active) {
+    select.field:not([multiple]) { appearance: auto; background-image: none; }
+  }
+}
