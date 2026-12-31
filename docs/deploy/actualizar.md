@@ -2,7 +2,25 @@
 
 Para una instalación de Ubuntu que ya tiene `.env.prod`, PostgreSQL, Redis y Caddy funcionando. Para instalar desde cero seguí [la guía de Ubuntu](ubuntu.md).
 
-## 1. Actualizar el backend
+## Actualización con un comando
+
+En el VPS, desde la rama `main`, ejecutá
+
+~~~bash
+cd ~/VekTop && ./deploy/update.sh
+~~~
+
+La primera vez, si todavía no existe el script en el servidor, descargalo una vez que esté integrado en `main`.
+
+~~~bash
+cd ~/VekTop && git switch main && git pull --ff-only origin main && ./deploy/update.sh
+~~~
+
+El script actualiza el código, construye la imagen, muestra el plan de migraciones y guarda un respaldo privado en `~/backups-vektop/`. Comprueba que PostgreSQL pueda leer el índice del respaldo antes de aplicar las migraciones automáticamente. Después actualiza Django, Celery y Celery Beat y verifica la base y la respuesta del worker. Usalo en una ventana de mantenimiento. Los respaldos se conservan en cada ejecución, así que revisá periódicamente el espacio disponible.
+
+El script admite un `Caddyfile` local modificado y deja que Git detenga la actualización si hay conflicto. No carga la demo ni publica el frontend. Si falla, revisá la etapa indicada antes de reintentar. Las migraciones ya aplicadas no se revierten automáticamente. Para comprobar el dominio público, seguí el paso 2.
+
+## 1. Alternativa manual para actualizar el backend
 
 Entrá por SSH y abrí Bash en la raíz del repositorio. Ejecutá los bloques en la misma terminal para conservar la función `dc`. Si Git muestra cambios locales, revisalos antes de continuar.
 
