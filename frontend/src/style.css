@@ -208,25 +208,26 @@
 .date-panel button[aria-pressed="true"]:not(.primary) {
   @apply bg-teal-700 font-semibold text-white;
 }
-dialog select.field option {
+:is(dialog, .app-shell) select.field option {
   @apply bg-white text-slate-800;
 }
 @supports (appearance: base-select) {
-  dialog select.field:not([multiple]), dialog select.field:not([multiple])::picker(select) {
+  :is(dialog, .app-shell) select.field:not([multiple]),
+  :is(dialog, .app-shell) select.field:not([multiple])::picker(select) {
     appearance: base-select;
   }
-  dialog select.field:not([multiple])::picker-icon { display: none; }
-  dialog select.field::picker(select) {
+  :is(dialog, .app-shell) select.field:not([multiple])::picker-icon { display: none; }
+  :is(dialog, .app-shell) select.field::picker(select) {
     @apply my-1 max-h-64 overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-lg;
     max-width: min(32rem, 95vw);
   }
-  dialog select.field option {
+  :is(dialog, .app-shell) select.field option {
     @apply min-h-9 cursor-pointer gap-2 rounded-lg px-3 py-2 text-sm whitespace-normal hover:bg-slate-50 focus:bg-slate-100 disabled:text-slate-400;
   }
-  dialog select.field option:checked {
+  :is(dialog, .app-shell) select.field option:checked {
     @apply bg-teal-50 font-medium text-teal-800;
   }
-  dialog select.field option::checkmark { order: 1; margin-left: auto; }
+  :is(dialog, .app-shell) select.field option::checkmark { order: 1; margin-left: auto; }
 }
 
 .appointment-list { container-type: inline-size; }
