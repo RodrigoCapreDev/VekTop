@@ -8,15 +8,14 @@ const navItem = active =>
     ? "bg-teal-100/80 text-teal-950 shadow-[inset_3px_0_0_var(--color-teal-700)] [&_svg]:text-teal-800"
     : "text-slate-800 hover:bg-slate-100 hover:text-teal-900 [&_svg]:text-teal-700")
 
-export default function Sidebar({ close, section, account, onSelect }) {
+export default function Sidebar({ close, section, onSelect }) {
   return (
     <aside className="flex h-full w-52 flex-col gap-4 overflow-y-auto bg-white px-3 py-4 text-sm text-slate-800 lg:sticky lg:top-0 lg:h-auto lg:max-h-[calc(100dvh-7rem)] lg:bg-transparent lg:py-0">
       <div className="flex items-center justify-between px-2 text-slate-500">
-        <p className="min-w-0 truncate pr-2 font-semibold text-slate-800" title={account.name}>{account.name}</p>
+        <p className="min-w-0 pr-2 font-semibold text-slate-800">{section?.title}</p>
         <button type="button" aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
       {section && <nav aria-label={"Subsecciones de " + section.title} className="grid min-w-0 gap-1">
-        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{section.title}</p>
         {section.items.map(({ to, icon: Icon, label, active }) => (
           <Link key={to} to={to} aria-current={active ? "page" : undefined}
             onClick={onSelect} className={navItem(active)}>

@@ -30,9 +30,10 @@ export default function AppLayout({ account, logout }) {
   return (
     <div className="app-shell flex h-dvh flex-col" onKeyDown={e => e.key === "Escape" && setOpen(false)}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b bg-white px-3 pt-2 sm:px-5 lg:flex-nowrap lg:gap-x-4 lg:pt-0">
-        <Link to="/" className="shrink-0 rounded-md" aria-label="Vektop, inicio">
-          <BrandLogo variant="horizontal" className="hidden h-8 w-auto sm:block"/>
-          <BrandLogo variant="mark" className="size-8 sm:hidden"/>
+        <Link to="/" className="clinic-name flex max-w-[35vw] shrink-0 items-center gap-2 rounded-md sm:max-w-52 lg:max-w-44 xl:max-w-56"
+          aria-label={account.name + ", inicio"} title={account.name}>
+          <BrandLogo variant="mark" alt="" className="hidden size-8 sm:block"/>
+          <span className="line-clamp-2 break-words text-sm font-semibold leading-tight text-slate-900 sm:text-base">{account.name}</span>
         </Link>
         {toggleButton}
         <SectionNav section={section} mine={mine} onNavigate={selectSection}/>
@@ -51,7 +52,7 @@ export default function AppLayout({ account, logout }) {
       <div ref={scrollArea} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3">
         <PageSurface as="div" className="flex shrink-0 p-0! has-[[data-calendar-scroll]]:flex-1">
           <div className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:my-4 lg:border-r lg:border-slate-200 ${open ? "block" : "hidden"} ${collapsed ? "lg:hidden" : "lg:block"}`}>
-            <Sidebar account={account} section={section} onSelect={() => setOpen(false)}
+            <Sidebar section={section} onSelect={() => setOpen(false)}
               close={() => { setOpen(false); setCollapsed(true) }} />
           </div>
           <main className="flex min-w-0 flex-1 flex-col p-4 sm:px-5">
