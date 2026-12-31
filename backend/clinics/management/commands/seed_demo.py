@@ -15,7 +15,7 @@ from appointments.models import Appointment, Room, Shift
 from billing.models import (
     Allocation,
     CashMovement,
-    CashSession,
+    CashRegister, CashSession,
     InternalDocument,
     OrderLine,
     Payment,
@@ -1071,6 +1071,7 @@ class Command(BaseCommand):
             now_ts = timezone.now()
             yesterday = today - timedelta(days=1)
             CashSession.objects.create(
+                register=CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Principal")[0],
                 clinic=clinic,
                 branch=branch,
                 business_date=yesterday,
@@ -1129,6 +1130,7 @@ class Command(BaseCommand):
                 },
             )
             open_session = CashSession.objects.create(
+                register=CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Principal")[0],
                 clinic=clinic,
                 branch=branch,
                 business_date=today,
@@ -1147,6 +1149,10 @@ class Command(BaseCommand):
                 occurred_at=now_ts - timedelta(hours=2),
                 recorded_by=users["recepcion"],
             )
+
+        # Garantizar al menos dos cajas fijas de ejemplo (Principal y Mostrador).
+        CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Principal")
+        CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Mostrador")
 
         # Backfill de relojito de espera y sobreturno de demostración para hoy.
         now_ts = timezone.now()

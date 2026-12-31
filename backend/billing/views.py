@@ -20,6 +20,7 @@ from .registers import payment_session, transfer_cash
 from .models import (
     Allocation,
     CashMovement,
+    CashRegister,
     CashSession,
     InternalDocument,
     OrderLine,
@@ -973,6 +974,67 @@ class CashSessionViewSet(
             return Response({"session": None})
         return Response({"session": CashSessionSerializer(session).data})
 
+    @action(detail=False, methods=["get", "post"], url_path="registers")
+    @transaction.atomic
+    def registers(self, request):
+        branch = active_branch(request.user)
+        rows = CashRegister.objects.for_user(request.user).filter(branch=branch)
+        if request.method == "POST":
+            clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+            if "id" in request.data:
+                require_admin(request.user)
+                pk = serializers.UUIDField().run_validation(request.data["id"])
+                register = rows.filter(pk=pk).first()
+                if not register:
+                    raise serializers.ValidationError("Caja no encontrada.")
+                if "name" in request.data and "active" not in request.data:
+                    raw_name = serializers.CharField(max_length=60).run_validation(
+                        request.data.get("name")
+                    )
+                    name = " ".join(raw_name.split())
+                    if not name:
+                        raise serializers.ValidationError("Ingresá un nombre para la caja.")
+                    if rows.exclude(pk=register.pk).filter(name__iexact=name).exists():
+                        raise serializers.ValidationError(
+                            "Ya existe otra caja con ese nombre. Revisá también las archivadas."
+                        )
+                    register.name = name
+                    register.save(update_fields=["name", "updated_at"])
+                    register.cashsession_set.filter(status="open").update(name=name)
+                    operation = "rename"
+                else:
+                    next_active = serializers.BooleanField().run_validation(
+                        request.data.get("active")
+                    )
+                    if not next_active and register.cashsession_set.filter(status="open").exists():
+                        raise serializers.ValidationError(
+                            "Cerrá la jornada antes de archivar la caja."
+                        )
+                    register.active = next_active
+                    register.save(update_fields=["active", "updated_at"])
+                    operation = "restore" if register.active else "archive"
+            else:
+                raw_name = serializers.CharField(max_length=60).run_validation(
+                    request.data.get("name")
+                )
+                name = " ".join(raw_name.split())
+                if not name:
+                    raise serializers.ValidationError("Ingresá un nombre para la caja.")
+                if rows.filter(name__iexact=name).exists():
+                    raise serializers.ValidationError(
+                        "La caja ya existe. Revisá también las archivadas."
+                    )
+                register = CashRegister.objects.create(clinic=clinic, branch=branch, name=name)
+                operation = "create"
+            AuditEvent.objects.create(
+                clinic=clinic,
+                actor=request.user,
+                entity="CashRegister",
+                entity_id=register.pk,
+                action=f"billing.register.{operation}",
+            )
+        return Response(list(rows.order_by("name").values("id", "name", "active")))
+
     @action(detail=False, methods=["post"], url_path="open")
     @transaction.atomic
     def open_session(self, request):
@@ -981,13 +1043,23 @@ class CashSessionViewSet(
         serializer = CashSessionOpenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        name = " ".join(data["name"].split())
-        if CashSession.objects.filter(clinic=clinic, status="open", name__iexact=name).exists():
-            raise serializers.ValidationError("Ya existe una caja abierta con ese nombre.")
+        registers = CashRegister.objects.filter(clinic=clinic, branch=branch)
+        if "register_id" in data:
+            register = registers.filter(pk=data["register_id"]).first()
+        else:
+            # Previous clients open by name.
+            name = " ".join(data["name"].split())
+            register = registers.filter(name__iexact=name).first()
+            if not register:
+                register = CashRegister.objects.create(clinic=clinic, branch=branch, name=name)
+        if not register or not register.active:
+            raise serializers.ValidationError("Elegí una caja habilitada de esta sede.")
+        if register.cashsession_set.filter(status="open").exists():
+            raise serializers.ValidationError("Esta caja ya tiene una jornada abierta.")
         if data.get("business_date") and data["business_date"] != clinic_today(clinic):
             raise serializers.ValidationError("La apertura debe corresponder al día de hoy.")
         session = CashSession.objects.create(
-            name=name,
+            register=register, name=register.name,
             clinic=clinic,
             branch=branch,
             business_date=data.get("business_date") or clinic_today(clinic),

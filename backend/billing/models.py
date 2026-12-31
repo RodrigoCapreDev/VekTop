@@ -170,7 +170,20 @@ class Refund(ClinicRecord):
         ]
 
 
+class CashRegister(ClinicRecord):
+    branch = models.ForeignKey("clinics.Branch", on_delete=models.PROTECT)
+    name = models.CharField(max_length=60)
+    active = models.BooleanField(default=True)
+
+    class Meta(ClinicRecord.Meta):
+        constraints = ClinicRecord.Meta.constraints + [
+            models.UniqueConstraint(models.F("branch"), models.functions.Lower("name"),
+                                    name="register_clinic_name_key"),
+        ]
+
+
 class CashSession(ClinicRecord):
+    register = models.ForeignKey(CashRegister, on_delete=models.PROTECT)
     name = models.CharField(max_length=60, default="Principal")
     branch = models.ForeignKey("clinics.Branch", on_delete=models.PROTECT)
     business_date = models.DateField()
@@ -216,9 +229,9 @@ class CashSession(ClinicRecord):
                 name="cashsession_counted_cash_range",
             ),
             models.UniqueConstraint(
-                models.F("clinic"), models.functions.Lower("name"),
+                fields=["register"],
                 condition=models.Q(status="open"),
-                name="cashsession_open_name_key",
+                name="cashsession_open_register_key",
             ),
         ]
 

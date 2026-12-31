@@ -725,3 +725,119 @@ class BillingApiTests(APITestCase):
         self.assertEqual(anon_pay.data["owner_name"], "Consumidor final")
         refreshed = self.client.get(f"/api/orders/{anon_order_id}/").data
         self.assertEqual(refreshed["balance"], "0.00")
+
+    def test_cash_registers_catalog_and_daily_sessions(self):
+        # Vet cannot manage or list registers
+        self.client.force_authenticate(self.vet_user)
+        self.assertEqual(self.client.get("/api/cash-sessions/registers/").status_code, 403)
+
+        # Reception creates two permanent registers
+        self.client.force_authenticate(self.reception)
+        r1 = self.client.post("/api/cash-sessions/registers/", {"name": "  Recepción  "}, format="json")
+        self.assertEqual(r1.status_code, 200, r1.data)
+        self.assertEqual(len(r1.data), 1)
+        self.assertEqual(r1.data[0]["name"], "Recepción")
+        rec_id = r1.data[0]["id"]
+
+        # Duplicate name (case-insensitive) and blank name rejected
+        self.assertEqual(
+            self.client.post("/api/cash-sessions/registers/", {"name": "recepción"}, format="json").status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post("/api/cash-sessions/registers/", {"name": "   "}, format="json").status_code,
+            400,
+        )
+
+        r2 = self.client.post("/api/cash-sessions/registers/", {"name": "Mostrador"}, format="json")
+        self.assertEqual(r2.status_code, 200, r2.data)
+        mostrador_id = next(row["id"] for row in r2.data if row["name"] == "Mostrador")
+
+        # Open daily session on Recepción by register_id
+        s1 = self.client.post(
+            "/api/cash-sessions/open/",
+            {"register_id": rec_id, "opening_amount": "12000.00"},
+            format="json",
+        )
+        self.assertEqual(s1.status_code, 201, s1.data)
+        self.assertEqual(s1.data["register_id"], rec_id)
+        self.assertEqual(s1.data["name"], "Recepción")
+
+        # Second open session on the SAME register is rejected
+        self.assertEqual(
+            self.client.post(
+                "/api/cash-sessions/open/",
+                {"register_id": rec_id, "opening_amount": "0"},
+                format="json",
+            ).status_code,
+            400,
+        )
+
+        # Opening Mostrador in parallel succeeds (with transfer from Recepción)
+        s2 = self.client.post(
+            "/api/cash-sessions/open/",
+            {
+                "register_id": mostrador_id,
+                "source_session_id": s1.data["id"],
+                "opening_amount": "5000.00",
+            },
+            format="json",
+        )
+        self.assertEqual(s2.status_code, 201, s2.data)
+        self.assertEqual(s2.data["register_id"], mostrador_id)
+        self.assertEqual(s2.data["expected_cash"], "5000.00")
+
+        # Receptionist cannot archive or rename registers (admin only)
+        self.assertEqual(
+            self.client.post(
+                "/api/cash-sessions/registers/", {"id": mostrador_id, "active": False}, format="json"
+            ).status_code,
+            403,
+        )
+
+        # Admin cannot archive while session is open
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(
+            self.client.post(
+                "/api/cash-sessions/registers/", {"id": mostrador_id, "active": False}, format="json"
+            ).status_code,
+            400,
+        )
+
+        # Admin can rename open register and open session reflects new name
+        renamed = self.client.post(
+            "/api/cash-sessions/registers/", {"id": mostrador_id, "name": "Farmacia"}, format="json"
+        )
+        self.assertEqual(renamed.status_code, 200, renamed.data)
+        self.assertTrue(any(row["id"] == mostrador_id and row["name"] == "Farmacia" for row in renamed.data))
+        self.assertEqual(
+            self.client.get(f"/api/cash-sessions/{s2.data['id']}/").data["name"], "Farmacia"
+        )
+
+        # Close Farmacia, then archive -> opening archived register rejected -> restore succeeds
+        self.assertEqual(
+            self.client.post(
+                f"/api/cash-sessions/{s2.data['id']}/close/",
+                {"counted_cash": "5000.00", "reviewed_cash": "5000.00"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        archived = self.client.post(
+            "/api/cash-sessions/registers/", {"id": mostrador_id, "active": False}, format="json"
+        )
+        self.assertEqual(archived.status_code, 200, archived.data)
+        self.assertFalse(next(row["active"] for row in archived.data if row["id"] == mostrador_id))
+        self.assertEqual(
+            self.client.post(
+                "/api/cash-sessions/open/",
+                {"register_id": mostrador_id, "opening_amount": "0"},
+                format="json",
+            ).status_code,
+            400,
+        )
+        restored = self.client.post(
+            "/api/cash-sessions/registers/", {"id": mostrador_id, "active": True}, format="json"
+        )
+        self.assertEqual(restored.status_code, 200, restored.data)
+        self.assertTrue(next(row["active"] for row in restored.data if row["id"] == mostrador_id))

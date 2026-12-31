@@ -715,6 +715,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
             "business_date",
             "status",
             "is_previous_day",
+            "register_id",
             "supports_opening_transfer",
             "opened_at",
             "opened_by_name",
@@ -776,6 +777,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
 
 class CashSessionOpenSerializer(serializers.Serializer):
+    register_id = serializers.UUIDField(required=False)
     source_session_id = serializers.UUIDField(required=False)
     name = serializers.CharField(max_length=60, default="Principal")
     business_date = serializers.DateField(required=False, allow_null=True)

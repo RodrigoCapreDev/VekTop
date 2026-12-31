@@ -11,7 +11,7 @@ from rest_framework.exceptions import ValidationError
 from accounts.models import User, Veterinarian
 from appointments.models import Appointment, Room, Shift
 from appointments.serializers import resolve_booking_slot
-from billing.models import Allocation, CashSession, OrderLine, Payment, ServiceOrder
+from billing.models import Allocation, CashRegister, CashSession, OrderLine, Payment, ServiceOrder
 from catalog.models import Item
 from clinical.models import ClinicalNote, Encounter
 from patients.models import Pet, Vaccination, Vaccine
@@ -238,6 +238,7 @@ def sample_billing(clinic, branch, actor, pet, now, report):
     sessions = CashSession.objects.filter(clinic=clinic)
     if not sessions.exists():
         CashSession.objects.create(
+            register=CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Principal")[0],
             clinic=clinic, branch=branch, business_date=today, opened_by=actor,
             opened_at=now, opening_notes="Caja de demostración",
         )
