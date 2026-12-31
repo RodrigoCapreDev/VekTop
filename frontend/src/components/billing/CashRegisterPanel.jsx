@@ -85,14 +85,14 @@ function buildSessionLedger(session, payments, ordersById) {
       paymentId: null,
       paymentKind: null,
       direction: mov.kind === "in" ? "in" : "out",
-      kind: mov.change_left != null ? "Pozo" : mov.transfer_id ? "Transferencia" : mov.kind === "in" ? "Ingreso caja" : "Egreso caja",
+      kind: mov.change_left != null ? "Retiro" : mov.transfer_id ? "Transferencia" : mov.kind === "in" ? "Ingreso caja" : "Egreso caja",
       occurredAt: mov.occurred_at,
       ts: movMs,
       method: "Efectivo",
       isCash: true,
       title: mov.description,
       ownerId: null,
-      detail: mov.change_left != null ? "Cambio " + ars(mov.change_left) : mov.transfer_id ? "Operación " + mov.transfer_id.slice(0, 8) : mov.kind === "in" ? "Movimiento manual de ingreso" : "Movimiento manual de egreso",
+      detail: mov.change_left != null ? "Fondo restante " + ars(mov.change_left) : mov.transfer_id ? "Operación " + mov.transfer_id.slice(0, 8) : mov.kind === "in" ? "Movimiento manual de ingreso" : "Movimiento manual de egreso",
       actor: mov.recorded_by_name,
       amount: Number(mov.amount),
       linkedOrders: [],
@@ -205,7 +205,7 @@ export default function CashRegisterPanel({
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="secondary" onClick={onAddMovement}>
-                  <ArrowLeftRight size={15}/>Registrar ingreso / egreso
+                  <ArrowLeftRight size={15}/>Ingreso o gasto
                 </button>
                 <button type="button" className="primary" onClick={onCloseCash}>
                   <Lock size={15}/>Cerrar caja

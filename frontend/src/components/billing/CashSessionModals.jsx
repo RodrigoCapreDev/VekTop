@@ -49,7 +49,7 @@ export function printCashCloseReport(session) {
     ? movements.map(m => `
       <tr>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(formatDateTime(m.occurred_at))}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${m.kind === "in" ? "Ingreso" : "Egreso"}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${m.change_left != null ? "Retiro" : m.kind === "in" ? "Ingreso" : "Egreso"}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(m.description)}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600">
           ${m.kind === "in" ? "+" : "-"}${esc(ars(m.amount))}
@@ -129,16 +129,17 @@ export function printCashCloseReport(session) {
   win.print()
 }
 
-export function OpenCashModal({ history, defaultName, onSubmit, close }) {
+export function OpenCashModal({ sources, initialSource, history, defaultName, onSubmit, close }) {
   const ref = useRef(null)
   const idPrefix = useId()
   useEffect(() => { ref.current.showModal() }, [])
 
+  const [sourceId, setSourceId] = useState(initialSource)
+  const source = sources.find(s => s.id === sourceId)
   const [name, setName] = useState(defaultName)
   const last = history.find(s => s.name.toLowerCase() === name.trim().toLowerCase())
   const [customAmount, setCustomAmount] = useState(null)
-  const hasPool = last?.movements?.some(m => m.change_left != null)
-  const openingAmount = customAmount ?? (hasPool ? last.counted_cash : "0")
+  const openingAmount = customAmount ?? (source ? "" : "0")
   const recentNames = [...new Set(history.map(s => s.name))].slice(0, 4)
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
@@ -151,6 +152,7 @@ export function OpenCashModal({ history, defaultName, onSubmit, close }) {
     try {
       await onSubmit({
         name: name.trim(),
+        source_session_id: sourceId || undefined,
         opening_amount: openingAmount || "0",
         opening_notes: notes.trim(),
       })
@@ -174,24 +176,37 @@ export function OpenCashModal({ history, defaultName, onSubmit, close }) {
             onClick={() => ref.current.close()}><X size={18}/></button>
         </div>
 
+        {!!sources.length && <div>
+          <label className="font-medium">Origen del fondo inicial
+            <select className="field" value={sourceId} onChange={e => {
+              setSourceId(e.target.value)
+              setCustomAmount(null)
+            }}>
+              <option value="">Fondo propio o cambio anterior</option>
+              {sources.map(s => <option key={s.id} value={s.id}>Transferir desde {s.name} · {ars(s.expected_cash)}</option>)}
+            </select>
+          </label>
+          {source && <p className="mt-2 text-xs text-teal-800">Al abrir, se descuenta el importe de {source.name} y se acredita en la nueva caja.</p>}
+        </div>}
         {!!recentNames.length && <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-600">Recientes</span>
           {recentNames.map(label => <button type="button" key={label}
-            onClick={() => { setName(label); setCustomAmount(null) }}
+            onClick={() => { setName(label); if (!source) setCustomAmount(null) }}
             className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">{label}</button>)}
         </div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor={idPrefix + "-name"} className="block font-medium">Nombre de caja</label>
             <input id={idPrefix + "-name"} className="field" required maxLength={60}
-              placeholder="Ej. Recepción" value={name} onChange={e => { setName(e.target.value); setCustomAmount(null) }}/>
+              placeholder="Ej. Recepción" value={name} onChange={e => { setName(e.target.value); if (!source) setCustomAmount(null) }}/>
           </div>
           <div>
-            <label htmlFor={idPrefix + "-amt"} className="block font-medium">Fondo inicial efectivo (ARS)</label>
-            <input id={idPrefix + "-amt"} type="number" step="0.01" min="0" required autoFocus
+            <label htmlFor={idPrefix + "-amt"} className="block font-medium">{source ? "Importe a transferir" : "Fondo inicial (ARS)"}</label>
+            <input id={idPrefix + "-amt"} type="number" step="0.01" min={source ? "0.01" : "0"}
+              max={source?.expected_cash} required placeholder="$ 0,00"
               className="field tabular-nums" value={openingAmount}
               onChange={e => setCustomAmount(e.target.value)}/>
-            {last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. Verificá el cambio antes de abrir.</p>}
+            {!source && last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. <button type="button" className="font-semibold text-teal-800" onClick={() => setCustomAmount(last.counted_cash)}>Usar ese importe</button></p>}
           </div>
         </div>
 
@@ -206,7 +221,7 @@ export function OpenCashModal({ history, defaultName, onSubmit, close }) {
         <div className="flex justify-end gap-2 border-t pt-3">
           <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
           <button type="submit" disabled={busy} className="primary disabled:opacity-50">
-            <Check size={16}/>{busy ? "Abriendo…" : "Abrir caja"}
+            <Check size={16}/>{busy ? "Abriendo…" : source ? "Abrir y transferir" : "Abrir caja"}
           </button>
         </div>
       </form>
@@ -252,7 +267,7 @@ export function CashMovementModal({ session, onSubmit, close }) {
         <div className="grid grid-cols-2 gap-2">
           <button type="button" aria-pressed={kind === "out"} onClick={() => setKind("out")}
             className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-medium text-slate-700 aria-pressed:border-red-300 aria-pressed:bg-red-50 aria-pressed:text-red-800">
-            <ArrowUpCircle size={16}/>Egreso / Retiro
+            <ArrowUpCircle size={16}/>Gasto
           </button>
           <button type="button" aria-pressed={kind === "in"} onClick={() => setKind("in")}
             className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-medium text-slate-700 aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800">
@@ -270,7 +285,7 @@ export function CashMovementModal({ session, onSubmit, close }) {
           <label htmlFor={idPrefix + "-desc"} className="block font-medium">Concepto</label>
           <input id={idPrefix + "-desc"} required pattern=".*\S.*" maxLength={240} className="field"
             value={description} onChange={e => setDescription(e.target.value)}
-            placeholder={kind === "out" ? "Ej. Retiro a caja fuerte / compra insumos limpieza" : "Ej. Refuerzo de billetes chicos"}/>
+            placeholder={kind === "out" ? "Ej. Compra de insumos de limpieza" : "Ej. Refuerzo de billetes chicos"}/>
         </div>
 
         {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -528,7 +543,7 @@ export function CashSessionDetailModal({ session, close }) {
                       <span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${
                         m.kind === "in" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
                       }`}>
-                        {m.kind === "in" ? "Ingreso" : "Egreso"}
+                        {m.change_left != null ? "Retiro" : m.kind === "in" ? "Ingreso" : "Egreso"}
                       </span>
                       <span className="font-medium text-slate-900">{m.description}</span>
                       <p className="mt-0.5 text-[11px] text-slate-500">{formatDateTime(m.occurred_at)} · {m.recorded_by_name}</p>

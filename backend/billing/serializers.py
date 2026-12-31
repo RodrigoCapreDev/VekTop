@@ -698,6 +698,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
     opened_by_name = serializers.CharField(source="opened_by.full_name", read_only=True)
     closed_by_name = serializers.SerializerMethodField()
+    supports_opening_transfer = serializers.SerializerMethodField()
     is_previous_day = serializers.SerializerMethodField()
     movements = serializers.SerializerMethodField()
     summary = serializers.SerializerMethodField()
@@ -714,6 +715,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
             "business_date",
             "status",
             "is_previous_day",
+            "supports_opening_transfer",
             "opened_at",
             "opened_by_name",
             "opening_amount",
@@ -740,6 +742,9 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
     def get_closed_by_name(self, obj):
         return obj.closed_by.full_name if obj.closed_by_id else ""
+
+    def get_supports_opening_transfer(self, obj):
+        return True
 
     def get_is_previous_day(self, obj):
         if obj.status != "open":
@@ -771,6 +776,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
 
 class CashSessionOpenSerializer(serializers.Serializer):
+    source_session_id = serializers.UUIDField(required=False)
     name = serializers.CharField(max_length=60, default="Principal")
     business_date = serializers.DateField(required=False, allow_null=True)
     opening_amount = serializers.DecimalField(

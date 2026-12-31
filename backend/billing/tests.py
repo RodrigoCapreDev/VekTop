@@ -15,6 +15,24 @@ from .models import ServiceOrder
 
 
 class BillingApiTests(APITestCase):
+    def test_open_from_cash_and_pool_preserves_count_difference(self):
+        self.client.force_authenticate(self.reception)
+        root = "/api/cash-sessions/"
+        origin = self.client.post(root + "open/", {"opening_amount": "100"}).data["id"]
+        body = {"source_session_id": origin, "name": "Norte", "opening_amount": "110"}
+        self.assertEqual(self.client.post(root + "open/", body).status_code, 400)
+        self.assertEqual(len(self.client.get(root).data), 1)
+        body["opening_amount"] = "80"
+        opened = self.client.post(root + "open/", body)
+        self.assertEqual(opened.status_code, 201, opened.data)
+        self.assertEqual(opened.data["expected_cash"], "80.00")
+        self.assertEqual(self.client.get(root + origin + "/").data["expected_cash"], "20.00")
+        url = root + opened.data["id"] + "/"
+        pool = {"change_left": "10", "counted_cash": "78", "reviewed_cash": "80"}
+        self.assertEqual(self.client.post(url + "pool/", pool).data["total"], "68.00")
+        closed = self.client.post(url + "close/", {"counted_cash": "10", "reviewed_cash": "12"})
+        self.assertEqual(closed.data["difference"], "-2.00")
+
     def test_cash_registers_transfer_and_close(self):
         from uuid import uuid4
         from .models import CashMovement
@@ -68,7 +86,10 @@ class BillingApiTests(APITestCase):
         url = root + a + "/pool/"
         pool = {"change_left": "9.25", "reviewed_cash": "29"}
         self.assertEqual(self.client.post(url, {**pool, "change_left": "30"}).status_code, 400)
+        self.assertEqual(self.client.post(url, {**pool, "reason": " "}).status_code, 400)
+        pool["reason"] = "Depósito bancario"
         self.assertEqual(self.client.post(url, pool).data["total"], "19.75")
+        self.assertIn(pool["reason"], CashMovement.objects.get(change_left="9.25").description)
         self.assertEqual(self.client.post(url, pool).status_code, 400)
         self.assertEqual(balances(), {a: "9.25", b: "26.00", c: "120.30"})
         self.assertEqual(self.client.post(root + a + "/close/", {"counted_cash": "9.25"}).data["difference"], "0.00")

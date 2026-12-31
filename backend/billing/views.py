@@ -994,7 +994,8 @@ class CashSessionViewSet(
             status="open",
             opened_at=timezone.now(),
             opened_by=request.user,
-            opening_amount=round_money(data["opening_amount"]),
+            # An internal transfer already credits the destination via its incoming movement.
+            opening_amount=0 if "source_session_id" in data else round_money(data["opening_amount"]),
             opening_notes=data.get("opening_notes", "").strip(),
         )
         AuditEvent.objects.create(
@@ -1004,6 +1005,13 @@ class CashSessionViewSet(
             entity="CashSession",
             entity_id=session.pk,
         )
+        if "source_session_id" in data:
+            transfer_cash(clinic, request.user, branch, {
+                "transfer_id": session.pk,
+                "destination": session.pk,
+                "sources": [{"session_id": data["source_session_id"], "amount": data["opening_amount"]}],
+                "reason": "Fondo de apertura",
+            })
         session = self.base_queryset().get(pk=session.pk)
         return Response(CashSessionSerializer(session).data, status=status.HTTP_201_CREATED)
 
@@ -1020,22 +1028,30 @@ class CashSessionViewSet(
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
         session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
         if session.status != "open" or session.business_date != clinic_today(clinic):
-            raise serializers.ValidationError("El pozo requiere una caja abierta de hoy.")
+            raise serializers.ValidationError("El retiro requiere una caja abierta de hoy.")
         money = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0"))
         reserve = money.run_validation(request.data.get("change_left"))
         reviewed = money.run_validation(request.data.get("reviewed_cash"))
         cash = Decimal(compute_cash_session_summary(session)["expected_cash"])
         if cash != reviewed:
             raise serializers.ValidationError("El saldo cambió. Actualizá la caja antes de retirar.")
-        if reserve >= cash:
-            raise serializers.ValidationError("El cambio debe ser menor al efectivo disponible.")
+        counted = money.run_validation(request.data.get("counted_cash", reviewed))
+        if reserve >= counted:
+            raise serializers.ValidationError("El fondo debe ser menor al efectivo disponible.")
+        # Older clients submit only the reserve and reviewed balance.
+        reason = serializers.CharField(max_length=80).run_validation(
+            request.data.get("reason", "Retiro de efectivo")
+        )
+        detail = f"Retiro · {reason} · Fondo $ {reserve:.2f}"
+        if "counted_cash" in request.data:
+            detail += f" · Contado $ {counted:.2f} · Diferencia $ {counted - cash:.2f}"
         movement = CashMovement.objects.create(
             clinic=clinic, session=session, recorded_by=request.user, occurred_at=timezone.now(),
-            kind="out", amount=cash - reserve, change_left=reserve,
-            description=f"Pozo · Cambio reservado para la próxima apertura: $ {reserve:.2f}",
+            kind="out", amount=counted - reserve, change_left=reserve,
+            description=detail,
         )
         AuditEvent.objects.create(clinic=clinic, actor=request.user, action="billing.cash_session.pool",
-                                  entity="CashMovement", entity_id=movement.pk)
+                                  entity="CashMovement", entity_id=movement.pk, reason=reason)
         return Response({"total": str(movement.amount)}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="movements")
