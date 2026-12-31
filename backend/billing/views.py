@@ -16,7 +16,7 @@ from catalog.models import Item
 from clinics.models import Clinic
 from clinics.views import active_branch
 from patients.models import Owner
-from .registers import payment_session, transfer_cash
+from .registers import payment_session, session_requires_close, transfer_cash
 from .models import (
     Allocation,
     CashMovement,
@@ -955,7 +955,7 @@ class CashSessionViewSet(
     def base_queryset(self):
         return (
             CashSession.objects.for_user(self.request.user)
-            .select_related("clinic", "branch", "opened_by", "closed_by")
+            .select_related("clinic", "branch", "register", "opened_by", "closed_by")
             .prefetch_related("cashmovement_set__recorded_by")
         )
 
@@ -964,12 +964,24 @@ class CashSessionViewSet(
 
     @action(detail=False, methods=["get"], url_path="current")
     def current(self, request):
-        session = payment_session(request.user.clinic, request.query_params) if "cash_session_id" in request.query_params else None
-        if session is None:
-            sessions = list(self.base_queryset().filter(status="open")[:2])
-            if len(sessions) > 1:
+        if "cash_session_id" in request.query_params:
+            pk = serializers.UUIDField().run_validation(request.query_params["cash_session_id"])
+            session = self.base_queryset().filter(status="open", pk=pk).first()
+            if not session:
+                raise serializers.ValidationError("La caja elegida ya no está abierta. Actualizá las cajas.")
+        else:
+            daily_sessions = list(
+                self.base_queryset().filter(status="open", register__kind=CashRegister.Kind.DAILY)[:2]
+            )
+            if len(daily_sessions) > 1:
                 raise serializers.ValidationError("Indicá cash_session_id para elegir una caja.")
-            session = sessions[0] if sessions else None
+            if daily_sessions:
+                session = daily_sessions[0]
+            else:
+                other_sessions = list(self.base_queryset().filter(status="open")[:2])
+                if len(other_sessions) > 1:
+                    raise serializers.ValidationError("Indicá cash_session_id para elegir una caja.")
+                session = other_sessions[0] if other_sessions else None
         if session is None:
             return Response({"session": None})
         return Response({"session": CashSessionSerializer(session).data})
@@ -979,6 +991,7 @@ class CashSessionViewSet(
     def registers(self, request):
         branch = active_branch(request.user)
         rows = CashRegister.objects.for_user(request.user).filter(branch=branch)
+        kind_field = serializers.ChoiceField(choices=CashRegister.Kind.choices)
         if request.method == "POST":
             clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
             if "id" in request.data:
@@ -987,7 +1000,9 @@ class CashSessionViewSet(
                 register = rows.filter(pk=pk).first()
                 if not register:
                     raise serializers.ValidationError("Caja no encontrada.")
-                if "name" in request.data and "active" not in request.data:
+                updated_fields = []
+                operations = []
+                if "name" in request.data:
                     raw_name = serializers.CharField(max_length=60).run_validation(
                         request.data.get("name")
                     )
@@ -998,11 +1013,18 @@ class CashSessionViewSet(
                         raise serializers.ValidationError(
                             "Ya existe otra caja con ese nombre. Revisá también las archivadas."
                         )
-                    register.name = name
-                    register.save(update_fields=["name", "updated_at"])
-                    register.cashsession_set.filter(status="open").update(name=name)
-                    operation = "rename"
-                else:
+                    if register.name != name:
+                        register.name = name
+                        updated_fields.append("name")
+                        register.cashsession_set.filter(status="open").update(name=name)
+                        operations.append("rename")
+                if "kind" in request.data:
+                    next_kind = kind_field.run_validation(request.data.get("kind"))
+                    if register.kind != next_kind:
+                        register.kind = next_kind
+                        updated_fields.append("kind")
+                        operations.append("change_kind")
+                if "active" in request.data:
                     next_active = serializers.BooleanField().run_validation(
                         request.data.get("active")
                     )
@@ -1010,9 +1032,13 @@ class CashSessionViewSet(
                         raise serializers.ValidationError(
                             "Cerrá la jornada antes de archivar la caja."
                         )
-                    register.active = next_active
-                    register.save(update_fields=["active", "updated_at"])
-                    operation = "restore" if register.active else "archive"
+                    if register.active != next_active:
+                        register.active = next_active
+                        updated_fields.append("active")
+                        operations.append("restore" if register.active else "archive")
+                if updated_fields:
+                    register.save(update_fields=[*updated_fields, "updated_at"])
+                operation = operations[0] if len(operations) == 1 else "update"
             else:
                 raw_name = serializers.CharField(max_length=60).run_validation(
                     request.data.get("name")
@@ -1024,7 +1050,14 @@ class CashSessionViewSet(
                     raise serializers.ValidationError(
                         "La caja ya existe. Revisá también las archivadas."
                     )
-                register = CashRegister.objects.create(clinic=clinic, branch=branch, name=name)
+                kind = (
+                    kind_field.run_validation(request.data.get("kind"))
+                    if "kind" in request.data and request.data.get("kind") is not None
+                    else CashRegister.Kind.DAILY
+                )
+                register = CashRegister.objects.create(
+                    clinic=clinic, branch=branch, name=name, kind=kind
+                )
                 operation = "create"
             AuditEvent.objects.create(
                 clinic=clinic,
@@ -1033,7 +1066,7 @@ class CashSessionViewSet(
                 entity_id=register.pk,
                 action=f"billing.register.{operation}",
             )
-        return Response(list(rows.order_by("name").values("id", "name", "active")))
+        return Response(list(rows.order_by("kind", "name").values("id", "name", "kind", "active")))
 
     @action(detail=False, methods=["post"], url_path="open")
     @transaction.atomic
@@ -1098,9 +1131,15 @@ class CashSessionViewSet(
     @transaction.atomic
     def pool(self, request, pk=None):
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
-        session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
-        if session.status != "open" or session.business_date != clinic_today(clinic):
-            raise serializers.ValidationError("El retiro requiere una caja abierta de hoy.")
+        session = (
+            CashSession.objects.select_for_update(of=("self",))
+            .select_related("register")
+            .get(pk=self.get_object().pk)
+        )
+        if session.status != "open" or session_requires_close(session, clinic_today(clinic)):
+            raise serializers.ValidationError(
+                "El retiro requiere una caja abierta y vigente (cerrá primero las diarias de días anteriores)."
+            )
         money = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0"))
         reserve = money.run_validation(request.data.get("change_left"))
         reviewed = money.run_validation(request.data.get("reviewed_cash"))
@@ -1130,14 +1169,18 @@ class CashSessionViewSet(
     @transaction.atomic
     def add_movement(self, request, pk=None):
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
-        session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
+        session = (
+            CashSession.objects.select_for_update(of=("self",))
+            .select_related("register")
+            .get(pk=self.get_object().pk)
+        )
         if session.status != "open":
             raise serializers.ValidationError(
                 "No se pueden cargar movimientos en una caja ya cerrada."
             )
-        if session.business_date < clinic_today(clinic):
+        if session_requires_close(session, clinic_today(clinic)):
             raise serializers.ValidationError(
-                "Esta caja pertenece a un día anterior. Cerrala y abrí la caja de hoy para cargar movimientos."
+                "Esta caja diaria pertenece a un día anterior. Cerrala y abrí la caja de hoy para cargar movimientos."
             )
         serializer = CashMovementInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

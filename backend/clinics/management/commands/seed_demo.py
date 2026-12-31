@@ -1150,9 +1150,16 @@ class Command(BaseCommand):
                 recorded_by=users["recepcion"],
             )
 
-        # Garantizar al menos dos cajas fijas de ejemplo (Principal y Mostrador).
-        CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Principal")
-        CashRegister.objects.get_or_create(clinic=clinic, branch=branch, name="Mostrador")
+        # Garantizar cajas fijas de ejemplo (dos diarias y una periódica mensual).
+        CashRegister.objects.get_or_create(
+            clinic=clinic, branch=branch, name="Principal", defaults={"kind": CashRegister.Kind.DAILY}
+        )
+        CashRegister.objects.get_or_create(
+            clinic=clinic, branch=branch, name="Mostrador", defaults={"kind": CashRegister.Kind.DAILY}
+        )
+        CashRegister.objects.get_or_create(
+            clinic=clinic, branch=branch, name="Caja del mes", defaults={"kind": CashRegister.Kind.PERIODIC}
+        )
 
         # Backfill de relojito de espera y sobreturno de demostración para hoy.
         now_ts = timezone.now()

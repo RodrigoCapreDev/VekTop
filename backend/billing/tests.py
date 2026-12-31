@@ -841,3 +841,152 @@ class BillingApiTests(APITestCase):
         )
         self.assertEqual(restored.status_code, 200, restored.data)
         self.assertTrue(next(row["active"] for row in restored.data if row["id"] == mostrador_id))
+
+    def test_periodic_register_multi_day_transfers_movements_and_no_direct_payments(self):
+        self.client.force_authenticate(self.reception)
+        # Create a daily register and a periodic (monthly/treasury) register
+        r_daily = self.client.post(
+            "/api/cash-sessions/registers/", {"name": "Mostrador", "kind": "daily"}, format="json"
+        )
+        self.assertEqual(r_daily.status_code, 200, r_daily.data)
+        daily_reg_id = next(row["id"] for row in r_daily.data if row["name"] == "Mostrador")
+
+        r_monthly = self.client.post(
+            "/api/cash-sessions/registers/",
+            {"name": "Caja del mes", "kind": "periodic"},
+            format="json",
+        )
+        self.assertEqual(r_monthly.status_code, 200, r_monthly.data)
+        monthly_row = next(row for row in r_monthly.data if row["name"] == "Caja del mes")
+        self.assertEqual(monthly_row["kind"], "periodic")
+        monthly_reg_id = monthly_row["id"]
+
+        # Open both sessions
+        monthly_open = self.client.post(
+            "/api/cash-sessions/open/",
+            {"register_id": monthly_reg_id, "opening_amount": "50000.00"},
+            format="json",
+        )
+        self.assertEqual(monthly_open.status_code, 201, monthly_open.data)
+        monthly_session_id = monthly_open.data["id"]
+        self.assertEqual(monthly_open.data["register_kind"], "periodic")
+
+        daily_open = self.client.post(
+            "/api/cash-sessions/open/",
+            {"register_id": daily_reg_id, "opening_amount": "10000.00"},
+            format="json",
+        )
+        self.assertEqual(daily_open.status_code, 201, daily_open.data)
+        daily_session_id = daily_open.data["id"]
+        self.assertEqual(daily_open.data["register_kind"], "daily")
+
+        # Simulate Caja del mes opened 15 days ago: stays operable (is_previous_day is False!)
+        from .models import CashSession
+
+        CashSession.objects.filter(pk=monthly_session_id).update(
+            business_date=date.today() - timedelta(days=15)
+        )
+        refreshed_monthly = self.client.get(f"/api/cash-sessions/{monthly_session_id}/").data
+        self.assertFalse(refreshed_monthly["is_previous_day"])
+
+        # Direct customer payment explicitly targeting periodic register is rejected
+        bad_pay = self.client.post(
+            "/api/payments/",
+            {
+                "owner_id": str(self.owner.id),
+                "amount": "5000.00",
+                "method": "Efectivo",
+                "cash_session_id": monthly_session_id,
+            },
+            format="json",
+        )
+        self.assertEqual(bad_pay.status_code, 400)
+
+        # Direct payment WITHOUT cash_session_id auto-picks the open daily register without ambiguity
+        ok_pay = self.client.post(
+            "/api/payments/",
+            {
+                "owner_id": str(self.owner.id),
+                "amount": "15000.00",
+                "method": "Efectivo",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_pay.status_code, 201, ok_pay.data)
+        self.assertEqual(str(ok_pay.data["cash_session_id"]), daily_session_id)
+
+        # End-of-day transfer from today's daily register into 15-day-old Caja del mes succeeds
+        tr = self.client.post(
+            "/api/cash-sessions/transfer/",
+            {
+                "transfer_id": "11111111-1111-4111-8111-111111111111",
+                "destination": monthly_session_id,
+                "sources": [{"session_id": daily_session_id, "amount": "20000.00"}],
+                "reason": "Recaudación del día",
+            },
+            format="json",
+        )
+        self.assertEqual(tr.status_code, 201, tr.data)
+
+        # Manual expense and withdrawal (pool) on 15-day-old Caja del mes both succeed
+        mov = self.client.post(
+            f"/api/cash-sessions/{monthly_session_id}/movements/",
+            {"kind": "out", "amount": "8000.00", "description": "Pago proveedor balanceado"},
+            format="json",
+        )
+        self.assertEqual(mov.status_code, 201, mov.data)
+        self.assertEqual(mov.data["expected_cash"], "62000.00")  # 50k + 20k - 8k
+
+        pool = self.client.post(
+            f"/api/cash-sessions/{monthly_session_id}/pool/",
+            {"reviewed_cash": "62000.00", "change_left": "42000.00", "reason": "Depósito banco"},
+            format="json",
+        )
+        self.assertEqual(pool.status_code, 201, pool.data)
+        self.assertEqual(pool.data["total"], "20000.00")
+
+        # Close daily register, then open a new daily register taking opening change from Caja del mes
+        self.assertEqual(
+            self.client.post(
+                f"/api/cash-sessions/{daily_session_id}/close/",
+                {"counted_cash": "5000.00", "reviewed_cash": "5000.00"},
+                format="json",
+            ).status_code,
+            200,
+        )
+        reopen_daily = self.client.post(
+            "/api/cash-sessions/open/",
+            {
+                "register_id": daily_reg_id,
+                "source_session_id": monthly_session_id,
+                "opening_amount": "10000.00",
+            },
+            format="json",
+        )
+        self.assertEqual(reopen_daily.status_code, 201, reopen_daily.data)
+        self.assertEqual(reopen_daily.data["expected_cash"], "10000.00")
+
+        # Month-end close on Caja del mes reconciles exact balance (42k - 10k = 32k)
+        closed_monthly = self.client.post(
+            f"/api/cash-sessions/{monthly_session_id}/close/",
+            {"counted_cash": "32000.00", "reviewed_cash": "32000.00", "closing_notes": "Cierre mensual"},
+            format="json",
+        )
+        self.assertEqual(closed_monthly.status_code, 200, closed_monthly.data)
+        self.assertEqual(closed_monthly.data["difference"], "0.00")
+
+        # Admin can change register kind; receptionist cannot
+        self.assertEqual(
+            self.client.post(
+                "/api/cash-sessions/registers/", {"id": monthly_reg_id, "kind": "daily"}, format="json"
+            ).status_code,
+            403,
+        )
+        self.client.force_authenticate(self.admin)
+        changed = self.client.post(
+            "/api/cash-sessions/registers/", {"id": monthly_reg_id, "kind": "daily"}, format="json"
+        )
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertEqual(
+            next(row["kind"] for row in changed.data if row["id"] == monthly_reg_id), "daily"
+        )

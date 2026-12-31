@@ -171,14 +171,23 @@ class Refund(ClinicRecord):
 
 
 class CashRegister(ClinicRecord):
+    class Kind(models.TextChoices):
+        DAILY = "daily", "Diaria"
+        PERIODIC = "periodic", "Periódica"
+
     branch = models.ForeignKey("clinics.Branch", on_delete=models.PROTECT)
     name = models.CharField(max_length=60)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.DAILY)
     active = models.BooleanField(default=True)
 
     class Meta(ClinicRecord.Meta):
         constraints = ClinicRecord.Meta.constraints + [
             models.UniqueConstraint(models.F("branch"), models.functions.Lower("name"),
                                     name="register_clinic_name_key"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["daily", "periodic"]),
+                name="cashregister_kind_valid",
+            ),
         ]
 
 

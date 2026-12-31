@@ -8,6 +8,7 @@ from rest_framework import serializers
 from .models import (
     Allocation,
     CashMovement,
+    CashRegister,
     CashSession,
     InternalDocument,
     OrderLine,
@@ -596,7 +597,7 @@ def compute_cash_session_summary(session, until=None):
     window_end = session.closed_at or until or timezone.now()
     # Legacy and demo payments predate explicit assignments. Only Principal owns that window.
     belongs = Q(cash_session=session)
-    if session.name.casefold() == "principal":
+    if session.name.casefold() == "principal" and session.register.kind == CashRegister.Kind.DAILY:
         belongs |= Q(cash_session__isnull=True)
     payments = list(
         Payment.objects.filter(
@@ -696,6 +697,7 @@ class CashMovementSerializer(serializers.ModelSerializer):
 
 class CashSessionSerializer(serializers.ModelSerializer):
     branch_name = serializers.CharField(source="branch.name", read_only=True)
+    register_kind = serializers.CharField(source="register.kind", read_only=True)
     opened_by_name = serializers.CharField(source="opened_by.full_name", read_only=True)
     closed_by_name = serializers.SerializerMethodField()
     supports_opening_transfer = serializers.SerializerMethodField()
@@ -716,6 +718,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
             "status",
             "is_previous_day",
             "register_id",
+            "register_kind",
             "supports_opening_transfer",
             "opened_at",
             "opened_by_name",
@@ -749,6 +752,8 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
     def get_is_previous_day(self, obj):
         if obj.status != "open":
+            return False
+        if obj.register.kind == CashRegister.Kind.PERIODIC:
             return False
         today = timezone.now().astimezone(ZoneInfo(obj.clinic.timezone)).date()
         return obj.business_date < today
