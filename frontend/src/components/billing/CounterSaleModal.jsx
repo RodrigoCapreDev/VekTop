@@ -208,29 +208,26 @@ export default function CounterSaleModal({
 
   return (
     <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
-      className="m-auto max-h-none w-[min(96vw,1100px)] max-w-none overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
+      className="m-auto max-h-none w-[min(96vw,1140px)] max-w-none overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
       <form onSubmit={handleSubmit} className="flex max-h-[92dvh] flex-col text-sm">
-        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-4 sm:px-6">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
-            <ShoppingBag size={20}/>
+        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3 sm:px-5">
+          <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <ShoppingBag size={18}/>
           </div>
           <div className="min-w-0 flex-1">
-            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight sm:text-xl">
+            <h1 id={idPrefix + "-title"} className="text-base font-semibold tracking-tight sm:text-lg">
               Nueva venta de mostrador
             </h1>
-            <p className="text-xs text-slate-600">
-              Vendé rápido a Consumidor final sin registrar cliente, o asociá la compra a un cliente existente.
-            </p>
           </div>
-          <button type="button" aria-label="Cerrar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-            onClick={() => ref.current.close()}><X size={19}/></button>
+          <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            onClick={() => ref.current.close()}><X size={18}/></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/50 px-4 py-5 sm:px-6">
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start">
-            {/* COLUMNA IZQUIERDA: CLIENTE + ÍTEMS + DESCUENTOS + MEDIOS DE PAGO */}
-            <div className="min-w-0 space-y-4">
-              <div className="space-y-3 rounded-xl border bg-white p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/50 px-4 py-3.5 sm:px-5">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
+            {/* COLUMNA IZQUIERDA: CLIENTE + ÍTEMS + MEDIOS DE PAGO */}
+            <div className="min-w-0 space-y-3">
+              <div className="rounded-xl border bg-white px-3.5 py-2.5">
                 {lockedClient ? (
                   <div className="text-xs text-slate-700">
                     <span className="font-medium text-slate-500">Cliente:</span>{" "}
@@ -239,96 +236,87 @@ export default function CounterSaleModal({
                     {lockedClient.document && <span className="text-slate-500"> · DNI {lockedClient.document}</span>}
                   </div>
                 ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">Cliente</span>
-                      <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
-                        <button
-                          type="button"
-                          aria-pressed={isAnonymous}
-                          onClick={() => { setClientMode("anonymous"); setOwnerId(""); setError("") }}
-                          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
-                          <UserRoundX size={13}/>Consumidor final (sin cliente)
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={!isAnonymous}
-                          onClick={() => { setClientMode("registered"); setError("") }}
-                          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
-                          <User size={13}/>Asociar a cliente
-                        </button>
-                      </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex shrink-0 rounded-lg bg-slate-100 p-0.5">
+                      <button
+                        type="button"
+                        aria-pressed={isAnonymous}
+                        onClick={() => { setClientMode("anonymous"); setOwnerId(""); setError("") }}
+                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                        <UserRoundX size={13}/>Consumidor final
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={!isAnonymous}
+                        onClick={() => { setClientMode("registered"); setError("") }}
+                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                        <User size={13}/>Asociar cliente
+                      </button>
                     </div>
-
-                    {isAnonymous ? (
-                      <div className="grid gap-2 sm:grid-cols-[1fr_240px] sm:items-center">
-                        <p className="text-xs text-slate-600">
-                          Venta rápida de mostrador como <strong>Consumidor final</strong>, sin crear ficha en Clientes.
-                        </p>
+                    <div className="min-w-52 flex-1">
+                      {isAnonymous ? (
                         <input
                           aria-label="Nombre para comprobante (opcional)"
-                          className="field py-1.5 text-xs"
+                          className="field min-h-9! h-9 py-1 text-xs"
                           value={recipientName}
                           onChange={e => setRecipientName(e.target.value)}
-                          placeholder="Nombre en comprobante (opcional)"
+                          placeholder="Nombre en comprobante (opcional, ej. Consumidor final)"
                         />
-                      </div>
-                    ) : (
-                      <SearchPicker
-                        id={idPrefix + "-client"}
-                        label="Cliente"
-                        placeholder="Buscar cliente por nombre, teléfono o DNI…"
-                        options={clientOptions}
-                        value={ownerId}
-                        onChange={id => { setOwnerId(id); setError("") }}
-                      />
-                    )}
-                  </>
+                      ) : (
+                        <SearchPicker
+                          id={idPrefix + "-client"}
+                          label="Cliente"
+                          placeholder="Buscar cliente por nombre, teléfono o DNI…"
+                          options={clientOptions}
+                          value={ownerId}
+                          onChange={id => { setOwnerId(id); setError("") }}
+                        />
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
 
               {/* Ítems y descuentos (planilla de venta tipo tabla) */}
-              <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
+              <section className="space-y-3 rounded-xl border bg-white p-3.5 sm:p-4">
                 {!regularItems.length && (
-                  <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
                     Todavía no hay ítems en el catálogo. Cargá productos o servicios primero en Catálogo.
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span className="font-semibold text-slate-900">Productos / servicios</span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
                       {lines.length + resolvedDiscounts.length}
                     </span>
                   </div>
-                  <span className="text-xs text-slate-500">
-                    Buscá un ítem para sumarlo a la planilla
-                  </span>
+                  {!!regularItems.length && (
+                    <div className="min-w-60 flex-1">
+                      <SearchPicker
+                        id={idPrefix + "-add-item"}
+                        label="Agregar producto o servicio"
+                        placeholder="Buscar producto o servicio por nombre o código para agregar…"
+                        options={catalogOptions}
+                        value=""
+                        onChange={addItemFromPicker}
+                      />
+                    </div>
+                  )}
                 </div>
-
-                {!!regularItems.length && (
-                  <SearchPicker
-                    id={idPrefix + "-add-item"}
-                    label="Agregar producto o servicio"
-                    placeholder="Buscar producto o servicio por nombre o código para agregar…"
-                    options={catalogOptions}
-                    value=""
-                    onChange={addItemFromPicker}
-                  />
-                )}
 
                 <div tabIndex={0} role="region" aria-label="Planilla de productos y servicios"
                   className="overflow-x-auto rounded-xl border">
                   <table className="w-full min-w-[520px] border-collapse text-left text-xs">
                     <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                       <tr className="border-b">
-                        <th scope="col" className="px-3 py-2.5">Ítem</th>
-                        <th scope="col" className="px-3 py-2.5">Tipo</th>
-                        <th scope="col" className="px-3 py-2.5 text-right">Cant.</th>
-                        <th scope="col" className="px-3 py-2.5 text-right">P. unit.</th>
-                        <th scope="col" className="px-3 py-2.5 text-right">Subtotal</th>
-                        <th scope="col" className="px-2 py-2.5 text-right"><span className="sr-only">Quitar</span></th>
+                        <th scope="col" className="px-3 py-2">Ítem</th>
+                        <th scope="col" className="px-3 py-2">Tipo</th>
+                        <th scope="col" className="px-3 py-2 text-right">Cant.</th>
+                        <th scope="col" className="px-3 py-2 text-right">P. unit.</th>
+                        <th scope="col" className="px-3 py-2 text-right">Subtotal</th>
+                        <th scope="col" className="px-2 py-2 text-right"><span className="sr-only">Quitar</span></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -337,16 +325,16 @@ export default function CounterSaleModal({
                         const [kLabel, kBadge] = itemKindLabels[line.kind] || [line.kind || "Ítem", "bg-slate-100 text-slate-700"]
                         return (
                           <tr key={line.key || idx} className="hover:bg-slate-50/50">
-                            <th scope="row" className="px-3 py-2 font-normal">
+                            <th scope="row" className="px-3 py-1.5 font-normal">
                               <p className="font-medium text-slate-900">{line.description}</p>
                               {line.code && <p className="font-mono text-[11px] text-slate-500">{line.code}</p>}
                             </th>
-                            <td className="whitespace-nowrap px-3 py-2">
+                            <td className="whitespace-nowrap px-3 py-1.5">
                               <span className={"inline-block rounded-full px-2 py-0.5 text-[11px] font-medium " + kBadge}>
                                 {kLabel}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right">
+                            <td className="whitespace-nowrap px-3 py-1.5 text-right">
                               <input
                                 aria-label={"Cantidad de " + line.description}
                                 required
@@ -358,7 +346,7 @@ export default function CounterSaleModal({
                                 onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, quantity: e.target.value } : r))}
                               />
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right">
+                            <td className="whitespace-nowrap px-3 py-1.5 text-right">
                               <input
                                 aria-label={"Precio unitario de " + line.description}
                                 required
@@ -370,10 +358,10 @@ export default function CounterSaleModal({
                                 onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, unit_price: e.target.value } : r))}
                               />
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
+                            <td className="whitespace-nowrap px-3 py-1.5 text-right font-semibold tabular-nums text-slate-900">
                               {ars(sub)}
                             </td>
-                            <td className="px-2 py-2 text-right">
+                            <td className="px-2 py-1.5 text-right">
                               <button type="button" aria-label={"Quitar " + line.description}
                                 onClick={() => setLines(rows => rows.filter((_, i) => i !== idx))}
                                 className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700">
@@ -386,7 +374,7 @@ export default function CounterSaleModal({
 
                       {resolvedDiscounts.map(d => (
                         <tr key={d.key} className="bg-emerald-50/50">
-                          <th scope="row" className="px-3 py-2 font-normal">
+                          <th scope="row" className="px-3 py-1.5 font-normal">
                             <p className="flex items-center gap-1.5 font-medium text-emerald-950">
                               <Tag size={12} className="shrink-0 text-emerald-700"/>
                               {d.description}
@@ -397,13 +385,13 @@ export default function CounterSaleModal({
                               </p>
                             )}
                           </th>
-                          <td className="whitespace-nowrap px-3 py-2">
+                          <td className="whitespace-nowrap px-3 py-1.5">
                             <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
                               Descuento
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-emerald-900">1</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-right">
+                          <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums text-emerald-900">1</td>
+                          <td className="whitespace-nowrap px-3 py-1.5 text-right">
                             <input
                               aria-label={"Importe de " + d.description}
                               type="number"
@@ -416,10 +404,10 @@ export default function CounterSaleModal({
                               ))}
                             />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-900">
+                          <td className="whitespace-nowrap px-3 py-1.5 text-right font-semibold tabular-nums text-emerald-900">
                             −{ars(d.computed)}
                           </td>
-                          <td className="px-2 py-2 text-right">
+                          <td className="px-2 py-1.5 text-right">
                             <button type="button" aria-label={"Quitar " + d.description}
                               onClick={() => setDiscounts(curr => curr.filter(row => row.key !== d.key))}
                               className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700">
@@ -431,7 +419,7 @@ export default function CounterSaleModal({
 
                       {!lines.length && !resolvedDiscounts.length && (
                         <tr>
-                          <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                          <td colSpan={6} className="px-4 py-5 text-center text-slate-500">
                             Todavía no agregaste productos ni servicios. Buscalos arriba para armar la venta.
                           </td>
                         </tr>
@@ -442,14 +430,14 @@ export default function CounterSaleModal({
 
                 {/* Descuentos */}
                 {!!discountItems.length && (
-                  <div className="flex flex-wrap items-center gap-2 border-t pt-3.5">
+                  <div className="flex flex-wrap items-center gap-2 border-t pt-2.5">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
                       <Percent size={13}/>Descuentos
                     </span>
                     <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
                       <select
                         aria-label="Elegir descuento del catálogo"
-                        className="field w-full sm:w-64 text-xs"
+                        className="field min-h-9! h-9 w-full sm:w-64 text-xs"
                         value={selectedDiscountId}
                         onChange={e => setSelectedDiscountId(e.target.value)}>
                         <option value="">Elegir descuento…</option>
@@ -463,7 +451,7 @@ export default function CounterSaleModal({
                         })}
                       </select>
                       <button type="button" disabled={!selectedDiscountId || !lines.length} onClick={addDiscountRow}
-                        className="secondary shrink-0 border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
+                        className="secondary min-h-9! h-9 shrink-0 border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
                         <Tag size={12}/>Aplicar
                       </button>
                     </div>
@@ -472,10 +460,10 @@ export default function CounterSaleModal({
               </section>
 
               {/* Medios de pago abajo */}
-              <section className="space-y-3 rounded-xl border bg-white p-4 sm:p-5">
+              <section className="space-y-2.5 rounded-xl border bg-white p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                    <Wallet size={17} className="text-teal-700"/>Medios de pago
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                    <Wallet size={16} className="text-teal-700"/>Medios de pago
                   </h2>
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
                     <input type="checkbox" checked={collectNow} onChange={e => setCollectNow(e.target.checked)}/>
@@ -492,7 +480,7 @@ export default function CounterSaleModal({
                     disabled={busy}
                   />
                 ) : (
-                  <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                  <p className="rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600">
                     Quedará guardada en <strong>Comandas</strong> abiertas para seguir cargando ítems y facturar después.
                   </p>
                 )}
@@ -500,9 +488,9 @@ export default function CounterSaleModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN Y CONFIRMACIÓN */}
-            <aside className="space-y-4 rounded-xl border bg-white p-4 sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-3.5 rounded-xl border bg-white p-4 lg:sticky lg:top-0">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-slate-900">
                   Resumen de la {collectNow ? "venta" : "comanda"}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600">
@@ -524,12 +512,12 @@ export default function CounterSaleModal({
                     <dd className="font-semibold tabular-nums">−{ars(discountTotal)}</dd>
                   </div>
                 )}
-                <div className="flex items-baseline justify-between border-t pt-2.5">
+                <div className="flex items-baseline justify-between border-t pt-2">
                   <dt className="font-semibold text-slate-900">Total</dt>
                   <dd className="text-2xl font-bold tabular-nums text-slate-950">{ars(total)}</dd>
                 </div>
                 {collectNow && (
-                  <div className="flex items-center justify-between rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-950">
+                  <div className="flex items-center justify-between rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-950">
                     <dt className="font-semibold">A cobrar ({plannedPayments.length} {plannedPayments.length === 1 ? "medio" : "medios"})</dt>
                     <dd className="font-bold tabular-nums">{ars(plannedTotal)}</dd>
                   </div>
@@ -544,29 +532,36 @@ export default function CounterSaleModal({
                 </label>
               )}
 
-              <button
-                type="submit"
-                disabled={busy || !regularItems.length || (!isAnonymous && !ownerId) || total <= 0 || (collectNow && overpaid)}
-                className="primary w-full justify-center py-2.5 text-sm font-semibold disabled:opacity-50">
-                <Check size={16}/>
-                {busy
-                  ? "Guardando…"
-                  : collectNow
-                    ? plannedPayments.length
-                      ? `Facturar y cobrar ${ars(plannedTotal)}`
-                      : "Facturar (saldo pendiente)"
-                    : "Guardar como comanda abierta"}
-              </button>
+              {error && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                  {error}
+                </p>
+              )}
+
+              <div className="space-y-2 pt-0.5">
+                <button
+                  type="submit"
+                  disabled={busy || !regularItems.length || (!isAnonymous && !ownerId) || total <= 0 || (collectNow && overpaid)}
+                  className="primary w-full justify-center py-2.5 text-sm font-semibold disabled:opacity-50">
+                  <Check size={16}/>
+                  {busy
+                    ? "Guardando…"
+                    : collectNow
+                      ? plannedPayments.length
+                        ? `Facturar y cobrar ${ars(plannedTotal)}`
+                        : "Facturar (saldo pendiente)"
+                      : "Guardar como comanda abierta"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary w-full justify-center text-xs"
+                  onClick={() => ref.current.close()}>
+                  Cancelar
+                </button>
+              </div>
             </aside>
           </div>
         </div>
-
-        <footer className="shrink-0 space-y-2 border-t bg-white px-4 py-3 sm:px-6">
-          {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
-          </div>
-        </footer>
       </form>
     </dialog>
   )
