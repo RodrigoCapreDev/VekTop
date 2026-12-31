@@ -212,11 +212,11 @@ export default function CounterSaleModal({
             onClick={() => ref.current.close()}><X size={19}/></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/50 px-4 py-5 sm:px-6">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + ÍTEMS + DESCUENTOS + MEDIOS DE PAGO */}
-            <div className="min-w-0 divide-y">
-              <div className="space-y-3 pb-5">
+            <div className="min-w-0 space-y-4">
+              <div className="space-y-3 rounded-xl border bg-white p-4">
                 {lockedClient ? (
                   <div className="text-xs text-slate-700">
                     <span className="font-medium text-slate-500">Cliente:</span>{" "}
@@ -274,7 +274,7 @@ export default function CounterSaleModal({
               </div>
 
               {/* Ítems y descuentos */}
-              <section className="space-y-4 py-5">
+              <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
                 {!regularItems.length && (
                   <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
                     Todavía no hay ítems en el catálogo. Cargá productos o servicios primero en Catálogo.
@@ -338,7 +338,7 @@ export default function CounterSaleModal({
 
                 {/* Descuentos */}
                 {!!discountItems.length && (
-                  <div className="space-y-2.5 pt-2">
+                  <div className="space-y-2.5 border-t pt-3.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
                         <Percent size={13}/>Descuentos
@@ -402,7 +402,7 @@ export default function CounterSaleModal({
               </section>
 
               {/* Medios de pago abajo */}
-              <section className="space-y-3 pt-5">
+              <section className="space-y-3 rounded-xl border bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
                     <Wallet size={17} className="text-teal-700"/>Medios de pago
@@ -430,7 +430,7 @@ export default function CounterSaleModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN Y CONFIRMACIÓN */}
-            <aside className="space-y-4 rounded-xl bg-slate-50/80 p-4 sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-4 rounded-xl border bg-white p-4 sm:p-5 lg:sticky lg:top-0">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   Resumen de la {collectNow ? "venta" : "comanda"}

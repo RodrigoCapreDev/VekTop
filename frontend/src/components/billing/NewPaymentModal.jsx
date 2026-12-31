@@ -179,12 +179,12 @@ export default function NewPaymentModal({
             onClick={() => ref.current.close()}><X size={19}/></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/50 px-4 py-5 sm:px-6">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + OPERACIÓN + MEDIOS DE PAGO */}
-            <div className="min-w-0 divide-y">
+            <div className="min-w-0 space-y-4">
               {/* Cliente / Consumidor final */}
-              <section className="space-y-4 pb-5">
+              <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">¿A quién le cobrás?</span>
                   <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
@@ -309,7 +309,7 @@ export default function NewPaymentModal({
               </section>
 
               {/* Medios de pago múltiples */}
-              <section className="space-y-3 pt-5">
+              <section className="space-y-3 rounded-xl border bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
                     <Wallet size={17} className="text-teal-700"/>Medios de pago
@@ -331,7 +331,7 @@ export default function NewPaymentModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN */}
-            <aside className="space-y-4 rounded-xl bg-slate-50/80 p-4 sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-4 rounded-xl border bg-white p-4 sm:p-5 lg:sticky lg:top-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-slate-900">Resumen del cobro</h2>
                 {selectedOrder && onOpenOrder && (
