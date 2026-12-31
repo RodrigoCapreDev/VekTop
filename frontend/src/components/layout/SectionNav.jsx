@@ -1,18 +1,23 @@
 import React from "react"
 import { Link } from "react-router-dom"
 import {
-  Activity, Ban, Building2, CalendarCheck, CalendarClock,
+  Activity, Ban, CheckCircle2, Clock3, LayoutList, Building2, CalendarCheck, CalendarClock,
   CalendarDays, Landmark, Monitor, Package, PawPrint, Receipt, ShoppingBag,
   Stethoscope, User, Users, Wallet,
 } from "lucide-react"
+
+export function consultationView(params) {
+  const view = params.get("vista")
+  return ["espera", "atencion", "finalizadas"].includes(view) ? view : "resumen"
+}
 
 export function resolveSection(pathname, search, { mine, isAdmin }) {
   const params = new URLSearchParams(search)
 
   if (pathname.startsWith("/pacientes") || pathname.startsWith("/clientes")) {
     return {
-      key: "atencion",
-      title: "Atención",
+      key: "pacientes",
+      title: "Pacientes y clientes",
       items: [
         { to: "/pacientes", icon: PawPrint, label: "Pacientes", active: pathname.startsWith("/pacientes") },
         { to: "/clientes", icon: Users, label: "Clientes", active: pathname.startsWith("/clientes") },
@@ -23,7 +28,6 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   if (
     pathname.startsWith("/turnos") ||
     pathname.startsWith("/mis-turnos") ||
-    pathname.startsWith("/consultas") ||
     pathname.startsWith("/quirofano") ||
     pathname.startsWith("/horarios")
   ) {
@@ -33,16 +37,28 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
       items: mine
         ? [
             { to: "/mis-turnos", icon: CalendarCheck, label: "Mis turnos", active: pathname.startsWith("/mis-turnos") },
-            { to: "/consultas", icon: Stethoscope, label: "Consultas", active: pathname.startsWith("/consultas") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
           ]
         : [
             { to: "/turnos", icon: CalendarDays, label: "Agenda", active: pathname.startsWith("/turnos") },
-            { to: "/consultas", icon: Stethoscope, label: "Consultas", active: pathname.startsWith("/consultas") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
             { to: "/horarios", icon: CalendarClock, label: "Horarios y consultorios", active: pathname.startsWith("/horarios") },
-            { to: "/tv", icon: Monitor, label: "Sala de espera", active: false },
+            { to: "/tv", icon: Monitor, label: "Pantalla de espera", active: false },
           ],
+    }
+  }
+
+  if (pathname.startsWith("/consultas")) {
+    const view = pathname.startsWith("/consultas/") ? "atencion" : consultationView(params)
+    return {
+      key: "consultas",
+      title: "Consultas",
+      items: [
+        { to: "/consultas", icon: LayoutList, label: "Resumen", active: view === "resumen" },
+        { to: "/consultas?vista=espera", icon: Clock3, label: "Sala de espera", active: view === "espera" },
+        { to: "/consultas?vista=atencion", icon: Stethoscope, label: "En atención", active: view === "atencion" },
+        { to: "/consultas?vista=finalizadas", icon: CheckCircle2, label: "Finalizadas", active: view === "finalizadas" },
+      ],
     }
   }
 
@@ -90,8 +106,9 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
 
 export default function SectionNav({ section, mine, onNavigate }) {
   const sections = [
-    { key: "atencion", to: "/pacientes", icon: Stethoscope, label: "Atención" },
+    { key: "pacientes", to: "/pacientes", icon: PawPrint, label: "Pacientes y clientes" },
     { key: "turnos", to: mine ? "/mis-turnos" : "/turnos", icon: CalendarDays, label: "Turnos" },
+    { key: "consultas", to: "/consultas", icon: Stethoscope, label: "Consultas" },
     ...(!mine ? [{ key: "facturacion", to: "/caja?vista=caja", icon: Receipt, label: "Facturación" }] : []),
   ]
 
@@ -101,9 +118,9 @@ export default function SectionNav({ section, mine, onNavigate }) {
       {sections.map(({ key, to, icon: Icon, label }) => (
         <Link key={key} to={to} aria-current={section?.key === key ? "page" : undefined}
           onClick={event => onNavigate(event, section?.key === key)}
-          className="inline-flex items-center gap-2 border-b-2 border-transparent px-2 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 lg:px-3">
-          <Icon size={17} className="hidden sm:block"/>
-          {label}
+          className="inline-flex items-center gap-2 border-b-2 border-transparent px-2 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 xl:px-3">
+          <Icon size={17} className="hidden sm:block lg:hidden xl:block"/>
+          <span className="max-sm:max-w-20">{label}</span>
         </Link>
       ))}
     </nav>

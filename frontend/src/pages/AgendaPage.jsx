@@ -193,7 +193,7 @@ export default function AgendaPage({
             <Clock3 size={16} className="text-sky-700"/>
             <span>En espera ahora ({waitingConsults.length})</span>
           </div>
-          <Link to="/consultas" className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline">
+          <Link to="/consultas?vista=espera" className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline">
             Abrir cola completa en Consultas <ArrowRight size={13}/>
           </Link>
         </div>
