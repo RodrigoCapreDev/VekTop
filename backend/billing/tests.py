@@ -990,3 +990,96 @@ class BillingApiTests(APITestCase):
         self.assertEqual(
             next(row["kind"] for row in changed.data if row["id"] == monthly_reg_id), "daily"
         )
+
+    def test_cash_movements_non_cash_method_category_and_reference(self):
+        self.client.force_authenticate(self.reception)
+        opened = self.client.post(
+            "/api/cash-sessions/open/", {"opening_amount": "10000.00"}, format="json"
+        )
+        self.assertEqual(opened.status_code, 201, opened.data)
+        session_id = opened.data["id"]
+
+        # Payment by Transferencia ($20.000)
+        self.assertEqual(
+            self.client.post(
+                "/api/payments/",
+                {
+                    "owner_id": str(self.owner.id),
+                    "amount": "20000.00",
+                    "method": "Transferencia",
+                    "cash_session_id": session_id,
+                },
+                format="json",
+            ).status_code,
+            201,
+        )
+
+        # Expense paid by Transferencia ($8.000) with category & reference: does NOT affect physical cash!
+        trf_out = self.client.post(
+            f"/api/cash-sessions/{session_id}/movements/",
+            {
+                "kind": "out",
+                "method": "Transferencia",
+                "category": "Proveedores / Mercadería",
+                "reference": "FC A 0001-00452",
+                "amount": "8000.00",
+                "description": "Pago distribuidora balanceado",
+            },
+            format="json",
+        )
+        self.assertEqual(trf_out.status_code, 201, trf_out.data)
+        self.assertEqual(trf_out.data["expected_cash"], "10000.00")
+        self.assertEqual(trf_out.data["expected_non_cash"], "12000.00")
+        self.assertEqual(trf_out.data["expected_total"], "22000.00")
+        self.assertEqual(trf_out.data["summary"]["non_cash_out"], "8000.00")
+        self.assertEqual(trf_out.data["summary"]["net_collected"], "20000.00")
+        trf_bucket = next(m for m in trf_out.data["summary"]["by_method"] if m["method"] == "Transferencia")
+        self.assertEqual(trf_bucket["net"], "12000.00")
+        self.assertEqual(trf_bucket["movements_out"], "8000.00")
+        self.assertEqual(trf_out.data["movements"][0]["method"], "Transferencia")
+        self.assertEqual(trf_out.data["movements"][0]["category"], "Proveedores / Mercadería")
+        self.assertEqual(trf_out.data["movements"][0]["reference"], "FC A 0001-00452")
+
+        # Inflow by Mercado Pago ($5.000) -> adds to non_cash_in without changing physical cash
+        mp_in = self.client.post(
+            f"/api/cash-sessions/{session_id}/movements/",
+            {
+                "kind": "in",
+                "method": "Mercado Pago",
+                "category": "Reintegro",
+                "reference": "Op. 99412",
+                "amount": "5000.00",
+                "description": "Reintegro proveedor",
+            },
+            format="json",
+        )
+        self.assertEqual(mp_in.status_code, 201, mp_in.data)
+        self.assertEqual(mp_in.data["expected_cash"], "10000.00")
+        self.assertEqual(mp_in.data["expected_non_cash"], "17000.00")
+        self.assertEqual(mp_in.data["summary"]["non_cash_in"], "5000.00")
+
+        # Cash expense ($3.000) -> reduces physical expected_cash to $7.000
+        cash_out = self.client.post(
+            f"/api/cash-sessions/{session_id}/movements/",
+            {
+                "kind": "out",
+                "method": "Efectivo",
+                "category": "Limpieza / Mantenimiento",
+                "amount": "3000.00",
+                "description": "Artículos de limpieza",
+            },
+            format="json",
+        )
+        self.assertEqual(cash_out.status_code, 201, cash_out.data)
+        self.assertEqual(cash_out.data["expected_cash"], "7000.00")
+        self.assertEqual(cash_out.data["expected_non_cash"], "17000.00")
+
+        # Close reconciles physical drawer at $7.000 with 0 difference
+        closed = self.client.post(
+            f"/api/cash-sessions/{session_id}/close/",
+            {"counted_cash": "7000.00", "reviewed_cash": "7000.00"},
+            format="json",
+        )
+        self.assertEqual(closed.status_code, 200, closed.data)
+        self.assertEqual(closed.data["difference"], "0.00")
+        self.assertEqual(closed.data["expected_non_cash"], "17000.00")

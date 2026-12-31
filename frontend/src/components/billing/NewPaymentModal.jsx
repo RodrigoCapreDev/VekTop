@@ -163,28 +163,25 @@ export default function NewPaymentModal({
       onClose={close}
       className="m-auto max-h-none w-[min(96vw,1000px)] max-w-none overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
       <form onSubmit={handleSubmit} className="flex max-h-[92dvh] flex-col text-sm">
-        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-4 sm:px-6">
-          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
-            <Wallet size={21}/>
+        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3 sm:px-5">
+          <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <Wallet size={18}/>
           </div>
           <div className="min-w-0 flex-1">
-            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight sm:text-xl">
+            <h1 id={idPrefix + "-title"} className="text-base font-semibold tracking-tight sm:text-lg">
               Registrar cobro
             </h1>
-            <p className="text-xs text-slate-600">
-              Buscá un cliente para cobrar una venta pendiente o adelanto, o registrá un cobro directo a Consumidor final.
-            </p>
           </div>
-          <button type="button" aria-label="Cerrar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-            onClick={() => ref.current.close()}><X size={19}/></button>
+          <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            onClick={() => ref.current.close()}><X size={18}/></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/40 px-4 py-5 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/50 px-4 py-3.5 sm:px-5">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + OPERACIÓN + MEDIOS DE PAGO */}
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0 space-y-3">
               {/* Cliente / Consumidor final */}
-              <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-3 rounded-xl border bg-white p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">¿A quién le cobrás?</span>
                   <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
@@ -215,7 +212,7 @@ export default function NewPaymentModal({
                     onChange={handleClientChange}
                   />
                 ) : (
-                  <p className="rounded-xl border bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                  <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
                     Cobro de mostrador como <strong>Consumidor final</strong> sin ficha de cliente.
                   </p>
                 )}
@@ -302,20 +299,20 @@ export default function NewPaymentModal({
                     </div>
                   </fieldset>
                 ) : (
-                  <p className="rounded-xl border border-dashed bg-slate-50/70 px-4 py-3 text-xs text-slate-600">
+                  <p className="text-xs text-slate-500">
                     Buscá un cliente arriba para ver si tiene comandas o ventas con saldo pendiente, o cambiá a <strong>Consumidor final</strong> para un cobro rápido de mostrador.
                   </p>
                 )}
               </section>
 
               {/* Medios de pago múltiples */}
-              <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-2.5 rounded-xl border bg-white p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                    <Wallet size={17} className="text-teal-700"/>Medios de pago
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                    <Wallet size={16} className="text-teal-700"/>Medios de pago
                   </h2>
-                  <span className="text-xs text-slate-600">
-                    Podés combinar efectivo, transferencia, débito, crédito o Mercado Pago
+                  <span className="text-xs text-slate-500">
+                    Podés combinar varios medios
                   </span>
                 </div>
 
@@ -331,7 +328,7 @@ export default function NewPaymentModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN */}
-            <aside className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-3.5 rounded-xl border bg-white p-4 lg:sticky lg:top-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-slate-900">Resumen del cobro</h2>
                 {selectedOrder && onOpenOrder && (
@@ -348,7 +345,7 @@ export default function NewPaymentModal({
               </div>
 
               {!readyToPickOrder ? (
-                <p className="rounded-xl border border-dashed bg-slate-50 p-4 text-xs text-slate-600">
+                <p className="text-xs text-slate-500">
                   Seleccioná un cliente o elegí <strong>Consumidor final</strong> para ver el resumen del cobro.
                 </p>
               ) : selectedOrder ? (
@@ -459,27 +456,34 @@ export default function NewPaymentModal({
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={busy || !readyToPickOrder || !plannedPayments.length || overpaid}
-                className="primary w-full justify-center py-2.5 text-sm font-semibold disabled:opacity-50">
-                <Check size={16}/>
-                {busy
-                  ? "Registrando…"
-                  : isClosingOpenComanda
-                    ? `Facturar y cobrar ${ars(plannedTotal)}`
-                    : `Registrar cobro (${ars(plannedTotal)})`}
-              </button>
+              {error && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                  {error}
+                </p>
+              )}
+
+              <div className="space-y-2 pt-0.5">
+                <button
+                  type="submit"
+                  disabled={busy || !readyToPickOrder || !plannedPayments.length || overpaid}
+                  className="primary w-full justify-center py-2.5 text-sm font-semibold disabled:opacity-50">
+                  <Check size={16}/>
+                  {busy
+                    ? "Registrando…"
+                    : isClosingOpenComanda
+                      ? `Facturar y cobrar ${ars(plannedTotal)}`
+                      : `Registrar cobro (${ars(plannedTotal)})`}
+                </button>
+                <button
+                  type="button"
+                  className="secondary w-full justify-center text-xs"
+                  onClick={() => ref.current.close()}>
+                  Cancelar
+                </button>
+              </div>
             </aside>
           </div>
         </div>
-
-        <footer className="shrink-0 space-y-2 border-t bg-white px-4 py-3 sm:px-6">
-          {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
-          <div className="flex justify-end">
-            <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
-          </div>
-        </footer>
       </form>
     </dialog>
   )

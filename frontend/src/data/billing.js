@@ -118,3 +118,31 @@ export const paymentMethods = [
   "Crédito",
   "Mercado Pago",
 ]
+
+export const movementMethods = [
+  "Efectivo",
+  "Transferencia",
+  "Mercado Pago",
+  "Débito",
+  "Crédito",
+  "Cheque",
+  "Otro",
+]
+
+export const movementCategories = {
+  out: [
+    "Proveedores / Mercadería",
+    "Insumos médicos",
+    "Servicios / Alquiler",
+    "Limpieza / Mantenimiento",
+    "Sueldos / Honorarios",
+    "Impuestos / Comisiones",
+    "Otro gasto",
+  ],
+  in: [
+    "Refuerzo / Cambio",
+    "Aporte / Capital",
+    "Reintegro",
+    "Otro ingreso",
+  ],
+}

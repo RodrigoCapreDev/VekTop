@@ -629,6 +629,8 @@ def compute_cash_session_summary(session, until=None):
                 "payments": Decimal("0.00"),
                 "deposits": Decimal("0.00"),
                 "refunds": Decimal("0.00"),
+                "movements_in": Decimal("0.00"),
+                "movements_out": Decimal("0.00"),
                 "count": 0,
             }
         return methods[key]
@@ -645,15 +647,37 @@ def compute_cash_session_summary(session, until=None):
         row = bucket(ref.payment.method)
         row["refunds"] += ref.amount
 
+    cash_in = Decimal("0.00")
+    cash_out = Decimal("0.00")
+    non_cash_in = Decimal("0.00")
+    non_cash_out = Decimal("0.00")
+    for mov in movements:
+        mov_method = (mov.method or "Efectivo").strip() or "Efectivo"
+        if mov_method.lower() == "efectivo":
+            if mov.kind == "in":
+                cash_in += mov.amount
+            else:
+                cash_out += mov.amount
+        else:
+            row = bucket(mov_method)
+            if mov.kind == "in":
+                non_cash_in += mov.amount
+                row["movements_in"] += mov.amount
+            else:
+                non_cash_out += mov.amount
+                row["movements_out"] += mov.amount
+            row["count"] += 1
+
     by_method = []
     cash_payments_net = Decimal("0.00")
-    non_cash_net = Decimal("0.00")
+    non_cash_payments_net = Decimal("0.00")
     for row in sorted(methods.values(), key=lambda r: (not r["is_cash"], r["method"].lower())):
-        net = round_money(row["payments"] + row["deposits"] - row["refunds"])
+        payments_net = round_money(row["payments"] + row["deposits"] - row["refunds"])
+        net = round_money(payments_net + row["movements_in"] - row["movements_out"])
         if row["is_cash"]:
-            cash_payments_net += net
+            cash_payments_net += payments_net
         else:
-            non_cash_net += net
+            non_cash_payments_net += payments_net
         by_method.append(
             {
                 "method": row["method"],
@@ -661,17 +685,21 @@ def compute_cash_session_summary(session, until=None):
                 "payments": f"{round_money(row['payments']):.2f}",
                 "deposits": f"{round_money(row['deposits']):.2f}",
                 "refunds": f"{round_money(row['refunds']):.2f}",
+                "movements_in": f"{round_money(row['movements_in']):.2f}",
+                "movements_out": f"{round_money(row['movements_out']):.2f}",
                 "net": f"{net:.2f}",
                 "count": row["count"],
             }
         )
 
-    cash_in = round_money(sum((m.amount for m in movements if m.kind == "in"), Decimal("0.00")))
-    cash_out = round_money(sum((m.amount for m in movements if m.kind == "out"), Decimal("0.00")))
+    cash_in = round_money(cash_in)
+    cash_out = round_money(cash_out)
+    non_cash_in = round_money(non_cash_in)
+    non_cash_out = round_money(non_cash_out)
     expected_cash = round_money(session.opening_amount + cash_payments_net + cash_in - cash_out)
-    expected_non_cash = round_money(non_cash_net)
+    expected_non_cash = round_money(non_cash_payments_net + non_cash_in - non_cash_out)
     expected_total = round_money(expected_cash + expected_non_cash)
-    net_collected = round_money(cash_payments_net + expected_non_cash)
+    net_collected = round_money(cash_payments_net + non_cash_payments_net)
 
     return {
         "by_method": by_method,
@@ -680,6 +708,8 @@ def compute_cash_session_summary(session, until=None):
         "cash_payments_net": f"{round_money(cash_payments_net):.2f}",
         "cash_in": f"{cash_in:.2f}",
         "cash_out": f"{cash_out:.2f}",
+        "non_cash_in": f"{non_cash_in:.2f}",
+        "non_cash_out": f"{non_cash_out:.2f}",
         "net_collected": f"{net_collected:.2f}",
         "expected_cash": f"{expected_cash:.2f}",
         "expected_non_cash": f"{expected_non_cash:.2f}",
@@ -692,7 +722,19 @@ class CashMovementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CashMovement
-        fields = ["id", "transfer_id", "change_left", "kind", "amount", "description", "occurred_at", "recorded_by_name"]
+        fields = [
+            "id",
+            "transfer_id",
+            "change_left",
+            "kind",
+            "method",
+            "category",
+            "reference",
+            "amount",
+            "description",
+            "occurred_at",
+            "recorded_by_name",
+        ]
 
 
 class CashSessionSerializer(serializers.ModelSerializer):
@@ -796,8 +838,23 @@ class CashSessionOpenSerializer(serializers.Serializer):
 
 class CashMovementInputSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=[("in", "Ingreso"), ("out", "Egreso")])
+    method = serializers.CharField(max_length=60, required=False, default="Efectivo")
+    category = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    reference = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
     amount = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0.01"))
     description = serializers.CharField(max_length=240)
+
+    def validate_method(self, value):
+        text = " ".join((value or "").split())
+        if not text:
+            raise serializers.ValidationError("Elegí el medio de pago del movimiento.")
+        return text
+
+    def validate_category(self, value):
+        return " ".join((value or "").split())
+
+    def validate_reference(self, value):
+        return " ".join((value or "").split())
 
     def validate_description(self, value):
         text = value.strip()
