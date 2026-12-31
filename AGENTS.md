@@ -6,6 +6,8 @@ Estas preferencias orientan las decisiones que el usuario deja abiertas. Si pide
 
 ## Cómo trabajar con el usuario
 
+- Trabajá siempre en una rama específica para cada cambio. Antes de editar, verificá la rama activa. No hagas commits directos en `main`. Integrar cambios en `main` local o remoto requiere aprobación explícita del usuario para esa rama.
+
 - Hablá en español rioplatense, con voseo. Sé breve y concreto. Contá qué cambió, cómo lo probaste y qué quedó pendiente.
 - Avanzá con decisiones reversibles y mostrale una versión funcional para iterar. Preguntá cuando la respuesta cambie el alcance o implique un riesgo real.
 - Cuando algo ya le gusta y señala un detalle, conservá el resto. Si comparte una captura, revisá la composición completa y el espacio que ocupa cada elemento.
