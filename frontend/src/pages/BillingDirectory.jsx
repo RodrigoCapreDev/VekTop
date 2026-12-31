@@ -16,8 +16,9 @@ export default function BillingDirectory({ account }) {
       api("clients"),
       api("items"),
       api("cash-sessions"),
-    ]).then(([orders, payments, clients, items, cashSessions]) => {
-      if (active) setData({ orders, payments, clients, items, cashSessions })
+      api("cash-sessions/registers"),
+    ]).then(([orders, payments, clients, items, cashSessions, cashRegisters]) => {
+      if (active) setData({ orders, payments, clients, items, cashSessions, cashRegisters })
     }).catch(err => {
       if (active) setError(err.message)
     })
@@ -25,12 +26,13 @@ export default function BillingDirectory({ account }) {
   }, [refresh])
 
   async function reload() {
-    const [orders, payments, cashSessions] = await Promise.all([
+    const [orders, payments, cashSessions, cashRegisters] = await Promise.all([
       api("orders"),
       api("payments"),
       api("cash-sessions"),
+      api("cash-sessions/registers"),
     ])
-    setData(current => current ? { ...current, orders, payments, cashSessions } : current)
+    setData(current => current ? { ...current, orders, payments, cashSessions, cashRegisters } : current)
   }
 
   async function createCounterSale(body) {
@@ -132,6 +134,12 @@ export default function BillingDirectory({ account }) {
     return receipt
   }
 
+  async function saveCashRegister(body) {
+    const registers = await api("cash-sessions/registers", body)
+    await reload()
+    return registers
+  }
+
   async function openCashSession(body) {
     const created = await api("cash-sessions/open", body)
     await reload()
@@ -170,6 +178,8 @@ export default function BillingDirectory({ account }) {
       clients={data.clients}
       items={data.items}
       cashSessions={data.cashSessions}
+      cashRegisters={data.cashRegisters}
+      onSaveCashRegister={saveCashRegister}
       onTransferCash={transferCash}
       onReloadCash={reload}
       onOpenCash={openCashSession}

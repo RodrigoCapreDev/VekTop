@@ -129,18 +129,58 @@ export function printCashCloseReport(session) {
   win.print()
 }
 
-export function OpenCashModal({ sources, initialSource, history, defaultName, onSubmit, close }) {
+export function OpenCashModal({
+  registers = [],
+  initialRegisterId = "",
+  kindFilter = "",
+  defaultKind = "daily",
+  openSessions = [],
+  sources = [],
+  initialSource = "",
+  history = [],
+  onCreateRegister,
+  onSubmit,
+  close,
+}) {
   const ref = useRef(null)
   const idPrefix = useId()
   useEffect(() => { ref.current.showModal() }, [])
 
+  const openRegisterIds = new Set(openSessions.map(s => s.register_id).filter(Boolean))
+  const availableRegisters = registers.filter(r => {
+    if (!r.active || openRegisterIds.has(r.id)) return false
+    if (kindFilter && !initialRegisterId) {
+      return (r.kind || "daily") === kindFilter
+    }
+    return true
+  })
+  const preferredId = availableRegisters.some(r => r.id === initialRegisterId)
+    ? initialRegisterId
+    : availableRegisters[0]?.id || ""
+
+  const initialKind = kindFilter || defaultKind || "daily"
+  const [creatingNew, setCreatingNew] = useState(availableRegisters.length === 0)
+  const [registerId, setRegisterId] = useState(preferredId)
+  const [newName, setNewName] = useState(
+    initialKind === "periodic" ? (availableRegisters.length ? "" : "Caja del mes") : (registers.length ? "" : "Principal")
+  )
+  const [newKind, setNewKind] = useState(initialKind)
   const [sourceId, setSourceId] = useState(initialSource)
   const source = sources.find(s => s.id === sourceId)
-  const [name, setName] = useState(defaultName)
-  const last = history.find(s => s.name.toLowerCase() === name.trim().toLowerCase())
+
+  const selectedRegister = availableRegisters.find(r => r.id === registerId)
+  const targetIsPeriodic = creatingNew ? newKind === "periodic" : selectedRegister?.kind === "periodic"
+  const last = !creatingNew && selectedRegister
+    ? history.find(
+        s => s.status === "closed" && (
+          s.register_id === selectedRegister.id ||
+          s.name.toLowerCase() === selectedRegister.name.toLowerCase()
+        )
+      )
+    : null
+
   const [customAmount, setCustomAmount] = useState(null)
   const openingAmount = customAmount ?? (source ? "" : "0")
-  const recentNames = [...new Set(history.map(s => s.name))].slice(0, 4)
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -150,12 +190,40 @@ export function OpenCashModal({ sources, initialSource, history, defaultName, on
     setBusy(true)
     setError("")
     try {
-      await onSubmit({
-        name: name.trim(),
+      let targetRegisterId = registerId
+      if (creatingNew) {
+        const clean = newName.trim()
+        if (!clean) {
+          setError("Ingresá un nombre para la nueva caja.")
+          setBusy(false)
+          return
+        }
+        if (onCreateRegister) {
+          const updatedList = await onCreateRegister({ name: clean, kind: newKind })
+          const created = updatedList.find(r => r.name.toLowerCase() === clean.toLowerCase())
+          if (created?.id) {
+            targetRegisterId = created.id
+            setRegisterId(created.id)
+            setCreatingNew(false)
+          }
+        }
+      }
+      if (!targetRegisterId && !creatingNew) {
+        setError("Elegí una caja disponible o creá una nueva.")
+        setBusy(false)
+        return
+      }
+      const payload = {
         source_session_id: sourceId || undefined,
         opening_amount: openingAmount || "0",
         opening_notes: notes.trim(),
-      })
+      }
+      if (targetRegisterId) {
+        payload.register_id = targetRegisterId
+      } else {
+        payload.name = newName.trim()
+      }
+      await onSubmit(payload)
       ref.current.close()
     } catch (err) {
       setError(err.message)
@@ -166,64 +234,160 @@ export function OpenCashModal({ sources, initialSource, history, defaultName, on
 
   return (
     <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
-      className="panel m-auto w-[min(94vw,460px)] backdrop:bg-slate-900/35">
-      <form className="grid gap-4 text-sm" onSubmit={save}>
-        <div className="flex items-center justify-between">
-          <h1 id={idPrefix + "-title"} className="flex items-center gap-2 text-xl font-semibold">
-            <Unlock size={20} className="text-teal-700"/>Abrir caja del día
-          </h1>
+      className="m-auto w-[min(94vw,500px)] overflow-hidden rounded-2xl border bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
+      <form className="text-sm" onSubmit={save}>
+        <header className="flex items-center gap-3 border-b px-5 py-4">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <Unlock size={19}/>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight">
+              {targetIsPeriodic ? "Abrir caja periódica" : "Abrir jornada de caja"}
+            </h1>
+            <p className="text-xs text-slate-600">
+              {targetIsPeriodic
+                ? "Queda abierta varios días o todo el mes para transferencias, gastos y retiros."
+                : "Elegí qué caja fija vas a abrir hoy y con qué fondo inicial de efectivo arranca."}
+            </p>
+          </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
             onClick={() => ref.current.close()}><X size={18}/></button>
-        </div>
+        </header>
 
-        {!!sources.length && <div>
-          <label className="font-medium">Origen del fondo inicial
-            <select className="field" value={sourceId} onChange={e => {
-              setSourceId(e.target.value)
-              setCustomAmount(null)
-            }}>
-              <option value="">Fondo propio o cambio anterior</option>
-              {sources.map(s => <option key={s.id} value={s.id}>Transferir desde {s.name} · {ars(s.expected_cash)}</option>)}
-            </select>
-          </label>
-          {source && <p className="mt-2 text-xs text-teal-800">Al abrir, se descuenta el importe de {source.name} y se acredita en la nueva caja.</p>}
-        </div>}
-        {!!recentNames.length && <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-600">Recientes</span>
-          {recentNames.map(label => <button type="button" key={label}
-            onClick={() => { setName(label); if (!source) setCustomAmount(null) }}
-            className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">{label}</button>)}
-        </div>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor={idPrefix + "-name"} className="block font-medium">Nombre de caja</label>
-            <input id={idPrefix + "-name"} className="field" required maxLength={60}
-              placeholder="Ej. Recepción" value={name} onChange={e => { setName(e.target.value); if (!source) setCustomAmount(null) }}/>
+        <div className="space-y-4 px-5 py-5">
+          {!!sources.length && (
+            <div>
+              <label htmlFor={idPrefix + "-src"} className="block font-medium">Origen del fondo inicial</label>
+              <select id={idPrefix + "-src"} className="field mt-1.5" value={sourceId} onChange={e => {
+                setSourceId(e.target.value)
+                setCustomAmount(null)
+              }}>
+                <option value="">Fondo propio o cambio anterior</option>
+                {sources.map(s => (
+                  <option key={s.id} value={s.id}>
+                    Transferir desde {s.name} · {ars(s.expected_cash)}
+                  </option>
+                ))}
+              </select>
+              {source && (
+                <p className="mt-1.5 text-xs text-teal-800">
+                  Al abrir, se descuenta el importe de <strong>{source.name}</strong> y se acredita en la nueva jornada.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={idPrefix + (creatingNew ? "-name" : "-reg")} className="font-medium">
+                  {creatingNew ? "Nueva caja fija" : "Caja"}
+                </label>
+                {availableRegisters.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setCreatingNew(v => !v); setCustomAmount(null); setError("") }}
+                    className="text-xs font-semibold text-teal-800 hover:underline">
+                    {creatingNew ? "Elegir existente" : "+ Nueva caja"}
+                  </button>
+                )}
+              </div>
+              {creatingNew ? (
+                <div className="mt-1.5 space-y-2">
+                  <input
+                    id={idPrefix + "-name"}
+                    className="field"
+                    required
+                    maxLength={60}
+                    pattern=".*\S.*"
+                    autoFocus
+                    placeholder={newKind === "periodic" ? "Ej. Caja del mes, Caja fuerte" : "Ej. Recepción, Mostrador"}
+                    value={newName}
+                    onChange={e => setNewName(e.target.value)}
+                  />
+                  <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      aria-pressed={newKind === "daily"}
+                      onClick={() => setNewKind("daily")}
+                      className="rounded-md py-1 font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                      Diaria
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={newKind === "periodic"}
+                      onClick={() => setNewKind("periodic")}
+                      className="rounded-md py-1 font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-sky-800 aria-pressed:shadow-xs">
+                      Periódica / mes
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <select
+                  id={idPrefix + "-reg"}
+                  className="field mt-1.5"
+                  required
+                  value={registerId}
+                  onChange={e => { setRegisterId(e.target.value); if (!source) setCustomAmount(null) }}>
+                  {availableRegisters.map(r => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} · {r.kind === "periodic" ? "Periódica" : "Diaria"}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {availableRegisters.length === 0 && registers.length > 0 && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {kindFilter === "periodic"
+                    ? "Creá una caja periódica (ej. Caja del mes, Pozo o Caja fuerte) para empezar."
+                    : "No hay otra caja disponible cerrada. Creá una nueva para operar en paralelo."}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor={idPrefix + "-amt"} className="block font-medium">
+                {source ? "Importe a transferir (ARS)" : "Fondo inicial (ARS)"}
+              </label>
+              <input
+                id={idPrefix + "-amt"}
+                type="number"
+                step="0.01"
+                min={source ? "0.01" : "0"}
+                max={source?.expected_cash}
+                required
+                placeholder="$ 0,00"
+                className="field mt-1.5 tabular-nums"
+                value={openingAmount}
+                onChange={e => setCustomAmount(e.target.value)}
+              />
+              {!source && last && (
+                <p className="mt-1 text-xs text-slate-600">
+                  Último cierre · {ars(last.counted_cash)}.{" "}
+                  <button type="button" className="font-semibold text-teal-800 hover:underline"
+                    onClick={() => setCustomAmount(last.counted_cash)}>
+                    Usar importe
+                  </button>
+                </p>
+              )}
+            </div>
           </div>
+
           <div>
-            <label htmlFor={idPrefix + "-amt"} className="block font-medium">{source ? "Importe a transferir" : "Fondo inicial (ARS)"}</label>
-            <input id={idPrefix + "-amt"} type="number" step="0.01" min={source ? "0.01" : "0"}
-              max={source?.expected_cash} required placeholder="$ 0,00"
-              className="field tabular-nums" value={openingAmount}
-              onChange={e => setCustomAmount(e.target.value)}/>
-            {!source && last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. <button type="button" className="font-semibold text-teal-800" onClick={() => setCustomAmount(last.counted_cash)}>Usar ese importe</button></p>}
+            <label htmlFor={idPrefix + "-notes"} className="block font-medium">Observaciones de apertura</label>
+            <input id={idPrefix + "-notes"} className="field mt-1.5" value={notes}
+              onChange={e => setNotes(e.target.value)} placeholder="Ej. Cambio en caja turno mañana"/>
           </div>
+
+          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
         </div>
 
-        <div>
-          <label htmlFor={idPrefix + "-notes"} className="block font-medium">Observaciones de apertura</label>
-          <input id={idPrefix + "-notes"} className="field" value={notes}
-            onChange={e => setNotes(e.target.value)} placeholder="Ej. Cambio en caja turno mañana"/>
-        </div>
-
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-
-        <div className="flex justify-end gap-2 border-t pt-3">
+        <footer className="flex justify-end gap-2 border-t bg-slate-50/60 px-5 py-3">
           <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
           <button type="submit" disabled={busy} className="primary disabled:opacity-50">
-            <Check size={16}/>{busy ? "Abriendo…" : source ? "Abrir y transferir" : "Abrir caja"}
+            <Check size={16}/>{busy ? "Abriendo…" : source ? "Abrir y transferir" : targetIsPeriodic ? "Abrir período" : "Abrir jornada"}
           </button>
-        </div>
+        </footer>
       </form>
     </dialog>
   )
@@ -347,7 +511,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
           </div>
           <div className="min-w-0 flex-1">
             <h1 id={idPrefix + "-title"} className="text-lg font-semibold sm:text-xl">
-              Arqueo y cierre de caja · {session.name} · {shortDate(session.business_date)}
+              Arqueo y cierre de caja · {session.name} · {session.register_kind === "periodic" ? "Desde " : ""}{shortDate(session.business_date)}
             </h1>
             <p className="text-xs text-slate-600">
               Abierta {formatDateTime(session.opened_at)} por {session.opened_by_name}
@@ -370,7 +534,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
               </span>
             </div>
           </div>
-          {openOrdersCount > 0 && (
+          {openOrdersCount > 0 && session.register_kind !== "periodic" && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700"/>
               <p>

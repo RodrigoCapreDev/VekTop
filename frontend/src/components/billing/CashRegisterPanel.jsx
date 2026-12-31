@@ -25,7 +25,7 @@ function buildSessionLedger(session, payments, ordersById) {
   if (!session) return []
   const belongs = row => row.cash_session_id
     ? row.cash_session_id === session.id
-    : session.name.toLowerCase() === "principal"
+    : session.name.toLowerCase() === "principal" && session.register_kind !== "periodic"
   const openedMs = Date.parse(session.opened_at)
   const closedMs = session.closed_at ? Date.parse(session.closed_at) : Infinity
   const rows = []
@@ -92,7 +92,13 @@ function buildSessionLedger(session, payments, ordersById) {
       isCash: true,
       title: mov.description,
       ownerId: null,
-      detail: mov.change_left != null ? "Fondo restante " + ars(mov.change_left) : mov.transfer_id ? "Operación " + mov.transfer_id.slice(0, 8) : mov.kind === "in" ? "Movimiento manual de ingreso" : "Movimiento manual de egreso",
+      detail: mov.change_left != null
+        ? "Fondo restante " + ars(mov.change_left)
+        : mov.transfer_id
+          ? "Operación " + mov.transfer_id.slice(0, 8)
+          : mov.kind === "in"
+            ? "Movimiento manual de ingreso"
+            : "Movimiento manual de egreso",
       actor: mov.recorded_by_name,
       amount: Number(mov.amount),
       linkedOrders: [],
@@ -104,11 +110,14 @@ function buildSessionLedger(session, payments, ordersById) {
 }
 
 export default function CashRegisterPanel({
+  mode = "daily",
+  cashRegisters = [],
   openSession,
   cashSessions = [],
   payments = [],
   orders = [],
   onOpenCash,
+  onOpenRegister,
   onAddMovement,
   onCloseCash,
   onViewSession,
@@ -116,6 +125,8 @@ export default function CashRegisterPanel({
   onViewOrder,
 }) {
   const [ledgerFilter, setLedgerFilter] = useState("all")
+  const [historyRegisterFilter, setHistoryRegisterFilter] = useState("all")
+  const isPeriodicMode = mode === "periodic"
 
   const ordersById = useMemo(() => new Map(orders.map(o => [o.id, o])), [orders])
   const ledger = useMemo(
@@ -136,67 +147,122 @@ export default function CashRegisterPanel({
     return true
   })
 
-  const lastClosed = cashSessions.find(s => s.status === "closed") || null
+  const activeRegisters = useMemo(
+    () => cashRegisters.filter(r => r.active && (isPeriodicMode ? r.kind === "periodic" : r.kind !== "periodic")),
+    [cashRegisters, isPeriodicMode]
+  )
+  const scopedSessions = useMemo(
+    () => cashSessions.filter(s => (isPeriodicMode ? s.register_kind === "periodic" : s.register_kind !== "periodic")),
+    [cashSessions, isPeriodicMode]
+  )
+  const lastClosed = scopedSessions.find(s => s.status === "closed") || null
   const byMethod = openSession?.summary?.by_method || []
+  const isPeriodic = openSession ? openSession.register_kind === "periodic" : isPeriodicMode
+
+  // Filtros de historial por caja cuando hay más de una caja en esta vista
+  const historyRegisterNames = useMemo(() => {
+    const map = new Map()
+    for (const s of scopedSessions) {
+      const key = s.register_id || s.name
+      if (!map.has(key)) map.set(key, s.name)
+    }
+    return [...map.entries()]
+  }, [scopedSessions])
+
+  const filteredHistory = useMemo(() => {
+    if (historyRegisterFilter === "all") return scopedSessions
+    return scopedSessions.filter(s => (s.register_id || s.name) === historyRegisterFilter)
+  }, [scopedSessions, historyRegisterFilter])
 
   return (
     <div className="space-y-6">
-      {/* Estado actual de la caja */}
+      {/* 1. Jornada diaria o período activo */}
       {!openSession ? (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6">
+        <section className={`rounded-xl border p-4 ${
+          isPeriodicMode ? "border-sky-200 bg-sky-50/50" : "border-amber-200 bg-amber-50/70"
+        }`}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                <Lock size={13}/>Caja cerrada
+              <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                isPeriodicMode ? "bg-sky-100 text-sky-900" : "bg-amber-100 text-amber-900"
+              }`}>
+                <Lock size={13}/>
+                {isPeriodicMode ? "Sin caja periódica abierta" : "Sin caja diaria abierta hoy"}
               </div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Abrí la caja del día para comenzar a operar
+              <h2 className="text-base font-semibold text-slate-900">
+                {isPeriodicMode
+                  ? activeRegisters.length > 0
+                    ? "Abrí una caja periódica para acumular saldo o registrar gastos"
+                    : "Creá una caja del mes, pozo o caja fuerte"
+                  : "Abrí la caja diaria para registrar cobros y movimientos de hoy"}
               </h2>
-              <p className="text-sm text-slate-700">
-                Cada día se abre una nueva jornada con el fondo inicial de efectivo. Todos los cobros, señas, ingresos y egresos quedan registrados hasta el arqueo y cierre diario.
+              <p className="text-xs text-slate-700">
+                {isPeriodicMode
+                  ? "Queda abierta varios días o todo el mes sin pedir cierre diario. Recibe transferencias desde las cajas diarias, pagos a proveedores y retiros."
+                  : "Elegí una caja diaria para iniciar la jornada de hoy con su fondo inicial de efectivo."}
               </p>
               {lastClosed && (
                 <p className="pt-1 text-xs text-slate-600">
-                  Último cierre ({shortDate(lastClosed.business_date)}): efectivo declarado{" "}
+                  Último cierre ({lastClosed.name} · {shortDate(lastClosed.business_date)}): efectivo declarado{" "}
                   <strong>{ars(lastClosed.counted_cash)}</strong> · cerrado por {lastClosed.closed_by_name}.
                 </p>
               )}
             </div>
-            <button type="button" className="primary shrink-0" onClick={onOpenCash}>
-              <Unlock size={16}/>Abrir caja del día
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {activeRegisters.length > 0 ? (
+                activeRegisters.map((reg, index) => (
+                  <button
+                    key={reg.id}
+                    type="button"
+                    className={index === 0 ? "primary shrink-0" : "secondary shrink-0"}
+                    onClick={() => onOpenRegister ? onOpenRegister(reg.id) : onOpenCash()}>
+                    <Unlock size={15}/>Abrir {reg.name}
+                  </button>
+                ))
+              ) : (
+                <button type="button" className="primary shrink-0" onClick={onOpenCash}>
+                  <Unlock size={16}/>{isPeriodicMode ? "Crear y abrir caja periódica" : "Abrir caja diaria"}
+                </button>
+              )}
+            </div>
           </div>
         </section>
       ) : openSession.is_previous_day ? (
-        <section className="rounded-2xl border border-amber-300 bg-amber-50 p-6">
+        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
-                <AlertTriangle size={13}/>Cierre pendiente del {shortDate(openSession.business_date)}
+                <AlertTriangle size={13}/>Cierre pendiente · {openSession.name} ({shortDate(openSession.business_date)})
               </div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Quedó abierta la caja del {shortDate(openSession.business_date)}
+              <h2 className="text-base font-semibold text-slate-900">
+                Quedó abierta la jornada del {shortDate(openSession.business_date)} en {openSession.name}
               </h2>
-              <p className="text-sm text-slate-700">
-                Para abrir la caja de hoy primero hacé el arqueo y cierre de la jornada anterior.
+              <p className="text-xs text-slate-700">
+                Hacé el arqueo y cierre de esa jornada para volver a abrir {openSession.name} hoy.
               </p>
             </div>
             <button type="button" className="primary shrink-0" onClick={onCloseCash}>
-              <Lock size={16}/>Cerrar caja del {shortDate(openSession.business_date)}
+              <Lock size={16}/>Cerrar {openSession.name}
             </button>
           </div>
         </section>
       ) : (
         <>
-          <section className="rounded-2xl border bg-white p-5 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+          <section className="space-y-4 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                    <Unlock size={13}/>{openSession.name} · {shortDate(openSession.business_date)}
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    isPeriodic ? "bg-sky-100 text-sky-900" : "bg-emerald-100 text-emerald-900"
+                  }`}>
+                    <Unlock size={13}/>
+                    {isPeriodic
+                      ? `Caja periódica · ${openSession.name} · Desde ${shortDate(openSession.business_date)}`
+                      : `Jornada · ${openSession.name} · ${shortDate(openSession.business_date)}`}
                   </span>
                   <span className="text-xs text-slate-600">
                     Abierta {formatDateTime(openSession.opened_at)} por {openSession.opened_by_name}
+                    {isPeriodic ? " · Transferencias, gastos y retiros (sin cobros directos)" : ""}
                   </span>
                 </div>
                 {openSession.opening_notes && (
@@ -208,76 +274,94 @@ export default function CashRegisterPanel({
                   <ArrowLeftRight size={15}/>Ingreso o gasto
                 </button>
                 <button type="button" className="primary" onClick={onCloseCash}>
-                  <Lock size={15}/>Cerrar caja
+                  <Lock size={15}/>{isPeriodic ? "Cerrar período" : "Cerrar jornada"}
                 </button>
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="rounded-xl border bg-slate-50 p-3.5">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
                 <p className="text-xs font-medium text-slate-500">Fondo inicial</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
                   {ars(openSession.opening_amount)}
                 </p>
                 <p className="text-[11px] text-slate-500">Efectivo al abrir</p>
               </div>
-              <div className="rounded-xl border bg-slate-50 p-3.5">
-                <p className="text-xs font-medium text-slate-500">Ingresos del día</p>
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
+                <p className="text-xs font-medium text-slate-500">
+                  {isPeriodic ? "Ingresos del período" : "Ingresos de la jornada"}
+                </p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-700">
                   + {ars(totalInflows)}
                 </p>
-                <p className="text-[11px] text-slate-500">Cobros, señas y refuerzos</p>
+                <p className="text-[11px] text-slate-500">
+                  {isPeriodic ? "Transferencias recibidas y refuerzos" : "Cobros, señas y refuerzos"}
+                </p>
               </div>
-              <div className="rounded-xl border bg-slate-50 p-3.5">
-                <p className="text-xs font-medium text-slate-500">Egresos del día</p>
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
+                <p className="text-xs font-medium text-slate-500">
+                  {isPeriodic ? "Egresos del período" : "Egresos de la jornada"}
+                </p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-red-700">
                   − {ars(totalOutflows)}
                 </p>
-                <p className="text-[11px] text-slate-500">Retiros, gastos y devoluciones</p>
+                <p className="text-[11px] text-slate-500">
+                  {isPeriodic ? "Transferencias enviadas, gastos y retiros" : "Retiros, gastos y devoluciones"}
+                </p>
               </div>
-              <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3.5">
-                <p className="text-xs font-medium text-teal-900">Efectivo calculado</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-teal-950">
+              <div className={`rounded-xl border p-3.5 ${
+                isPeriodic ? "border-sky-200 bg-sky-50/50" : "border-teal-200 bg-teal-50/50"
+              }`}>
+                <p className={`text-xs font-medium ${isPeriodic ? "text-sky-900" : "text-teal-900"}`}>
+                  Efectivo calculado
+                </p>
+                <p className={`mt-1 text-xl font-semibold tabular-nums ${isPeriodic ? "text-sky-950" : "text-teal-950"}`}>
                   {ars(openSession.expected_cash)}
                 </p>
-                <p className="text-[11px] text-teal-800">
-                  Otros medios: <strong>{ars(openSession.expected_non_cash)}</strong>
+                <p className={`text-[11px] ${isPeriodic ? "text-sky-800" : "text-teal-800"}`}>
+                  {isPeriodic && Number(openSession.expected_non_cash || 0) === 0
+                    ? "Saldo disponible en caja"
+                    : <>Otros medios: <strong>{ars(openSession.expected_non_cash)}</strong></>}
                 </p>
               </div>
             </div>
 
-            {/* Desglose compacto por medio de pago (ancho completo) */}
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-xs">
-              <span className="font-semibold text-slate-700">Por medio hoy:</span>
-              {byMethod.length ? (
-                byMethod.map(m => (
-                  <span
-                    key={m.method}
-                    className="inline-flex items-center gap-1.5 rounded-lg border bg-slate-50 px-2.5 py-1 text-slate-800">
-                    <span className="font-medium">{m.method}</span>
-                    <span className="text-slate-500">({m.count})</span>
-                    <strong className="tabular-nums text-slate-950">{ars(m.net)}</strong>
-                  </span>
-                ))
-              ) : (
-                <span className="text-slate-500">Sin cobros registrados todavía.</span>
-              )}
-              <span className="ml-auto flex flex-wrap items-center gap-3 text-slate-600">
-                <span>Cobrado neto: <strong className="tabular-nums text-slate-900">{ars(openSession.summary?.net_collected)}</strong></span>
-                <span>Total jornada: <strong className="tabular-nums text-teal-900">{ars(openSession.expected_total)}</strong></span>
-              </span>
-            </div>
+            {/* Desglose compacto por medio de pago */}
+            {(!isPeriodic || byMethod.length > 0) && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-semibold text-slate-700">Por medio:</span>
+                {byMethod.length ? (
+                  byMethod.map(m => (
+                    <span
+                      key={m.method}
+                      className="inline-flex items-center gap-1.5 rounded-lg border bg-slate-50 px-2.5 py-1 text-slate-800">
+                      <span className="font-medium">{m.method}</span>
+                      <span className="text-slate-500">({m.count})</span>
+                      <strong className="tabular-nums text-slate-950">{ars(m.net)}</strong>
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-slate-500">Sin cobros registrados todavía.</span>
+                )}
+                <span className="ml-auto flex flex-wrap items-center gap-3 text-slate-600">
+                  <span>Cobrado neto: <strong className="tabular-nums text-slate-900">{ars(openSession.summary?.net_collected)}</strong></span>
+                  <span>Total jornada: <strong className="tabular-nums text-teal-900">{ars(openSession.expected_total)}</strong></span>
+                </span>
+              </div>
+            )}
           </section>
 
-          {/* Ingresos y egresos del día — ANCHO COMPLETO */}
-          <section className="space-y-3 rounded-2xl border bg-white p-5 shadow-xs">
+          {/* Ingresos y egresos — ANCHO COMPLETO */}
+          <section className="space-y-3 border-t pt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
-                  Ingresos y egresos del día ({ledger.length})
+                  {isPeriodic ? "Movimientos del período" : "Ingresos y egresos"} · {openSession.name} ({ledger.length})
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Detalle cronológico de cobros, señas, devoluciones y movimientos de caja. Tocá un cobro o su venta para ver el detalle.
+                  {isPeriodic
+                    ? "Detalle cronológico de transferencias entre cajas, gastos, ingresos y retiros de este período."
+                    : "Detalle cronológico de cobros, señas, devoluciones y movimientos de esta jornada. Tocá un cobro o su venta para ver el detalle."}
                 </p>
               </div>
               <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
@@ -297,7 +381,7 @@ export default function CashRegisterPanel({
             </div>
 
             <div tabIndex={0} role="region" aria-label="Ingresos y egresos del día"
-              className="overflow-x-auto rounded-xl border">
+              className="overflow-x-auto rounded-xl border bg-white">
               <table className="w-full min-w-[780px] border-collapse text-left text-xs">
                 <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                   <tr className="border-b">
@@ -347,7 +431,7 @@ export default function CashRegisterPanel({
                               onClick={() => onViewOrder && onViewOrder(primaryOrder.id)}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/60 px-2 py-1 text-left font-medium text-teal-900 hover:bg-teal-100/70">
                               <Receipt size={12} className="shrink-0"/>
-                              <span className="truncate max-w-52">
+                              <span className="max-w-52 truncate">
                                 {primaryOrder.status === "closed" ? "Venta" : "Comanda"} · {orderKindLabels[primaryOrder.kind]?.[0] || primaryOrder.kind}
                                 {primaryOrder.pet_name ? ` · ${primaryOrder.pet_name}` : ""}
                                 {primaryOrder.active_internal_document ? ` (${primaryOrder.active_internal_document.number})` : ""}
@@ -403,18 +487,42 @@ export default function CashRegisterPanel({
         </>
       )}
 
-      {/* Historial de cierres diarios */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Historial de cierres de caja</h2>
-          <p className="text-xs text-slate-600">Jornadas diarias con arqueo de efectivo, diferencias e impresión de resumen.</p>
+      {/* Historial de cierres */}
+      <section className="space-y-3 border-t pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              {isPeriodicMode ? "Historial de períodos y cierres" : "Historial de cierres diarios"}
+            </h2>
+            <p className="text-xs text-slate-600">
+              {isPeriodicMode
+                ? "Períodos cerrados de cajas mensuales o de tesorería con arqueo e impresión de resumen."
+                : "Jornadas diarias por caja con arqueo de efectivo, diferencias e impresión de resumen."}
+            </p>
+          </div>
+          {historyRegisterNames.length > 1 && (
+            <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
+              <button type="button" aria-pressed={historyRegisterFilter === "all"}
+                onClick={() => setHistoryRegisterFilter("all")}
+                className="rounded px-2.5 py-1 text-xs font-medium aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                Todas
+              </button>
+              {historyRegisterNames.map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={historyRegisterFilter === key}
+                  onClick={() => setHistoryRegisterFilter(key)}
+                  className="rounded px-2.5 py-1 text-xs font-medium aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div tabIndex={0} role="region" aria-label="Historial de cierres diarios"
           className="overflow-x-auto rounded-xl border bg-white">
           <table className="w-full min-w-[780px] border-collapse text-left text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
               <tr className="border-b">
-                <th scope="col" className="px-4 py-3">Jornada</th>
+                <th scope="col" className="px-4 py-3">Caja / Jornada</th>
                 <th scope="col" className="px-4 py-3">Apertura / Cierre</th>
                 <th scope="col" className="px-4 py-3 text-right">Fondo</th>
                 <th scope="col" className="px-4 py-3 text-right">Calculado</th>
@@ -425,7 +533,7 @@ export default function CashRegisterPanel({
               </tr>
             </thead>
             <tbody className="divide-y">
-              {cashSessions.map(s => {
+              {filteredHistory.map(s => {
                 const [badgeLabel, badgeCls] = s.status === "open"
                   ? s.is_previous_day
                     ? ["Cierre pendiente", "bg-amber-100 text-amber-900"]
@@ -434,7 +542,14 @@ export default function CashRegisterPanel({
                 return (
                   <tr key={s.id} className="hover:bg-slate-50/70">
                     <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
-                      {s.name} · {shortDate(s.business_date)}
+                      <span className="inline-flex items-center gap-1.5">
+                        {s.name} · {s.register_kind === "periodic" ? "Desde " : ""}{shortDate(s.business_date)}
+                        {s.register_kind === "periodic" && (
+                          <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-sky-800">
+                            Periódica
+                          </span>
+                        )}
+                      </span>
                       <p className="text-xs font-normal text-slate-500">{s.branch_name}</p>
                     </th>
                     <td className="px-4 py-3 text-xs text-slate-600">
@@ -467,10 +582,12 @@ export default function CashRegisterPanel({
                   </tr>
                 )
               })}
-              {!cashSessions.length && (
+              {!filteredHistory.length && (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-slate-600">
-                    Todavía no hay jornadas de caja registradas.
+                    {isPeriodicMode
+                      ? "Todavía no hay períodos registrados en cajas periódicas."
+                      : "Todavía no hay jornadas diarias registradas."}
                   </td>
                 </tr>
               )}
