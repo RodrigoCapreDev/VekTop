@@ -10,6 +10,7 @@ export default function CashRegisterSelector({
   openSessions = [],
   allSessions = [],
   activeSession = null,
+  defaultLabel = "Caja diaria",
   emptyLabel = "Sin jornada abierta",
   onSelectSession,
   onOpenRegister,
@@ -132,7 +133,7 @@ export default function CashRegisterSelector({
         </span>
         <span className="min-w-0 leading-tight">
           <span className="block text-[11px] font-medium text-slate-500">
-            {activeIsPeriodic ? "Caja periódica" : "Caja diaria"}
+            {activeSession ? (activeIsPeriodic ? "Caja periódica" : "Caja diaria") : defaultLabel}
           </span>
           {activeSession ? (
             <span className="flex items-center gap-1.5 truncate font-semibold text-slate-900">

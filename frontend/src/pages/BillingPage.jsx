@@ -125,6 +125,7 @@ export default function BillingPage({
   const rawView = searchParams.get("vista")
   const normalizedView = rawView === "sessions" ? "caja" : rawView
   const tab = validViews.has(normalizedView) ? normalizedView : "caja"
+  const cashSubTab = searchParams.get("tipo") === "otras" ? "other" : "daily"
   const [search, setSearch] = useState("")
   const [stateFilter, setStateFilter] = useState("all")
   const [kindFilter, setKindFilter] = useState("all")
@@ -148,49 +149,71 @@ export default function BillingPage({
   const [closingSessionId, setClosingSessionId] = useState(null)
   const [viewingSessionId, setViewingSessionId] = useState(null)
 
-  const cashKey = "vektop.activeCash." + (account?.user_id || account?.user)
   const dailyCashKey = "vektop.activeDailyCash." + (account?.user_id || account?.user)
-  const [selectedCash, selectCash] = useState(() => sessionStorage.getItem(cashKey))
+  const periodicCashKey = "vektop.activePeriodicCash." + (account?.user_id || account?.user)
   const [selectedDailyCash, selectDailyCash] = useState(() => sessionStorage.getItem(dailyCashKey))
-  function setSelectedCash(id) {
-    sessionStorage.setItem(cashKey, id)
-    selectCash(id)
-    setCashNotice("")
-  }
+  const [selectedPeriodicCash, selectPeriodicCash] = useState(() => sessionStorage.getItem(periodicCashKey))
   function setSelectedDaily(id) {
     sessionStorage.setItem(dailyCashKey, id)
     selectDailyCash(id)
+    setCashNotice("")
+  }
+  function setSelectedPeriodic(id) {
+    sessionStorage.setItem(periodicCashKey, id)
+    selectPeriodicCash(id)
+    setCashNotice("")
   }
   const [transfer, setTransfer] = useState(null)
   const [cashNotice, setCashNotice] = useState("")
   const registers = cashSessions.filter(s => s.status === "open")
   const operableSessions = registers.filter(s => !s.is_previous_day)
+  const dailyCatalog = cashRegisters.filter(r => r.kind !== "periodic")
+  const periodicCatalog = cashRegisters.filter(r => r.kind === "periodic")
   const dailyOpen = registers.filter(s => s.register_kind !== "periodic")
   const dailyToday = dailyOpen.filter(s => !s.is_previous_day)
-  const openSession =
-    registers.find(s => s.id === selectedCash) ||
+  const periodicOpen = registers.filter(s => s.register_kind === "periodic")
+  const dailyHistory = cashSessions.filter(s => s.register_kind !== "periodic")
+  const periodicHistory = cashSessions.filter(s => s.register_kind === "periodic")
+
+  const activeDailySession =
+    dailyOpen.find(s => s.id === selectedDailyCash) ||
     dailyToday[0] ||
-    operableSessions[0] ||
-    registers[0]
+    dailyOpen[0] ||
+    null
+  const activePeriodicSession =
+    periodicOpen.find(s => s.id === selectedPeriodicCash) ||
+    periodicOpen[0] ||
+    null
+  const activePanelSession = cashSubTab === "other" ? activePeriodicSession : activeDailySession
+
   const paymentSession =
-    (openSession && openSession.register_kind !== "periodic" && !openSession.is_previous_day ? openSession : null) ||
-    dailyToday.find(s => s.id === selectedDailyCash) ||
+    (activeDailySession && !activeDailySession.is_previous_day ? activeDailySession : null) ||
     dailyToday[0] ||
     null
   const pendingDaily = dailyOpen.find(s => s.is_previous_day) || null
-  const otherPending = registers.filter(s => s.is_previous_day && s.id !== openSession?.id)
+  const otherPendingDaily = dailyOpen.filter(s => s.is_previous_day && s.id !== activeDailySession?.id)
   const withCash = body => (paymentSession ? { ...body, cash_session_id: paymentSession.id } : body)
-  const totalCash = operableSessions.reduce((sum, s) => sum + Math.round(Number(s.expected_cash) * 100), 0) / 100
+  const dailyTotalCash = dailyToday.reduce((sum, s) => sum + Math.round(Number(s.expected_cash) * 100), 0) / 100
+  const periodicTotalCash = periodicOpen.reduce((sum, s) => sum + Math.round(Number(s.expected_cash) * 100), 0) / 100
   const viewingSession = viewingSessionId ? cashSessions.find(s => s.id === viewingSessionId) : null
   const closingSession = closingSessionId ? registers.find(s => s.id === closingSessionId) : null
 
+  function showCashTab(nextSub) {
+    setCashNotice("")
+    if (nextSub === "other") {
+      setSearchParams({ vista: "caja", tipo: "otras" }, { replace: true })
+    } else {
+      setSearchParams({ vista: "caja" }, { replace: true })
+    }
+  }
+
   function handleSelectSession(id) {
-    setSelectedCash(id)
     const picked = registers.find(s => s.id === id)
-    if (picked && picked.register_kind !== "periodic") {
+    if (picked?.register_kind === "periodic") {
+      setSelectedPeriodic(id)
+      if (tab !== "caja" || cashSubTab !== "other") showCashTab("other")
+    } else {
       setSelectedDaily(id)
-    } else if (picked && picked.register_kind === "periodic" && tab !== "caja") {
-      showSection("caja")
     }
   }
 
@@ -266,21 +289,82 @@ export default function BillingPage({
         </div>
       </div>
 
-      {/* Barra única de caja activa y acciones operativas */}
-      <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t pt-3.5 text-sm">
-        <CashRegisterSelector
-          registers={cashRegisters}
-          openSessions={registers}
-          allSessions={cashSessions}
-          activeSession={tab === "caja" ? openSession : (paymentSession || pendingDaily || null)}
-          emptyLabel={tab === "caja" ? "Sin cajas abiertas" : "Sin caja diaria abierta"}
-          onSelectSession={handleSelectSession}
-          onOpenRegister={regId => setOpeningCash({ registerId: regId })}
-          onManageRegisters={() => setManagingRegisters(true)}
-        />
+      {/* Sub-apartados de Caja: Caja diaria (principal) vs Otras cajas (mensual / pozo) */}
+      {tab === "caja" && (
+        <div className="mt-4 flex flex-wrap items-center gap-5 border-b text-sm">
+          <button
+            type="button"
+            aria-pressed={cashSubTab === "daily"}
+            onClick={() => showCashTab("daily")}
+            className="flex items-center gap-2 border-b-2 border-transparent pb-2.5 font-medium text-slate-600 hover:text-slate-900 aria-pressed:border-teal-700 aria-pressed:text-teal-700">
+            Caja diaria
+            {pendingDaily ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                Cierre pendiente
+              </span>
+            ) : dailyToday.length > 0 ? (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                {dailyToday.length > 1 ? `${dailyToday.length} abiertas` : "Abierta"}
+              </span>
+            ) : (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                Cerrada
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            aria-pressed={cashSubTab === "other"}
+            onClick={() => showCashTab("other")}
+            className="flex items-center gap-2 border-b-2 border-transparent pb-2.5 font-medium text-slate-600 hover:text-slate-900 aria-pressed:border-teal-700 aria-pressed:text-teal-700">
+            Otras cajas
+            {(periodicOpen.length > 0 || periodicCatalog.filter(r => r.active).length > 0) && (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                periodicOpen.length > 0 ? "bg-sky-100 text-sky-900" : "bg-slate-100 text-slate-600"
+              }`}>
+                {periodicOpen.length > 0 ? periodicOpen.length : periodicCatalog.filter(r => r.active).length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            className="secondary ml-auto mb-2 py-1 text-xs"
+            onClick={() => setManagingRegisters(true)}>
+            <SlidersHorizontal size={14}/>Administrar cajas
+          </button>
+        </div>
+      )}
+
+      {/* Barra única de selector y acciones operativas */}
+      <div className={`flex flex-wrap items-center gap-2.5 text-sm ${tab === "caja" ? "mt-3.5" : "mt-4 border-t pt-3.5"}`}>
+        {tab === "caja" && cashSubTab === "other" ? (
+          <CashRegisterSelector
+            registers={periodicCatalog}
+            openSessions={periodicOpen}
+            allSessions={periodicHistory}
+            activeSession={activePeriodicSession}
+            defaultLabel="Caja periódica"
+            emptyLabel="Sin caja periódica abierta"
+            onSelectSession={handleSelectSession}
+            onOpenRegister={regId => setOpeningCash({ registerId: regId })}
+            onManageRegisters={() => setManagingRegisters(true)}
+          />
+        ) : (
+          <CashRegisterSelector
+            registers={dailyCatalog}
+            openSessions={dailyOpen}
+            allSessions={dailyHistory}
+            activeSession={tab === "caja" ? activeDailySession : (paymentSession || pendingDaily || null)}
+            defaultLabel="Caja diaria"
+            emptyLabel="Sin caja diaria abierta"
+            onSelectSession={handleSelectSession}
+            onOpenRegister={regId => setOpeningCash({ registerId: regId })}
+            onManageRegisters={() => setManagingRegisters(true)}
+          />
+        )}
         {tab === "caja" ? (
           <>
-            {otherPending.map(s => (
+            {cashSubTab === "daily" && otherPendingDaily.map(s => (
               <button
                 key={s.id}
                 type="button"
@@ -290,10 +374,16 @@ export default function BillingPage({
                 <span>Cierre pendiente: {s.name} ({shortDate(s.business_date)})</span>
               </button>
             ))}
-            {operableSessions.length > 1 && (
+            {cashSubTab === "daily" && dailyToday.length > 1 && (
               <div className="inline-flex items-center gap-2 rounded-lg border border-teal-100 bg-teal-50/50 px-2.5 py-1.5 text-xs text-teal-900">
-                <span>Efectivo ({operableSessions.length} cajas)</span>
-                <strong className="tabular-nums text-teal-950">{ars(totalCash)}</strong>
+                <span>Efectivo diario ({dailyToday.length} cajas)</span>
+                <strong className="tabular-nums text-teal-950">{ars(dailyTotalCash)}</strong>
+              </div>
+            )}
+            {cashSubTab === "other" && periodicOpen.length > 1 && (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-sky-100 bg-sky-50/60 px-2.5 py-1.5 text-xs text-sky-900">
+                <span>Efectivo ({periodicOpen.length} cajas)</span>
+                <strong className="tabular-nums text-sky-950">{ars(periodicTotalCash)}</strong>
               </div>
             )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -303,21 +393,15 @@ export default function BillingPage({
                 onClick={() => onReloadCash().then(() => setCashNotice("Saldos actualizados.")).catch(e => setCashNotice(e.message))}>
                 <RefreshCw size={14}/>Actualizar
               </button>
-              <button
-                type="button"
-                className="secondary py-1.5 text-xs"
-                onClick={() => setManagingRegisters(true)}>
-                <SlidersHorizontal size={14}/>Administrar cajas
-              </button>
-              {openSession && !openSession.is_previous_day && (operableSessions.length > 1 || openSession.supports_opening_transfer) && (
+              {activePanelSession && !activePanelSession.is_previous_day && (operableSessions.length > 1 || activePanelSession.supports_opening_transfer) && (
                 <button
                   type="button"
                   className="secondary py-1.5 text-xs"
-                  onClick={() => operableSessions.length > 1 ? setTransfer("single") : setOpeningCash({ initialSource: openSession.id })}>
+                  onClick={() => operableSessions.length > 1 ? setTransfer("single") : setOpeningCash({ initialSource: activePanelSession.id })}>
                   <ArrowLeftRight size={14}/>Transferir
                 </button>
               )}
-              {openSession && !openSession.is_previous_day && Number(openSession.expected_cash) > 0 && (
+              {activePanelSession && !activePanelSession.is_previous_day && Number(activePanelSession.expected_cash) > 0 && (
                 <button
                   type="button"
                   className="secondary py-1.5 text-xs"
@@ -334,18 +418,18 @@ export default function BillingPage({
                 ? `Los cobros y devoluciones se registran en ${paymentSession.name}.`
                 : "Los cobros se imputan en una caja diaria abierta hoy."}
             </span>
-            <button type="button" className="secondary py-1.5 text-xs" onClick={() => showSection("caja")}>
-              Ver cajas
+            <button type="button" className="secondary py-1.5 text-xs" onClick={() => showCashTab("daily")}>
+              Ver caja diaria
             </button>
           </div>
         )}
       </div>
       {cashNotice && tab === "caja" && <p role="status" className="mt-2 text-xs font-medium text-teal-800">{cashNotice}</p>}
-      {transfer && <CashTransferModal registers={operableSessions} active={openSession} pool={transfer === "pool"}
+      {transfer && activePanelSession && <CashTransferModal registers={operableSessions} active={activePanelSession} pool={transfer === "pool"}
         close={() => setTransfer(null)} onSubmit={async body => {
           const receipt = await onTransferCash(body)
           if (transfer === "pool") {
-            setCashNotice("Retiro registrado en " + openSession.name + " · Retiro " + ars(receipt.total) + " · Fondo restante " + ars(body.change_left))
+            setCashNotice("Retiro registrado en " + activePanelSession.name + " · Retiro " + ars(receipt.total) + " · Fondo restante " + ars(body.change_left))
             return
           }
           setCashNotice(ars(receipt.total) + " transferidos a " + operableSessions.find(s => s.id === body.destination).name + ".")
@@ -360,7 +444,7 @@ export default function BillingPage({
               : "No hay una caja diaria abierta hoy. Abrila para llevar el registro de cobros e ingresos del día."}
           </p>
           <button type="button" className="primary py-1 text-xs"
-            onClick={() => pendingDaily ? setClosingSessionId(pendingDaily.id) : setOpeningCash({})}>
+            onClick={() => pendingDaily ? setClosingSessionId(pendingDaily.id) : setOpeningCash({ kindFilter: "daily" })}>
             {pendingDaily
               ? <><Lock size={13}/>Cerrar {pendingDaily.name}</>
               : <><Unlock size={13}/>Abrir caja diaria</>}
@@ -372,15 +456,17 @@ export default function BillingPage({
       {tab === "caja" && (
         <div className="mt-4">
           <CashRegisterPanel
+            key={cashSubTab}
+            mode={cashSubTab === "other" ? "periodic" : "daily"}
             cashRegisters={cashRegisters}
-            openSession={openSession}
+            openSession={activePanelSession}
             cashSessions={cashSessions}
             payments={payments}
             orders={orders}
-            onOpenCash={() => setOpeningCash({})}
+            onOpenCash={() => setOpeningCash({ kindFilter: cashSubTab === "other" ? "periodic" : "daily" })}
             onOpenRegister={regId => setOpeningCash({ registerId: regId })}
             onAddMovement={() => setAddingMovement(true)}
-            onCloseCash={() => openSession && setClosingSessionId(openSession.id)}
+            onCloseCash={() => activePanelSession && setClosingSessionId(activePanelSession.id)}
             onViewSession={id => setViewingSessionId(id)}
             onViewPayment={id => setSelectedPaymentId(id)}
             onViewOrder={id => setSelectedOrderId(id)}
@@ -726,6 +812,8 @@ export default function BillingPage({
         <OpenCashModal
           registers={cashRegisters}
           initialRegisterId={openingCash.registerId || ""}
+          kindFilter={openingCash.kindFilter || ""}
+          defaultKind={openingCash.kindFilter || (cashSubTab === "other" ? "periodic" : "daily")}
           openSessions={registers}
           sources={operableSessions.filter(s => s.supports_opening_transfer)}
           initialSource={openingCash.initialSource || ""}
@@ -734,8 +822,13 @@ export default function BillingPage({
           close={() => setOpeningCash(null)}
           onSubmit={async body => {
             const opened = await onOpenCash(body)
-            setSelectedCash(opened.id)
-            if (opened.register_kind !== "periodic") setSelectedDaily(opened.id)
+            if (opened.register_kind === "periodic") {
+              setSelectedPeriodic(opened.id)
+              if (tab === "caja") showCashTab("other")
+            } else {
+              setSelectedDaily(opened.id)
+              if (tab === "caja") showCashTab("daily")
+            }
           }}
         />
       )}
@@ -752,9 +845,9 @@ export default function BillingPage({
         />
       )}
 
-      {addingMovement && openSession && (
+      {addingMovement && activePanelSession && (
         <CashMovementModal
-          session={openSession}
+          session={activePanelSession}
           close={() => setAddingMovement(false)}
           onSubmit={onAddCashMovement}
         />

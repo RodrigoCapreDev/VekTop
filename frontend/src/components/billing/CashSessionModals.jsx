@@ -132,6 +132,8 @@ export function printCashCloseReport(session) {
 export function OpenCashModal({
   registers = [],
   initialRegisterId = "",
+  kindFilter = "",
+  defaultKind = "daily",
   openSessions = [],
   sources = [],
   initialSource = "",
@@ -145,15 +147,24 @@ export function OpenCashModal({
   useEffect(() => { ref.current.showModal() }, [])
 
   const openRegisterIds = new Set(openSessions.map(s => s.register_id).filter(Boolean))
-  const availableRegisters = registers.filter(r => r.active && !openRegisterIds.has(r.id))
+  const availableRegisters = registers.filter(r => {
+    if (!r.active || openRegisterIds.has(r.id)) return false
+    if (kindFilter && !initialRegisterId) {
+      return (r.kind || "daily") === kindFilter
+    }
+    return true
+  })
   const preferredId = availableRegisters.some(r => r.id === initialRegisterId)
     ? initialRegisterId
     : availableRegisters[0]?.id || ""
 
+  const initialKind = kindFilter || defaultKind || "daily"
   const [creatingNew, setCreatingNew] = useState(availableRegisters.length === 0)
   const [registerId, setRegisterId] = useState(preferredId)
-  const [newName, setNewName] = useState(registers.length ? "" : "Principal")
-  const [newKind, setNewKind] = useState("daily")
+  const [newName, setNewName] = useState(
+    initialKind === "periodic" ? (availableRegisters.length ? "" : "Caja del mes") : (registers.length ? "" : "Principal")
+  )
+  const [newKind, setNewKind] = useState(initialKind)
   const [sourceId, setSourceId] = useState(initialSource)
   const source = sources.find(s => s.id === sourceId)
 
@@ -327,7 +338,9 @@ export function OpenCashModal({
               )}
               {availableRegisters.length === 0 && registers.length > 0 && (
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Todas las cajas habilitadas ya están abiertas. Creá una nueva para operar en paralelo.
+                  {kindFilter === "periodic"
+                    ? "Creá una caja periódica (ej. Caja del mes, Pozo o Caja fuerte) para empezar."
+                    : "No hay otra caja disponible cerrada. Creá una nueva para operar en paralelo."}
                 </p>
               )}
             </div>

@@ -110,6 +110,7 @@ function buildSessionLedger(session, payments, ordersById) {
 }
 
 export default function CashRegisterPanel({
+  mode = "daily",
   cashRegisters = [],
   openSession,
   cashSessions = [],
@@ -125,6 +126,7 @@ export default function CashRegisterPanel({
 }) {
   const [ledgerFilter, setLedgerFilter] = useState("all")
   const [historyRegisterFilter, setHistoryRegisterFilter] = useState("all")
+  const isPeriodicMode = mode === "periodic"
 
   const ordersById = useMemo(() => new Map(orders.map(o => [o.id, o])), [orders])
   const ledger = useMemo(
@@ -145,41 +147,59 @@ export default function CashRegisterPanel({
     return true
   })
 
-  const activeRegisters = useMemo(() => cashRegisters.filter(r => r.active), [cashRegisters])
-  const lastClosed = cashSessions.find(s => s.status === "closed") || null
+  const activeRegisters = useMemo(
+    () => cashRegisters.filter(r => r.active && (isPeriodicMode ? r.kind === "periodic" : r.kind !== "periodic")),
+    [cashRegisters, isPeriodicMode]
+  )
+  const scopedSessions = useMemo(
+    () => cashSessions.filter(s => (isPeriodicMode ? s.register_kind === "periodic" : s.register_kind !== "periodic")),
+    [cashSessions, isPeriodicMode]
+  )
+  const lastClosed = scopedSessions.find(s => s.status === "closed") || null
   const byMethod = openSession?.summary?.by_method || []
-  const isPeriodic = openSession?.register_kind === "periodic"
+  const isPeriodic = openSession ? openSession.register_kind === "periodic" : isPeriodicMode
 
-  // Filtros de historial por caja cuando hay más de una caja en historial
+  // Filtros de historial por caja cuando hay más de una caja en esta vista
   const historyRegisterNames = useMemo(() => {
     const map = new Map()
-    for (const s of cashSessions) {
+    for (const s of scopedSessions) {
       const key = s.register_id || s.name
       if (!map.has(key)) map.set(key, s.name)
     }
     return [...map.entries()]
-  }, [cashSessions])
+  }, [scopedSessions])
 
   const filteredHistory = useMemo(() => {
-    if (historyRegisterFilter === "all") return cashSessions
-    return cashSessions.filter(s => (s.register_id || s.name) === historyRegisterFilter)
-  }, [cashSessions, historyRegisterFilter])
+    if (historyRegisterFilter === "all") return scopedSessions
+    return scopedSessions.filter(s => (s.register_id || s.name) === historyRegisterFilter)
+  }, [scopedSessions, historyRegisterFilter])
 
   return (
     <div className="space-y-6">
-      {/* 1. Jornada diaria de la caja seleccionada (CashSession) */}
+      {/* 1. Jornada diaria o período activo */}
       {!openSession ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+        <section className={`rounded-xl border p-4 ${
+          isPeriodicMode ? "border-sky-200 bg-sky-50/50" : "border-amber-200 bg-amber-50/70"
+        }`}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                <Lock size={13}/>Sin jornada abierta hoy
+              <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                isPeriodicMode ? "bg-sky-100 text-sky-900" : "bg-amber-100 text-amber-900"
+              }`}>
+                <Lock size={13}/>
+                {isPeriodicMode ? "Sin caja periódica abierta" : "Sin caja diaria abierta hoy"}
               </div>
               <h2 className="text-base font-semibold text-slate-900">
-                Abrí una jornada diaria para registrar cobros y movimientos
+                {isPeriodicMode
+                  ? activeRegisters.length > 0
+                    ? "Abrí una caja periódica para acumular saldo o registrar gastos"
+                    : "Creá una caja del mes, pozo o caja fuerte"
+                  : "Abrí la caja diaria para registrar cobros y movimientos de hoy"}
               </h2>
               <p className="text-xs text-slate-700">
-                Elegí una caja fija para iniciar la jornada del día con su fondo inicial de efectivo.
+                {isPeriodicMode
+                  ? "Queda abierta varios días o todo el mes sin pedir cierre diario. Recibe transferencias desde las cajas diarias, pagos a proveedores y retiros."
+                  : "Elegí una caja diaria para iniciar la jornada de hoy con su fondo inicial de efectivo."}
               </p>
               {lastClosed && (
                 <p className="pt-1 text-xs text-slate-600">
@@ -201,7 +221,7 @@ export default function CashRegisterPanel({
                 ))
               ) : (
                 <button type="button" className="primary shrink-0" onClick={onOpenCash}>
-                  <Unlock size={16}/>Abrir jornada
+                  <Unlock size={16}/>{isPeriodicMode ? "Crear y abrir caja periódica" : "Abrir caja diaria"}
                 </button>
               )}
             </div>
@@ -467,12 +487,18 @@ export default function CashRegisterPanel({
         </>
       )}
 
-      {/* 3. Historial de jornadas diarias */}
+      {/* Historial de cierres */}
       <section className="space-y-3 border-t pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Historial de jornadas y cierres</h2>
-            <p className="text-xs text-slate-600">Jornadas diarias por caja con arqueo de efectivo, diferencias e impresión de resumen.</p>
+            <h2 className="text-base font-semibold text-slate-900">
+              {isPeriodicMode ? "Historial de períodos y cierres" : "Historial de cierres diarios"}
+            </h2>
+            <p className="text-xs text-slate-600">
+              {isPeriodicMode
+                ? "Períodos cerrados de cajas mensuales o de tesorería con arqueo e impresión de resumen."
+                : "Jornadas diarias por caja con arqueo de efectivo, diferencias e impresión de resumen."}
+            </p>
           </div>
           {historyRegisterNames.length > 1 && (
             <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
@@ -559,7 +585,9 @@ export default function CashRegisterPanel({
               {!filteredHistory.length && (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-slate-600">
-                    Todavía no hay jornadas de caja registradas.
+                    {isPeriodicMode
+                      ? "Todavía no hay períodos registrados en cajas periódicas."
+                      : "Todavía no hay jornadas diarias registradas."}
                   </td>
                 </tr>
               )}
