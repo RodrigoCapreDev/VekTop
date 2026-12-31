@@ -16,6 +16,7 @@ from catalog.models import Item
 from clinics.models import Clinic
 from clinics.views import active_branch
 from patients.models import Owner
+from .registers import payment_session, transfer_cash
 from .models import (
     Allocation,
     CashMovement,
@@ -158,7 +159,7 @@ def create_order_line(clinic, order, line_data, actor):
     )
 
 
-def apply_order_payments(clinic, order, payment_entries, actor):
+def apply_order_payments(clinic, order, payment_entries, actor, session):
     if not payment_entries:
         return []
     if order.status == "void":
@@ -199,6 +200,7 @@ def apply_order_payments(clinic, order, payment_entries, actor):
     created_payments = []
     for row in resolved:
         payment = Payment.objects.create(
+            cash_session=session,
             clinic=clinic,
             owner=order.owner,
             estimate=None,
@@ -421,7 +423,7 @@ class ServiceOrderViewSet(
         if not payment_entries and data.get("payment"):
             payment_entries = [data["payment"]]
         if payment_entries:
-            apply_order_payments(clinic, order, payment_entries, request.user)
+            apply_order_payments(clinic, order, payment_entries, request.user, payment_session(clinic, request.data))
 
         if data.get("issue_internal_document"):
             issue_internal_document_for_order(
@@ -581,7 +583,7 @@ class ServiceOrderViewSet(
 
         payment_entries = list(data.get("payments") or [])
         if payment_entries:
-            apply_order_payments(clinic, order, payment_entries, request.user)
+            apply_order_payments(clinic, order, payment_entries, request.user, payment_session(clinic, request.data))
 
         if data.get("issue_internal_document"):
             if order.status != "closed":
@@ -810,6 +812,7 @@ class PaymentViewSet(
                 raise serializers.ValidationError("El cliente seleccionado no está disponible.")
 
         payment = Payment.objects.create(
+            cash_session=payment_session(clinic, request.data),
             clinic=clinic,
             owner=owner,
             estimate=None,
@@ -914,6 +917,7 @@ class PaymentViewSet(
                 f"No hay saldo disponible suficiente para devolver (disponible: ${available:,.2f})."
             )
         refund = Refund.objects.create(
+            cash_session=payment_session(clinic, request.data),
             clinic=clinic,
             payment=payment,
             amount=amount,
@@ -959,7 +963,12 @@ class CashSessionViewSet(
 
     @action(detail=False, methods=["get"], url_path="current")
     def current(self, request):
-        session = self.base_queryset().filter(status="open").first()
+        session = payment_session(request.user.clinic, request.query_params) if "cash_session_id" in request.query_params else None
+        if session is None:
+            sessions = list(self.base_queryset().filter(status="open")[:2])
+            if len(sessions) > 1:
+                raise serializers.ValidationError("Indicá cash_session_id para elegir una caja.")
+            session = sessions[0] if sessions else None
         if session is None:
             return Response({"session": None})
         return Response({"session": CashSessionSerializer(session).data})
@@ -969,20 +978,16 @@ class CashSessionViewSet(
     def open_session(self, request):
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
         branch = active_branch(request.user)
-        existing = CashSession.objects.filter(clinic=clinic, status="open").first()
-        if existing is not None:
-            if existing.business_date < clinic_today(clinic):
-                raise serializers.ValidationError(
-                    f"Quedó abierta la caja del {existing.business_date:%d/%m/%Y}. "
-                    "Cerrala antes de abrir la caja de hoy."
-                )
-            raise serializers.ValidationError(
-                "Ya hay una caja abierta hoy. Cerrala antes de abrir una nueva jornada."
-            )
         serializer = CashSessionOpenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        name = " ".join(data["name"].split())
+        if CashSession.objects.filter(clinic=clinic, status="open", name__iexact=name).exists():
+            raise serializers.ValidationError("Ya existe una caja abierta con ese nombre.")
+        if data.get("business_date") and data["business_date"] != clinic_today(clinic):
+            raise serializers.ValidationError("La apertura debe corresponder al día de hoy.")
         session = CashSession.objects.create(
+            name=name,
             clinic=clinic,
             branch=branch,
             business_date=data.get("business_date") or clinic_today(clinic),
@@ -1001,6 +1006,37 @@ class CashSessionViewSet(
         )
         session = self.base_queryset().get(pk=session.pk)
         return Response(CashSessionSerializer(session).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="transfer")
+    @transaction.atomic
+    def transfer(self, request):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        return Response(transfer_cash(clinic, request.user, active_branch(request.user), request.data),
+                        status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="pool")
+    @transaction.atomic
+    def pool(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
+        if session.status != "open" or session.business_date != clinic_today(clinic):
+            raise serializers.ValidationError("El pozo requiere una caja abierta de hoy.")
+        money = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0"))
+        reserve = money.run_validation(request.data.get("change_left"))
+        reviewed = money.run_validation(request.data.get("reviewed_cash"))
+        cash = Decimal(compute_cash_session_summary(session)["expected_cash"])
+        if cash != reviewed:
+            raise serializers.ValidationError("El saldo cambió. Actualizá la caja antes de retirar.")
+        if reserve >= cash:
+            raise serializers.ValidationError("El cambio debe ser menor al efectivo disponible.")
+        movement = CashMovement.objects.create(
+            clinic=clinic, session=session, recorded_by=request.user, occurred_at=timezone.now(),
+            kind="out", amount=cash - reserve, change_left=reserve,
+            description=f"Pozo · Cambio reservado para la próxima apertura: $ {reserve:.2f}",
+        )
+        AuditEvent.objects.create(clinic=clinic, actor=request.user, action="billing.cash_session.pool",
+                                  entity="CashMovement", entity_id=movement.pk)
+        return Response({"total": str(movement.amount)}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="movements")
     @transaction.atomic
@@ -1055,6 +1091,8 @@ class CashSessionViewSet(
         expected_non_cash = Decimal(summary["expected_non_cash"])
         expected_total = Decimal(summary["expected_total"])
         counted_cash = round_money(data["counted_cash"])
+        if "reviewed_cash" in data and data["reviewed_cash"] != expected_cash:
+            raise serializers.ValidationError("Cambió el efectivo calculado. Actualizá la caja y repetí el arqueo.")
         difference = round_money(counted_cash - expected_cash)
 
         session.status = "closed"

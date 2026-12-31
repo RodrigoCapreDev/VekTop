@@ -1,10 +1,8 @@
-import DateTimeField from "../DateTimeField"
 import React, { useEffect, useId, useRef, useState } from "react"
 import {
   AlertTriangle, ArrowDownCircle, ArrowUpCircle, Check, Lock,
   Printer, Unlock, X,
 } from "lucide-react"
-import { localDay } from "../../data/mockData"
 import { shortDate } from "../../data/patients"
 import { ars, formatDateTime } from "../../data/billing"
 
@@ -58,14 +56,14 @@ export function printCashCloseReport(session) {
         </td>
       </tr>
     `).join("")
-    : `<tr><td colspan="4" style="padding:10px;text-align:center;color:#64748b">Sin movimientos manuales de efectivo.</td></tr>`
+    : `<tr><td colspan="4" style="padding:10px;text-align:center;color:#64748b">Sin movimientos de efectivo.</td></tr>`
 
   win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Cierre de caja ${esc(session.business_date)}</title></head>
   <body style="font-family:Inter,system-ui,sans-serif;color:#0f172a;padding:32px;max-width:740px;margin:auto">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f766e;padding-bottom:14px">
       <div>
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#0f766e;font-weight:700">Resumen de cierre de caja</div>
-        <h1 style="margin:4px 0 0;font-size:22px">Jornada ${esc(shortDate(session.business_date))} · ${esc(session.branch_name)}</h1>
+        <h1 style="margin:4px 0 0;font-size:22px">${esc(session.name)} · ${esc(shortDate(session.business_date))} · ${esc(session.branch_name)}</h1>
       </div>
       <div style="text-align:right;font-size:12px;color:#475569">
         <div>Apertura: ${esc(formatDateTime(session.opened_at))} (${esc(session.opened_by_name)})</div>
@@ -79,11 +77,11 @@ export function printCashCloseReport(session) {
         <div style="font-size:16px;font-weight:700;margin-top:4px">${esc(ars(session.opening_amount))}</div>
       </div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px">
-        <div style="color:#64748b">Efectivo esperado</div>
+        <div style="color:#64748b">Efectivo calculado</div>
         <div style="font-size:16px;font-weight:700;margin-top:4px">${esc(ars(session.expected_cash))}</div>
       </div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px">
-        <div style="color:#64748b">Efectivo contado</div>
+        <div style="color:#64748b">Efectivo declarado</div>
         <div style="font-size:16px;font-weight:700;margin-top:4px">${session.counted_cash != null ? esc(ars(session.counted_cash)) : "—"}</div>
       </div>
       <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px">
@@ -107,7 +105,7 @@ export function printCashCloseReport(session) {
       <tbody>${methodRows}</tbody>
     </table>
 
-    <h2 style="font-size:14px;margin:22px 0 8px">Movimientos manuales de efectivo</h2>
+    <h2 style="font-size:14px;margin:22px 0 8px">Movimientos de efectivo</h2>
     <table style="width:100%;border-collapse:collapse;font-size:12px">
       <thead>
         <tr style="background:#f8fafc;text-align:left">
@@ -122,7 +120,7 @@ export function printCashCloseReport(session) {
 
     <div style="margin-top:20px;border-top:1px solid #cbd5e1;padding-top:12px;font-size:13px">
       <div>Otros medios (transferencias, tarjetas, MP): <strong>${esc(ars(session.expected_non_cash))}</strong></div>
-      <div style="margin-top:4px;font-size:15px">Total jornada (efectivo esperado + otros medios): <strong>${esc(ars(session.expected_total))}</strong></div>
+      <div style="margin-top:4px;font-size:15px">Total jornada (efectivo calculado + otros medios): <strong>${esc(ars(session.expected_total))}</strong></div>
       ${session.closing_notes ? `<p style="margin-top:10px;color:#475569"><strong>Observaciones:</strong> ${esc(session.closing_notes)}</p>` : ""}
     </div>
   </body></html>`)
@@ -131,13 +129,17 @@ export function printCashCloseReport(session) {
   win.print()
 }
 
-export function OpenCashModal({ onSubmit, close }) {
+export function OpenCashModal({ history, defaultName, onSubmit, close }) {
   const ref = useRef(null)
   const idPrefix = useId()
   useEffect(() => { ref.current.showModal() }, [])
 
-  const [businessDate, setBusinessDate] = useState(localDay())
-  const [openingAmount, setOpeningAmount] = useState("0")
+  const [name, setName] = useState(defaultName)
+  const last = history.find(s => s.name.toLowerCase() === name.trim().toLowerCase())
+  const [customAmount, setCustomAmount] = useState(null)
+  const hasPool = last?.movements?.some(m => m.change_left != null)
+  const openingAmount = customAmount ?? (hasPool ? last.counted_cash : "0")
+  const recentNames = [...new Set(history.map(s => s.name))].slice(0, 4)
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -148,7 +150,7 @@ export function OpenCashModal({ onSubmit, close }) {
     setError("")
     try {
       await onSubmit({
-        business_date: businessDate,
+        name: name.trim(),
         opening_amount: openingAmount || "0",
         opening_notes: notes.trim(),
       })
@@ -172,17 +174,24 @@ export function OpenCashModal({ onSubmit, close }) {
             onClick={() => ref.current.close()}><X size={18}/></button>
         </div>
 
+        {!!recentNames.length && <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-600">Recientes</span>
+          {recentNames.map(label => <button type="button" key={label}
+            onClick={() => { setName(label); setCustomAmount(null) }}
+            className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">{label}</button>)}
+        </div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor={idPrefix + "-date"} className="block font-medium">Fecha de jornada</label>
-            <DateTimeField id={idPrefix + "-date"} type="date" required className="field"
-              value={businessDate} onChange={e => setBusinessDate(e.target.value)}/>
+            <label htmlFor={idPrefix + "-name"} className="block font-medium">Nombre de caja</label>
+            <input id={idPrefix + "-name"} className="field" required maxLength={60}
+              placeholder="Ej. Recepción" value={name} onChange={e => { setName(e.target.value); setCustomAmount(null) }}/>
           </div>
           <div>
             <label htmlFor={idPrefix + "-amt"} className="block font-medium">Fondo inicial efectivo (ARS)</label>
             <input id={idPrefix + "-amt"} type="number" step="0.01" min="0" required autoFocus
               className="field tabular-nums" value={openingAmount}
-              onChange={e => setOpeningAmount(e.target.value)}/>
+              onChange={e => setCustomAmount(e.target.value)}/>
+            {last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. Verificá el cambio antes de abrir.</p>}
           </div>
         </div>
 
@@ -284,14 +293,14 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
 
   const summary = session.summary || {}
   const expectedCash = Number(session.expected_cash || 0)
-  const [countedCash, setCountedCash] = useState(String(expectedCash))
+  const [countedCash, setCountedCash] = useState("")
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
   const countedNum = countedCash === "" ? null : Number(countedCash)
   const liveDiff = countedNum !== null && !Number.isNaN(countedNum)
-    ? Math.round((countedNum - expectedCash) * 100) / 100
+    ? (Math.round(countedNum * 100) - Math.round(expectedCash * 100)) / 100
     : null
   const [diffText, diffBadge] = liveDiff !== null ? diffMeta(liveDiff) : ["", ""]
 
@@ -302,6 +311,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
     try {
       await onSubmit(session.id, {
         counted_cash: countedCash,
+        reviewed_cash: session.expected_cash,
         closing_notes: notes.trim(),
       })
       ref.current.close()
@@ -322,7 +332,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
           </div>
           <div className="min-w-0 flex-1">
             <h1 id={idPrefix + "-title"} className="text-lg font-semibold sm:text-xl">
-              Arqueo y cierre de caja · {shortDate(session.business_date)}
+              Arqueo y cierre de caja · {session.name} · {shortDate(session.business_date)}
             </h1>
             <p className="text-xs text-slate-600">
               Abierta {formatDateTime(session.opened_at)} por {session.opened_by_name}
@@ -333,6 +343,18 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
         </header>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
+          <div className="grid items-center gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-3">
+            <div>Calculado<strong className="mt-1 block text-lg tabular-nums">{ars(expectedCash)}</strong></div>
+            <label className="font-medium">Declarado
+              <input type="number" step="0.01" min="0" required autoFocus placeholder="Contá el efectivo"
+                className="field bg-white tabular-nums" value={countedCash} onChange={e => setCountedCash(e.target.value)}/>
+            </label>
+            <div aria-live="polite">Diferencia
+              <span className={"mt-1 block rounded-lg px-2 py-1.5 text-sm font-semibold " + diffBadge}>
+                {liveDiff === null ? "—" : liveDiff === 0 ? ars(0) + " · Cuadrada" : diffText}
+              </span>
+            </div>
+          </div>
           {openOrdersCount > 0 && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700"/>
@@ -345,14 +367,14 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
 
           {/* Fórmula del cajón de efectivo */}
           <div className="rounded-xl border bg-slate-50 p-4 text-xs">
-            <h2 className="font-semibold uppercase tracking-wide text-slate-600">Cálculo de efectivo esperado en cajón</h2>
+            <h2 className="font-semibold uppercase tracking-wide text-slate-600">Cálculo de efectivo calculado en cajón</h2>
             <dl className="mt-3 space-y-1.5">
               <div className="flex justify-between"><dt className="text-slate-600">Fondo inicial</dt><dd className="font-medium tabular-nums">{ars(session.opening_amount)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-600">Cobros y señas en efectivo (neto)</dt><dd className="font-medium tabular-nums text-emerald-700">+ {ars(summary.cash_payments_net)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Ingresos manuales de efectivo</dt><dd className="font-medium tabular-nums text-emerald-700">+ {ars(summary.cash_in)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-600">Ingresos de efectivo</dt><dd className="font-medium tabular-nums text-emerald-700">+ {ars(summary.cash_in)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-600">Egresos / retiros de efectivo</dt><dd className="font-medium tabular-nums text-red-700">− {ars(summary.cash_out)}</dd></div>
               <div className="flex justify-between border-t pt-2 text-sm font-semibold text-slate-900">
-                <dt>Efectivo esperado en cajón</dt>
+                <dt>Efectivo calculado en cajón</dt>
                 <dd className="tabular-nums text-teal-900">{ars(session.expected_cash)}</dd>
               </div>
             </dl>
@@ -385,29 +407,6 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
               </table>
             </div>
           )}
-
-          {/* Conteo físico */}
-          <div className="grid gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4 sm:grid-cols-2 sm:items-end">
-            <div>
-              <label htmlFor={idPrefix + "-counted"} className="block font-semibold text-slate-900">
-                Efectivo contado real en cajón (ARS)
-              </label>
-              <input id={idPrefix + "-counted"} type="number" step="0.01" min="0" required autoFocus
-                className="field mt-1.5 text-base font-semibold tabular-nums"
-                value={countedCash} onChange={e => setCountedCash(e.target.value)}/>
-            </div>
-            <div className="flex flex-col items-start gap-1 sm:items-end">
-              <span className="text-xs text-slate-600">Resultado del arqueo</span>
-              {liveDiff !== null && (
-                <span className={"rounded-full px-3 py-1 text-xs font-semibold " + diffBadge}>
-                  {diffText}
-                </span>
-              )}
-              <span className="text-[11px] text-slate-500">
-                Otros medios: <strong>{ars(session.expected_non_cash)}</strong>
-              </span>
-            </div>
-          </div>
 
           <div>
             <label htmlFor={idPrefix + "-notes"} className="block font-medium">Observaciones del cierre</label>
@@ -451,7 +450,7 @@ export function CashSessionDetailModal({ session, close }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 id={idPrefix + "-title"} className="text-lg font-semibold">
-                Cierre de caja · {shortDate(session.business_date)}
+                Cierre de caja · {session.name} · {shortDate(session.business_date)}
               </h1>
               <span className={"rounded-full px-2.5 py-0.5 text-xs font-semibold " + diffBadge}>{diffText}</span>
             </div>
@@ -471,11 +470,11 @@ export function CashSessionDetailModal({ session, close }) {
               <p className="mt-1 font-semibold tabular-nums">{ars(session.opening_amount)}</p>
             </div>
             <div className="rounded-xl border bg-slate-50 p-3">
-              <p className="text-[11px] uppercase text-slate-500">Efectivo esperado</p>
+              <p className="text-[11px] uppercase text-slate-500">Efectivo calculado</p>
               <p className="mt-1 font-semibold tabular-nums">{ars(session.expected_cash)}</p>
             </div>
             <div className="rounded-xl border bg-slate-50 p-3">
-              <p className="text-[11px] uppercase text-slate-500">Efectivo contado</p>
+              <p className="text-[11px] uppercase text-slate-500">Efectivo declarado</p>
               <p className="mt-1 font-semibold tabular-nums">
                 {session.counted_cash != null ? ars(session.counted_cash) : "—"}
               </p>
@@ -521,7 +520,7 @@ export function CashSessionDetailModal({ session, close }) {
 
           {!!movements.length && (
             <div>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Movimientos manuales de efectivo</h2>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Movimientos de efectivo</h2>
               <div className="divide-y rounded-xl border text-xs">
                 {movements.map(m => (
                   <div key={m.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">

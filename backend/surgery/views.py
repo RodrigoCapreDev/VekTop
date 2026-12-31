@@ -17,6 +17,7 @@ from appointments.views import (
     parse_uuid_param,
     require_admin,
 )
+from billing.registers import payment_session
 from billing.models import Payment, ServiceOrder
 from catalog.models import Estimate, EstimateLine, Item
 from clinical.models import Encounter
@@ -620,6 +621,7 @@ class SurgeryViewSet(
         data = serializer.validated_data
 
         payment = Payment.objects.create(
+            cash_session=payment_session(clinic, request.data),
             clinic=clinic,
             owner=surgery.appointment.owner,
             estimate=accepted,

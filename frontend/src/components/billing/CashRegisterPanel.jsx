@@ -23,6 +23,9 @@ function linkedOrdersForPayment(pay, ordersById) {
 
 function buildSessionLedger(session, payments, ordersById) {
   if (!session) return []
+  const belongs = row => row.cash_session_id
+    ? row.cash_session_id === session.id
+    : session.name.toLowerCase() === "principal"
   const openedMs = Date.parse(session.opened_at)
   const closedMs = session.closed_at ? Date.parse(session.closed_at) : Infinity
   const rows = []
@@ -30,7 +33,7 @@ function buildSessionLedger(session, payments, ordersById) {
   for (const pay of payments) {
     const linkedOrders = linkedOrdersForPayment(pay, ordersById)
     const paidMs = Date.parse(pay.paid_at)
-    if (paidMs >= openedMs && paidMs <= closedMs) {
+    if (belongs(pay) && paidMs >= openedMs && paidMs <= closedMs) {
       rows.push({
         id: "pay-" + pay.id,
         paymentId: pay.id,
@@ -52,7 +55,7 @@ function buildSessionLedger(session, payments, ordersById) {
     }
     for (const ref of pay.refunds || []) {
       const refMs = Date.parse(ref.refunded_at)
-      if (refMs >= openedMs && refMs <= closedMs) {
+      if (belongs(ref) && refMs >= openedMs && refMs <= closedMs) {
         rows.push({
           id: "ref-" + ref.id,
           paymentId: pay.id,
@@ -82,14 +85,14 @@ function buildSessionLedger(session, payments, ordersById) {
       paymentId: null,
       paymentKind: null,
       direction: mov.kind === "in" ? "in" : "out",
-      kind: mov.kind === "in" ? "Ingreso caja" : "Egreso caja",
+      kind: mov.change_left != null ? "Pozo" : mov.transfer_id ? "Transferencia" : mov.kind === "in" ? "Ingreso caja" : "Egreso caja",
       occurredAt: mov.occurred_at,
       ts: movMs,
       method: "Efectivo",
       isCash: true,
       title: mov.description,
       ownerId: null,
-      detail: mov.kind === "in" ? "Movimiento manual de ingreso" : "Movimiento manual de egreso",
+      detail: mov.change_left != null ? "Cambio " + ars(mov.change_left) : mov.transfer_id ? "Operación " + mov.transfer_id.slice(0, 8) : mov.kind === "in" ? "Movimiento manual de ingreso" : "Movimiento manual de egreso",
       actor: mov.recorded_by_name,
       amount: Number(mov.amount),
       linkedOrders: [],
@@ -154,7 +157,7 @@ export default function CashRegisterPanel({
               </p>
               {lastClosed && (
                 <p className="pt-1 text-xs text-slate-600">
-                  Último cierre ({shortDate(lastClosed.business_date)}): efectivo contado{" "}
+                  Último cierre ({shortDate(lastClosed.business_date)}): efectivo declarado{" "}
                   <strong>{ars(lastClosed.counted_cash)}</strong> · cerrado por {lastClosed.closed_by_name}.
                 </p>
               )}
@@ -190,7 +193,7 @@ export default function CashRegisterPanel({
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                    <Unlock size={13}/>Caja abierta · {shortDate(openSession.business_date)}
+                    <Unlock size={13}/>{openSession.name} · {shortDate(openSession.business_date)}
                   </span>
                   <span className="text-xs text-slate-600">
                     Abierta {formatDateTime(openSession.opened_at)} por {openSession.opened_by_name}
@@ -205,7 +208,7 @@ export default function CashRegisterPanel({
                   <ArrowLeftRight size={15}/>Registrar ingreso / egreso
                 </button>
                 <button type="button" className="primary" onClick={onCloseCash}>
-                  <Lock size={15}/>Cerrar caja del día
+                  <Lock size={15}/>Cerrar caja
                 </button>
               </div>
             </div>
@@ -233,7 +236,7 @@ export default function CashRegisterPanel({
                 <p className="text-[11px] text-slate-500">Retiros, gastos y devoluciones</p>
               </div>
               <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3.5">
-                <p className="text-xs font-medium text-teal-900">Efectivo esperado en cajón</p>
+                <p className="text-xs font-medium text-teal-900">Efectivo calculado</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-teal-950">
                   {ars(openSession.expected_cash)}
                 </p>
@@ -274,7 +277,7 @@ export default function CashRegisterPanel({
                   Ingresos y egresos del día ({ledger.length})
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Detalle cronológico de cobros, señas, devoluciones y movimientos manuales. Tocá un cobro o su venta para ver el detalle.
+                  Detalle cronológico de cobros, señas, devoluciones y movimientos de caja. Tocá un cobro o su venta para ver el detalle.
                 </p>
               </div>
               <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
@@ -414,10 +417,10 @@ export default function CashRegisterPanel({
                 <th scope="col" className="px-4 py-3">Jornada</th>
                 <th scope="col" className="px-4 py-3">Apertura / Cierre</th>
                 <th scope="col" className="px-4 py-3 text-right">Fondo</th>
-                <th scope="col" className="px-4 py-3 text-right">Ef. esperado</th>
-                <th scope="col" className="px-4 py-3 text-right">Ef. contado</th>
+                <th scope="col" className="px-4 py-3 text-right">Calculado</th>
+                <th scope="col" className="px-4 py-3 text-right">Declarado</th>
                 <th scope="col" className="px-4 py-3 text-right">Otros medios</th>
-                <th scope="col" className="px-4 py-3">Estado / Dif.</th>
+                <th scope="col" className="px-4 py-3">Diferencia</th>
                 <th scope="col" className="px-4 py-3 text-right">Resumen</th>
               </tr>
             </thead>
@@ -431,7 +434,7 @@ export default function CashRegisterPanel({
                 return (
                   <tr key={s.id} className="hover:bg-slate-50/70">
                     <th scope="row" className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
-                      {shortDate(s.business_date)}
+                      {s.name} · {shortDate(s.business_date)}
                       <p className="text-xs font-normal text-slate-500">{s.branch_name}</p>
                     </th>
                     <td className="px-4 py-3 text-xs text-slate-600">

@@ -27,4 +27,5 @@ class SchemaContractTests(SimpleTestCase):
         links = list(import_module("clinics.migrations.0002_postgres_integrity").LINKS)
         links.extend(import_module("billing.migrations.0004_serviceorder_owner").TENANT_LINKS)
         links.extend(import_module("billing.migrations.0005_cash_sessions").TENANT_LINKS)
+        links.extend(import_module("billing.migrations.0009_caja_pozo").TENANT_LINKS)
         self.assertEqual(expected, set(links))

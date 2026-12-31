@@ -94,8 +94,8 @@ export default function BillingDirectory({ account }) {
     return updated
   }
 
-  async function refundPayment(paymentId, amount, reason) {
-    const updated = await api(`payments/${paymentId}/refund`, { amount, reason })
+  async function refundPayment(paymentId, amount, reason, cashSessionId) {
+    const updated = await api(`payments/${paymentId}/refund`, { amount, reason, cash_session_id: cashSessionId })
     await reload()
     return updated
   }
@@ -122,6 +122,14 @@ export default function BillingDirectory({ account }) {
     const updated = await api(`orders/${orderId}/sales-invoice/${invId}/void`, { reason })
     await reload()
     return updated
+  }
+
+  async function transferCash(body) {
+    const receipt = body.change_left !== undefined
+      ? await api(`cash-sessions/${body.session_id}/pool`, body)
+      : await api("cash-sessions/transfer", body)
+    await reload()
+    return receipt
   }
 
   async function openCashSession(body) {
@@ -162,6 +170,8 @@ export default function BillingDirectory({ account }) {
       clients={data.clients}
       items={data.items}
       cashSessions={data.cashSessions}
+      onTransferCash={transferCash}
+      onReloadCash={reload}
       onOpenCash={openCashSession}
       onAddCashMovement={addCashMovement}
       onCloseCash={closeCashSession}
