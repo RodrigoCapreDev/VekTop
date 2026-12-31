@@ -212,11 +212,11 @@ export default function CounterSaleModal({
             onClick={() => ref.current.close()}><X size={19}/></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/40 px-4 py-5 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + ÍTEMS + DESCUENTOS + MEDIOS DE PAGO */}
-            <div className="min-w-0 space-y-5">
-              <div className="space-y-3 rounded-xl border bg-white p-4 shadow-2xs">
+            <div className="min-w-0 divide-y">
+              <div className="space-y-3 pb-5">
                 {lockedClient ? (
                   <div className="text-xs text-slate-700">
                     <span className="font-medium text-slate-500">Cliente:</span>{" "}
@@ -274,9 +274,9 @@ export default function CounterSaleModal({
               </div>
 
               {/* Ítems y descuentos */}
-              <section className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-4 py-5">
                 {!regularItems.length && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
                     Todavía no hay ítems en el catálogo. Cargá productos o servicios primero en Catálogo.
                   </p>
                 )}
@@ -293,9 +293,9 @@ export default function CounterSaleModal({
                   {lines.map((line, idx) => {
                     const sub = roundMoney(Number(line.quantity || 0) * Number(line.unit_price || 0))
                     return (
-                      <div key={idx} className="grid gap-2 rounded-xl border bg-slate-50/70 p-3 sm:grid-cols-[1.6fr_76px_115px_auto] sm:items-end">
+                      <div key={idx} className="grid gap-2 sm:grid-cols-[minmax(0,1.6fr)_76px_115px_auto] sm:items-end">
                         <div>
-                          <label htmlFor={`${idPrefix}-item-${idx}`} className="block text-[11px] font-medium text-slate-600">
+                          <label htmlFor={`${idPrefix}-item-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>
                             Ítem del catálogo
                           </label>
                           <select id={`${idPrefix}-item-${idx}`} required className="field py-1.5 text-xs"
@@ -309,20 +309,20 @@ export default function CounterSaleModal({
                           </select>
                         </div>
                         <div>
-                          <label htmlFor={`${idPrefix}-qty-${idx}`} className="block text-[11px] font-medium text-slate-600">Cant.</label>
+                          <label htmlFor={`${idPrefix}-qty-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>Cant.</label>
                           <input id={`${idPrefix}-qty-${idx}`} required type="number" step="0.001" min="0.001"
                             className="field py-1.5 text-xs tabular-nums" value={line.quantity}
                             onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, quantity: e.target.value } : r))}/>
                         </div>
                         <div>
-                          <label htmlFor={`${idPrefix}-price-${idx}`} className="block text-[11px] font-medium text-slate-600">Precio unit.</label>
+                          <label htmlFor={`${idPrefix}-price-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>Precio unit.</label>
                           <input id={`${idPrefix}-price-${idx}`} required type="number" step="0.01" min="0"
                             className="field py-1.5 text-xs tabular-nums" value={line.unit_price}
                             placeholder="0"
                             onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, unit_price: e.target.value } : r))}/>
                         </div>
-                        <div className="flex items-center justify-between gap-2 sm:justify-end">
-                          <span className="text-xs font-semibold tabular-nums text-slate-800">{ars(sub)}</span>
+                        <div className="flex h-10 items-center justify-between gap-2 sm:justify-end">
+                          <span className="min-w-14 text-right text-xs font-semibold tabular-nums text-slate-800">{ars(sub)}</span>
                           {lines.length > 1 && (
                             <button type="button" aria-label="Quitar renglón"
                               onClick={() => setLines(rows => rows.filter((_, i) => i !== idx))}
@@ -338,15 +338,15 @@ export default function CounterSaleModal({
 
                 {/* Descuentos */}
                 {!!discountItems.length && (
-                  <div className="space-y-2.5 border-t pt-3.5">
+                  <div className="space-y-2.5 pt-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
                         <Percent size={13}/>Descuentos
                       </span>
-                      <div className="ml-auto flex flex-wrap items-center gap-2">
+                      <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
                         <select
                           aria-label="Elegir descuento del catálogo"
-                          className="field w-auto py-1 text-xs"
+                          className="field w-full sm:w-64 text-xs"
                           value={selectedDiscountId}
                           onChange={e => setSelectedDiscountId(e.target.value)}>
                           <option value="">Elegir descuento…</option>
@@ -360,7 +360,7 @@ export default function CounterSaleModal({
                           })}
                         </select>
                         <button type="button" disabled={!selectedDiscountId} onClick={addDiscountRow}
-                          className="secondary border-emerald-200 bg-emerald-50 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
+                          className="secondary shrink-0 border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
                           <Tag size={12}/>Aplicar
                         </button>
                       </div>
@@ -368,7 +368,7 @@ export default function CounterSaleModal({
 
                     {resolvedDiscounts.map(d => (
                       <div key={d.key}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs">
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-xs">
                         <div className="min-w-0">
                           <p className="font-semibold text-emerald-950">{d.description}</p>
                           {d.scopeLabel && !d.manual && (
@@ -402,7 +402,7 @@ export default function CounterSaleModal({
               </section>
 
               {/* Medios de pago abajo */}
-              <section className="space-y-3 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-3 pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
                     <Wallet size={17} className="text-teal-700"/>Medios de pago
@@ -422,7 +422,7 @@ export default function CounterSaleModal({
                     disabled={busy}
                   />
                 ) : (
-                  <p className="rounded-xl border bg-slate-50 p-3 text-xs text-slate-600">
+                  <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
                     Quedará guardada en <strong>Comandas</strong> abiertas para seguir cargando ítems y facturar después.
                   </p>
                 )}
@@ -430,7 +430,7 @@ export default function CounterSaleModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN Y CONFIRMACIÓN */}
-            <aside className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-4 rounded-xl bg-slate-50/80 p-4 sm:p-5 lg:sticky lg:top-0">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   Resumen de la {collectNow ? "venta" : "comanda"}

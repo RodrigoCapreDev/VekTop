@@ -179,12 +179,12 @@ export default function NewPaymentModal({
             onClick={() => ref.current.close()}><X size={19}/></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-50/40 px-4 py-5 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-6">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + OPERACIÓN + MEDIOS DE PAGO */}
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0 divide-y">
               {/* Cliente / Consumidor final */}
-              <section className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-4 pb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">¿A quién le cobrás?</span>
                   <div className="flex flex-wrap rounded-lg bg-slate-100 p-1">
@@ -215,7 +215,7 @@ export default function NewPaymentModal({
                     onChange={handleClientChange}
                   />
                 ) : (
-                  <p className="rounded-xl border bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                  <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
                     Cobro de mostrador como <strong>Consumidor final</strong> sin ficha de cliente.
                   </p>
                 )}
@@ -302,14 +302,14 @@ export default function NewPaymentModal({
                     </div>
                   </fieldset>
                 ) : (
-                  <p className="rounded-xl border border-dashed bg-slate-50/70 px-4 py-3 text-xs text-slate-600">
+                  <p className="text-xs text-slate-500">
                     Buscá un cliente arriba para ver si tiene comandas o ventas con saldo pendiente, o cambiá a <strong>Consumidor final</strong> para un cobro rápido de mostrador.
                   </p>
                 )}
               </section>
 
               {/* Medios de pago múltiples */}
-              <section className="space-y-3 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-3 pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
                     <Wallet size={17} className="text-teal-700"/>Medios de pago
@@ -331,7 +331,7 @@ export default function NewPaymentModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN */}
-            <aside className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-4 rounded-xl bg-slate-50/80 p-4 sm:p-5 lg:sticky lg:top-0">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-slate-900">Resumen del cobro</h2>
                 {selectedOrder && onOpenOrder && (
@@ -348,7 +348,7 @@ export default function NewPaymentModal({
               </div>
 
               {!readyToPickOrder ? (
-                <p className="rounded-xl border border-dashed bg-slate-50 p-4 text-xs text-slate-600">
+                <p className="text-xs text-slate-500">
                   Seleccioná un cliente o elegí <strong>Consumidor final</strong> para ver el resumen del cobro.
                 </p>
               ) : selectedOrder ? (

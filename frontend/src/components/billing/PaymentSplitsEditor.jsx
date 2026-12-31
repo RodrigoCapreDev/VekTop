@@ -75,13 +75,13 @@ export default function PaymentSplitsEditor({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {rows.map((row, idx) => (
           <div
             key={row.key}
-            className="grid gap-2 rounded-xl border bg-slate-50/70 p-3 sm:grid-cols-[155px_135px_minmax(0,1fr)_auto] sm:items-end">
+            className="grid gap-2 sm:grid-cols-[155px_135px_minmax(0,1fr)_auto] sm:items-end">
             <div>
-              <label htmlFor={`${idPrefix}-pm-${idx}`} className="block text-[11px] font-medium text-slate-600">
+              <label htmlFor={`${idPrefix}-pm-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>
                 Medio de pago {rows.length > 1 ? `#${idx + 1}` : ""}
               </label>
               <select
@@ -94,7 +94,7 @@ export default function PaymentSplitsEditor({
               </select>
             </div>
             <div>
-              <label htmlFor={`${idPrefix}-pa-${idx}`} className="block text-[11px] font-medium text-slate-600">
+              <label htmlFor={`${idPrefix}-pa-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>
                 Importe (ARS)
               </label>
               <input
@@ -110,7 +110,7 @@ export default function PaymentSplitsEditor({
               />
             </div>
             <div>
-              <label htmlFor={`${idPrefix}-pr-${idx}`} className="block text-[11px] font-medium text-slate-600">
+              <label htmlFor={`${idPrefix}-pr-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>
                 Referencia / lote
               </label>
               <input
@@ -122,7 +122,7 @@ export default function PaymentSplitsEditor({
                 onChange={e => updateRow(row.key, { reference: e.target.value })}
               />
             </div>
-            <div className="flex items-center justify-end">
+            <div className="flex h-10 items-center justify-end">
               {rows.length > 1 ? (
                 <button
                   type="button"
@@ -167,12 +167,12 @@ export default function PaymentSplitsEditor({
       </div>
 
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-xs ${
           overpaid
-            ? "border-red-200 bg-red-50 text-red-900"
+            ? "bg-red-50 text-red-900"
             : !freeAmount && remaining === 0 && plannedTotal > 0
-              ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-              : "border-slate-200 bg-slate-50 text-slate-700"
+              ? "bg-emerald-50/80 text-emerald-950"
+              : "bg-slate-100/70 text-slate-700"
         }`}>
         <span className="inline-flex items-center gap-1.5 font-medium">
           {!freeAmount && remaining === 0 && plannedTotal > 0 ? (
