@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { useOutletContext, useSearchParams } from "react-router-dom"
+import { settingsView } from "../components/layout/SectionNav"
 import UserDirectory from "../components/UserDirectory"
-import { AccountSettings } from "../components/AccountSettings"
 import { Building2, Check, Stethoscope } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
 
@@ -86,9 +86,7 @@ export default function ClinicSettings({ clinic, save, updateProfile }) {
   const { toggle } = useOutletContext()
   const readOnly = clinic.role !== "admin"
   const [params] = useSearchParams()
-  const sections = { cuenta: "Mi cuenta", clinica: "Clínica", profesionales: "Profesionales" }
-  if (!readOnly) sections.usuarios = "Usuarios"
-  const section = Object.hasOwn(sections, params.get("seccion")) ? params.get("seccion") : "cuenta"
+  const section = settingsView(params, !readOnly)
   const [revision, setRevision] = useState(0)
   const [vets, setVets] = useState(null)
   const [vetError, setVetError] = useState("")
@@ -104,7 +102,6 @@ export default function ClinicSettings({ clinic, save, updateProfile }) {
 
   return <div className="w-full shrink-0 space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
-    {section === "cuenta" && <AccountSettings account={clinic}/>}
     {section === "usuarios" && !readOnly && <UserDirectory account={clinic} onUpdate={user => {
       if (user.role === "veterinarian") setRevision(n => n + 1)
       if (user.id === clinic.user_id) updateProfile(user)

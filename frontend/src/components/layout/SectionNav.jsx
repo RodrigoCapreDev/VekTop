@@ -1,18 +1,31 @@
 import React from "react"
-import { Link, useLocation } from "react-router-dom"
+import HeaderDropdown from "./HeaderDropdown"
+import { clinic } from "../../data/mockData"
+import { Link } from "react-router-dom"
 import {
-  Activity, Ban, Building2, CalendarCheck, CalendarClock,
+  Activity, Ban, ChevronDown, Store, CheckCircle2, Clock3, LayoutList, Building2, CalendarCheck, CalendarClock,
   CalendarDays, Landmark, Monitor, Package, PawPrint, Receipt, ShoppingBag,
-  Stethoscope, User, Users, Wallet,
+  Stethoscope, Users, Wallet,
 } from "lucide-react"
+
+export function consultationView(params) {
+  const view = params.get("vista")
+  return ["espera", "atencion", "finalizadas"].includes(view) ? view : "resumen"
+}
+
+export function settingsView(params, isAdmin) {
+  const tab = params.get("seccion")
+  if (tab === "usuarios" && isAdmin) return tab
+  return tab === "profesionales" ? tab : "clinica"
+}
 
 export function resolveSection(pathname, search, { mine, isAdmin }) {
   const params = new URLSearchParams(search)
 
   if (pathname.startsWith("/pacientes") || pathname.startsWith("/clientes")) {
     return {
-      key: "atencion",
-      title: "Atención",
+      key: "pacientes",
+      title: "Pacientes y clientes",
       items: [
         { to: "/pacientes", icon: PawPrint, label: "Pacientes", active: pathname.startsWith("/pacientes") },
         { to: "/clientes", icon: Users, label: "Clientes", active: pathname.startsWith("/clientes") },
@@ -23,7 +36,6 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   if (
     pathname.startsWith("/turnos") ||
     pathname.startsWith("/mis-turnos") ||
-    pathname.startsWith("/consultas") ||
     pathname.startsWith("/quirofano") ||
     pathname.startsWith("/horarios")
   ) {
@@ -33,16 +45,28 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
       items: mine
         ? [
             { to: "/mis-turnos", icon: CalendarCheck, label: "Mis turnos", active: pathname.startsWith("/mis-turnos") },
-            { to: "/consultas", icon: Stethoscope, label: "Consultas", active: pathname.startsWith("/consultas") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
           ]
         : [
             { to: "/turnos", icon: CalendarDays, label: "Agenda", active: pathname.startsWith("/turnos") },
-            { to: "/consultas", icon: Stethoscope, label: "Consultas", active: pathname.startsWith("/consultas") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
             { to: "/horarios", icon: CalendarClock, label: "Horarios y consultorios", active: pathname.startsWith("/horarios") },
-            { to: "/tv", icon: Monitor, label: "Sala de espera", active: false },
+            { to: "/tv", icon: Monitor, label: "Pantalla de espera", active: false },
           ],
+    }
+  }
+
+  if (pathname.startsWith("/consultas")) {
+    const view = pathname.startsWith("/consultas/") ? "atencion" : consultationView(params)
+    return {
+      key: "consultas",
+      title: "Consultas",
+      items: [
+        { to: "/consultas", icon: LayoutList, label: "Resumen", active: view === "resumen" },
+        { to: "/consultas?vista=espera", icon: Clock3, label: "Sala de espera", active: view === "espera" },
+        { to: "/consultas?vista=atencion", icon: Stethoscope, label: "En atención", active: view === "atencion" },
+        { to: "/consultas?vista=finalizadas", icon: CheckCircle2, label: "Finalizadas", active: view === "finalizadas" },
+      ],
     }
   }
 
@@ -66,16 +90,11 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   }
 
   if (pathname.startsWith("/configuracion")) {
-    const rawSec = params.get("seccion")
-    const validSecs = isAdmin
-      ? new Set(["cuenta", "clinica", "profesionales", "usuarios"])
-      : new Set(["cuenta", "clinica", "profesionales"])
-    const sec = validSecs.has(rawSec) ? rawSec : "cuenta"
+    const sec = settingsView(params, isAdmin)
     return {
       key: "configuracion",
       title: "Configuración",
       items: [
-        { to: "/configuracion?seccion=cuenta", icon: User, label: "Mi cuenta", active: sec === "cuenta" },
         { to: "/configuracion?seccion=clinica", icon: Building2, label: "Clínica", active: sec === "clinica" },
         { to: "/configuracion?seccion=profesionales", icon: Stethoscope, label: "Profesionales", active: sec === "profesionales" },
         ...(isAdmin
@@ -88,29 +107,32 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   return null
 }
 
-export default function SectionNav({ account, mine }) {
-  const { pathname, search } = useLocation()
-  const section = resolveSection(pathname, search, {
-    mine,
-    isAdmin: account?.role === "admin",
-  })
-  if (!section) return null
+export default function SectionNav({ section, mine, onNavigate }) {
+  const sections = [
+    { key: "pacientes", to: "/pacientes", icon: PawPrint, label: "Pacientes y clientes" },
+    { key: "turnos", to: mine ? "/mis-turnos" : "/turnos", icon: CalendarDays, label: "Turnos" },
+    { key: "consultas", to: "/consultas", icon: Stethoscope, label: "Consultas" },
+    ...(!mine ? [{ key: "facturacion", to: "/caja?vista=caja", icon: Receipt, label: "Facturación" }] : []),
+  ]
 
   return (
-    <nav aria-label={"Subsecciones de " + section.title}
-      className="flex shrink-0 gap-1 overflow-x-auto border-b bg-white px-2 sm:gap-2 sm:px-4">
-      {section.items.map(({ to, icon: Icon, label, active }) => (
-        <Link key={to} to={to} aria-current={active ? "page" : undefined}
-          className={
-            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-2 text-sm font-medium transition-colors " +
-            (active
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900")
-          }>
-          <Icon size={15} className="hidden sm:block"/>
-          {label}
+    <nav aria-label="Secciones principales"
+      className="order-last flex w-full items-stretch justify-evenly gap-1 self-stretch lg:order-none lg:w-auto lg:shrink-0 lg:gap-2">
+      {sections.map(({ key, to, icon: Icon, label }) => (
+        <Link key={key} to={to} aria-current={section?.key === key ? "page" : undefined}
+          onClick={event => onNavigate(event, section?.key === key)}
+          className="inline-flex items-center gap-2 border-b-2 border-transparent py-2 text-xs sm:px-2 sm:text-sm font-medium text-slate-600 transition-colors hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 xl:px-3">
+          <Icon size={17} className="hidden sm:block lg:hidden xl:block"/>
+          {key === "pacientes" ? <span className="sm:whitespace-nowrap">Pacientes<span className="hidden sm:inline"> y clientes</span></span> : label}
         </Link>
       ))}
+      <HeaderDropdown label="Otros"
+        triggerClass="flex h-full items-center gap-0.5 border-b-2 border-transparent text-xs font-medium text-slate-600 hover:text-teal-800 aria-expanded:border-teal-700 aria-expanded:text-teal-800 sm:gap-1 sm:px-2 sm:text-sm"
+        triggerContent={<>Otros<ChevronDown size={14}/></>}>
+        <Link to={"/c/" + clinic.slug} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-100">
+          <Store size={17}/>Página de la clínica
+        </Link>
+      </HeaderDropdown>
     </nav>
   )
 }

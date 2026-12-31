@@ -10,6 +10,7 @@ import ConsultationsDirectory from "./pages/ConsultationsDirectory"
 import ConfirmPage from "./pages/ConfirmPage"
 import TvPage from "./pages/TvPage"
 import ClinicPage from "./pages/ClinicPage"
+import { AccountSettings } from "./components/AccountSettings"
 import ClinicSettings from "./pages/ClinicSettings"
 import PatientDirectory from "./pages/PatientDirectory"
 import ClientDirectory from "./pages/ClientDirectory"
@@ -31,9 +32,9 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage/>}/>
-      <Route path="/cuenta" element={<Navigate to="/configuracion" replace/>}/>
       <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
       <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" replace/>}>
+        <Route path="/cuenta" element={<AccountSettings account={practice}/>}/>
         <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice} updateProfile={updateProfile}/>}/>
         <Route path="/horarios" element={!mine
           ? <ScheduleDirectory readOnly={account?.role !== "admin"}/>

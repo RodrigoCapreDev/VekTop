@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react"
-import { Link, useOutletContext } from "react-router-dom"
+import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
   ArrowUpRight, Cat, CheckCircle2, Clock3, Dog, DoorOpen,
   PawPrint, Play, RefreshCw, Stethoscope, TriangleAlert, UserCheck, Zap,
 } from "lucide-react"
 import { formatDay, states } from "../data/mockData"
 import WaitTimer, { OverbookingBadge, elapsedSecondsSince } from "../components/appointments/WaitTimer"
+import { consultationView } from "../components/layout/SectionNav"
 import AppointmentModal from "../components/appointments/AppointmentModal"
 
 function AnimalBadge({ species }) {
@@ -34,6 +35,9 @@ export default function ConsultationsPage({
   onSaveAppointment,
 }) {
   const { mine, toggle } = useOutletContext()
+  const [params] = useSearchParams()
+  const view = consultationView(params)
+  const summary = view === "resumen"
   const [vetFilter, setVetFilter] = useState("")
   const [modal, setModal] = useState(null)
   const [busyId, setBusyId] = useState(null)
@@ -82,10 +86,20 @@ export default function ConsultationsPage({
   }, [visibleAppts])
 
   const attendedToday = useMemo(() => {
-    return visibleAppts
-      .filter(a => a.status === "attended")
-      .sort((a, b) => b.start.localeCompare(a.start))
-  }, [visibleAppts])
+    const attended = visibleAppts.filter(a => a.status === "attended")
+    const ids = new Set(attended.map(a => a.id))
+    for (const enc of encounters) {
+      if (enc.status !== "closed" || enc.day !== today || ids.has(enc.appointment_id)) continue
+      if (activeVetId && enc.veterinarian_id !== activeVetId) continue
+      attended.push({
+        id: enc.id, patientId: enc.pet_id, pet: enc.pet_name, owner: enc.owner_name,
+        start: enc.opened_time, room: enc.room_name, vetName: enc.veterinarian_name,
+        reason: enc.latest_note?.reason || enc.appointment_reason || "Consulta clínica",
+        isOverbooking: enc.appointment_is_overbooking,
+      })
+    }
+    return attended.sort((a, b) => b.start.localeCompare(a.start))
+  }, [visibleAppts, encounters, today, activeVetId])
 
   const overbookingCount = visibleAppts.filter(a => a.isOverbooking && a.status !== "cancelled").length
   const longestWaiting = waitingQueue.reduce((oldest, item) => {
@@ -155,7 +169,7 @@ export default function ConsultationsPage({
       </div>
 
       {/* KPIs en vivo */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {summary && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-600">En sala de espera</span>
@@ -201,7 +215,7 @@ export default function ConsultationsPage({
             <span className="text-xs text-slate-500">{upcomingToday.length} por llegar</span>
           </div>
         </div>
-      </div>
+      </div>}
 
       {(error || actionError) && (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -210,7 +224,7 @@ export default function ConsultationsPage({
       )}
 
       {/* 1. Cola de espera en vivo */}
-      <section aria-labelledby="queue-heading" className="overflow-hidden rounded-xl border">
+      {(summary || view === "espera") && <section aria-labelledby="queue-heading" className="overflow-hidden rounded-xl border">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <Clock3 size={18} className="text-sky-700"/>
@@ -287,10 +301,10 @@ export default function ConsultationsPage({
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       {/* 2. En consultorio (consultas abiertas) */}
-      {!!openEncounters.length && (
+      {(view === "atencion" || (summary && !!openEncounters.length)) && (
         <section aria-labelledby="in-room-heading" className="rounded-2xl border border-teal-200 bg-white shadow-2xs">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 bg-teal-50/50 px-5 py-3.5">
             <div className="flex items-center gap-2.5">
@@ -306,6 +320,7 @@ export default function ConsultationsPage({
           </header>
 
           <ul className="divide-y divide-slate-100">
+            {!openEncounters.length && <li className="p-5 text-sm text-slate-600">No hay consultas en atención.</li>}
             {openEncounters.map(enc => (
               <li key={enc.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
                 <AnimalBadge species={enc.species}/>
@@ -361,7 +376,7 @@ export default function ConsultationsPage({
       )}
 
       {/* 3. Próximos turnos de hoy (por llegar) */}
-      <section aria-labelledby="upcoming-heading" className="overflow-hidden rounded-xl border">
+      {(summary || view === "espera") && <section aria-labelledby="upcoming-heading" className="overflow-hidden rounded-xl border">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <UserCheck size={18} className="text-slate-700"/>
@@ -429,19 +444,20 @@ export default function ConsultationsPage({
             })}
           </ul>
         )}
-      </section>
+      </section>}
 
       {/* 4. Atendidos hoy */}
-      {!!attendedToday.length && (
-        <details className="overflow-hidden rounded-xl border">
+      {(view === "finalizadas" || (summary && !!attendedToday.length)) && (
+        <details key={view} open={!summary} className="overflow-hidden rounded-xl border">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
             <span className="flex items-center gap-2">
               <CheckCircle2 size={17} className="text-emerald-600"/>
-              Atendidos hoy ({attendedToday.length})
+              Finalizadas hoy ({attendedToday.length})
             </span>
-            <span className="text-xs font-normal text-slate-500">Ver detalle</span>
+            {summary && <span className="text-xs font-normal text-slate-500">Ver detalle</span>}
           </summary>
           <ul className="divide-y divide-slate-100 border-t">
+            {!attendedToday.length && <li className="p-5 text-sm text-slate-600">Todavía no hay consultas finalizadas hoy.</li>}
             {attendedToday.map(item => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
                 <div className="min-w-0">

@@ -17,7 +17,8 @@ export function AccountSettings({ account }) {
       setError("No pudimos guardar la preferencia en este navegador.")
     }
   }
-  return <div className="grid gap-5 border-t pt-5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+  return <div className="grid gap-5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <h1 className="border-b pb-4 text-2xl font-semibold tracking-tight lg:col-span-2">Mi cuenta</h1>
     <section className="min-w-0">
       <h2 className="flex items-center gap-2 font-semibold"><UserRound size={18} className="text-teal-700"/>Mi perfil</h2>
       <p className="mt-6 break-words text-xl font-semibold">{account.user}</p>
