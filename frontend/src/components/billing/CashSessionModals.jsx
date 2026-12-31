@@ -346,7 +346,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
           <div className="grid items-center gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-3">
             <div>Calculado<strong className="mt-1 block text-lg tabular-nums">{ars(expectedCash)}</strong></div>
             <label className="font-medium">Declarado
-              <input type="number" step="0.01" min="0" required autoFocus placeholder="Contá el efectivo"
+              <input type="number" step="0.01" min="0" required autoFocus placeholder="$ 0,00"
                 className="field bg-white tabular-nums" value={countedCash} onChange={e => setCountedCash(e.target.value)}/>
             </label>
             <div aria-live="polite">Diferencia
