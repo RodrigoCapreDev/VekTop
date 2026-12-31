@@ -385,7 +385,7 @@ export default function OrderModal({
             {/* COLUMNA IZQUIERDA: 1) ÍTEMS Y DESCUENTOS + 2) MEDIOS DE PAGO */}
             <div className="min-w-0 space-y-6">
               {/* BLOQUE 1: ÍTEMS Y DESCUENTOS */}
-              <section aria-labelledby={idPrefix + "-sec-items"} className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section aria-labelledby={idPrefix + "-sec-items"} className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Receipt size={17} className="text-teal-700"/>
@@ -639,7 +639,7 @@ export default function OrderModal({
               </section>
 
               {/* BLOQUE 2: MEDIOS DE PAGO (ABAJO DE LOS ÍTEMS) */}
-              <section aria-labelledby={idPrefix + "-sec-pay"} className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section aria-labelledby={idPrefix + "-sec-pay"} className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Wallet size={17} className="text-teal-700"/>
@@ -795,7 +795,7 @@ export default function OrderModal({
             {/* COLUMNA DERECHA (STICKY): RESUMEN + ACCIÓN DE FACTURAR + COMPROBANTES */}
             <aside className="min-w-0 space-y-4 lg:sticky lg:top-0">
               {/* RESUMEN ECONÓMICO Y ACCIÓN PRINCIPAL */}
-              <section aria-labelledby={idPrefix + "-sec-summary"} className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section aria-labelledby={idPrefix + "-sec-summary"} className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
                 <h2 id={idPrefix + "-sec-summary"} className="text-base font-semibold text-slate-900">
                   Resumen de la {documentLabel}
                 </h2>
@@ -903,7 +903,7 @@ export default function OrderModal({
               </section>
 
               {/* COMPROBANTES */}
-              <section aria-labelledby={idPrefix + "-sec-docs"} className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section aria-labelledby={idPrefix + "-sec-docs"} className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
                 <div className="flex items-center gap-2">
                   <FileText size={17} className="text-teal-700"/>
                   <h2 id={idPrefix + "-sec-docs"} className="text-base font-semibold text-slate-900">

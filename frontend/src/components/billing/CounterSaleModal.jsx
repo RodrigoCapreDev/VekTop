@@ -216,7 +216,7 @@ export default function CounterSaleModal({
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             {/* COLUMNA IZQUIERDA: CLIENTE + ÍTEMS + DESCUENTOS + MEDIOS DE PAGO */}
             <div className="min-w-0 space-y-5">
-              <div className="space-y-3 rounded-2xl border bg-white p-4 shadow-2xs">
+              <div className="space-y-3 rounded-xl border bg-white p-4 shadow-2xs">
                 {lockedClient ? (
                   <div className="text-xs text-slate-700">
                     <span className="font-medium text-slate-500">Cliente:</span>{" "}
@@ -274,7 +274,7 @@ export default function CounterSaleModal({
               </div>
 
               {/* Ítems y descuentos */}
-              <section className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
                 {!regularItems.length && (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                     Todavía no hay ítems en el catálogo. Cargá productos o servicios primero en Catálogo.
@@ -402,7 +402,7 @@ export default function CounterSaleModal({
               </section>
 
               {/* Medios de pago abajo */}
-              <section className="space-y-3 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5">
+              <section className="space-y-3 rounded-xl border bg-white p-4 shadow-2xs sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
                     <Wallet size={17} className="text-teal-700"/>Medios de pago
@@ -430,7 +430,7 @@ export default function CounterSaleModal({
             </div>
 
             {/* COLUMNA DERECHA: RESUMEN Y CONFIRMACIÓN */}
-            <aside className="space-y-4 rounded-2xl border bg-white p-4 shadow-2xs sm:p-5 lg:sticky lg:top-0">
+            <aside className="space-y-4 rounded-xl border bg-white p-4 shadow-2xs sm:p-5 lg:sticky lg:top-0">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
                   Resumen de la {collectNow ? "venta" : "comanda"}
