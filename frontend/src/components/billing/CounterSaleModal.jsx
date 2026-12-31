@@ -1,6 +1,6 @@
 import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
-import { Check, Percent, Plus, ShoppingBag, Tag, Trash2, User, UserRoundX, Wallet, X } from "lucide-react"
+import { Check, Percent, ShoppingBag, Tag, Trash2, User, UserRoundX, Wallet, X } from "lucide-react"
 import {
   ars, computeDiscountPreview, formatDiscountRule, itemKindLabels, roundMoney,
 } from "../../data/billing"
@@ -26,12 +26,7 @@ export default function CounterSaleModal({
   const [clientMode, setClientMode] = useState(lockedClient ? "registered" : "anonymous")
   const [ownerId, setOwnerId] = useState(lockedClient?.id || "")
   const [recipientName, setRecipientName] = useState("")
-  const [lines, setLines] = useState(() => [{
-    item_id: "",
-    description: "",
-    quantity: "1",
-    unit_price: "",
-  }])
+  const [lines, setLines] = useState([])
   const [discounts, setDiscounts] = useState([])
   const [selectedDiscountId, setSelectedDiscountId] = useState("")
 
@@ -85,24 +80,43 @@ export default function CounterSaleModal({
     [paymentRows, total]
   )
 
-  function pickItem(index, itemId) {
+  function addItemFromPicker(itemId) {
+    if (!itemId) return
     const found = regularItems.find(i => i.id === itemId)
-    setLines(rows => rows.map((row, i) => i === index ? {
-      ...row,
-      item_id: itemId,
-      description: found ? found.name : "",
-      unit_price: found ? String(found.current_price) : "",
-    } : row))
+    if (!found) return
+    setError("")
+    setLines(rows => {
+      const existingIdx = rows.findIndex(r => r.item_id === itemId)
+      if (existingIdx >= 0) {
+        return rows.map((r, idx) => idx === existingIdx
+          ? { ...r, quantity: String(roundMoney(Number(r.quantity || 0) + 1)) }
+          : r
+        )
+      }
+      return [
+        ...rows,
+        {
+          key: `line-${Date.now()}-${Math.random()}`,
+          item_id: found.id,
+          code: found.code,
+          kind: found.kind,
+          description: found.name,
+          quantity: "1",
+          unit_price: String(found.current_price),
+        },
+      ]
+    })
   }
 
-  function addRow() {
-    setLines(rows => [...rows, {
-      item_id: "",
-      description: "",
-      quantity: "1",
-      unit_price: "",
-    }])
-  }
+  const catalogOptions = useMemo(
+    () => regularItems.map(it => ({
+      id: it.id,
+      title: it.name,
+      detail: `${itemKindLabels[it.kind]?.[0] || it.kind} · ${it.code} · ${ars(it.current_price)}`,
+      keywords: [it.code, itemKindLabels[it.kind]?.[0] || it.kind].filter(Boolean).join(" "),
+    })),
+    [regularItems]
+  )
 
   function addDiscountRow() {
     const targetId = selectedDiscountId || discountItems[0]?.id
@@ -273,7 +287,7 @@ export default function CounterSaleModal({
                 )}
               </div>
 
-              {/* Ítems y descuentos */}
+              {/* Ítems y descuentos (planilla de venta tipo tabla) */}
               <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
                 {!regularItems.length && (
                   <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
@@ -282,121 +296,177 @@ export default function CounterSaleModal({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">Productos / servicios</span>
-                  <button type="button" disabled={!regularItems.length} onClick={addRow}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline disabled:opacity-50">
-                    <Plus size={14}/>Agregar renglón
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900">Productos / servicios</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      {lines.length + resolvedDiscounts.length}
+                    </span>
+                  </div>
+                  <span className="text-xs text-slate-500">
+                    Buscá un ítem para sumarlo a la planilla
+                  </span>
                 </div>
 
-                <div className="space-y-2.5">
-                  {lines.map((line, idx) => {
-                    const sub = roundMoney(Number(line.quantity || 0) * Number(line.unit_price || 0))
-                    return (
-                      <div key={idx} className="grid gap-2 sm:grid-cols-[minmax(0,1.6fr)_76px_115px_auto] sm:items-end">
-                        <div>
-                          <label htmlFor={`${idPrefix}-item-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>
-                            Ítem del catálogo
-                          </label>
-                          <select id={`${idPrefix}-item-${idx}`} required className="field py-1.5 text-xs"
-                            value={line.item_id} onChange={e => pickItem(idx, e.target.value)}>
-                            <option value="">Seleccionar producto o servicio…</option>
-                            {regularItems.map(it => (
-                              <option key={it.id} value={it.id}>
-                                {it.name} ({itemKindLabels[it.kind]?.[0] || it.kind} · {it.code}) · {ars(it.current_price)}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label htmlFor={`${idPrefix}-qty-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>Cant.</label>
-                          <input id={`${idPrefix}-qty-${idx}`} required type="number" step="0.001" min="0.001"
-                            className="field py-1.5 text-xs tabular-nums" value={line.quantity}
-                            onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, quantity: e.target.value } : r))}/>
-                        </div>
-                        <div>
-                          <label htmlFor={`${idPrefix}-price-${idx}`} className={idx > 0 ? "block text-[11px] font-medium text-slate-600 sm:sr-only" : "block text-[11px] font-medium text-slate-600"}>Precio unit.</label>
-                          <input id={`${idPrefix}-price-${idx}`} required type="number" step="0.01" min="0"
-                            className="field py-1.5 text-xs tabular-nums" value={line.unit_price}
-                            placeholder="0"
-                            onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, unit_price: e.target.value } : r))}/>
-                        </div>
-                        <div className="flex h-10 items-center justify-between gap-2 sm:justify-end">
-                          <span className="min-w-14 text-right text-xs font-semibold tabular-nums text-slate-800">{ars(sub)}</span>
-                          {lines.length > 1 && (
-                            <button type="button" aria-label="Quitar renglón"
-                              onClick={() => setLines(rows => rows.filter((_, i) => i !== idx))}
-                              className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700">
+                {!!regularItems.length && (
+                  <SearchPicker
+                    id={idPrefix + "-add-item"}
+                    label="Agregar producto o servicio"
+                    placeholder="Buscar producto o servicio por nombre o código para agregar…"
+                    options={catalogOptions}
+                    value=""
+                    onChange={addItemFromPicker}
+                  />
+                )}
+
+                <div tabIndex={0} role="region" aria-label="Planilla de productos y servicios"
+                  className="overflow-x-auto rounded-xl border">
+                  <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+                    <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                      <tr className="border-b">
+                        <th scope="col" className="px-3 py-2.5">Ítem</th>
+                        <th scope="col" className="px-3 py-2.5">Tipo</th>
+                        <th scope="col" className="px-3 py-2.5 text-right">Cant.</th>
+                        <th scope="col" className="px-3 py-2.5 text-right">P. unit.</th>
+                        <th scope="col" className="px-3 py-2.5 text-right">Subtotal</th>
+                        <th scope="col" className="px-2 py-2.5 text-right"><span className="sr-only">Quitar</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {lines.map((line, idx) => {
+                        const sub = roundMoney(Number(line.quantity || 0) * Number(line.unit_price || 0))
+                        const [kLabel, kBadge] = itemKindLabels[line.kind] || [line.kind || "Ítem", "bg-slate-100 text-slate-700"]
+                        return (
+                          <tr key={line.key || idx} className="hover:bg-slate-50/50">
+                            <th scope="row" className="px-3 py-2 font-normal">
+                              <p className="font-medium text-slate-900">{line.description}</p>
+                              {line.code && <p className="font-mono text-[11px] text-slate-500">{line.code}</p>}
+                            </th>
+                            <td className="whitespace-nowrap px-3 py-2">
+                              <span className={"inline-block rounded-full px-2 py-0.5 text-[11px] font-medium " + kBadge}>
+                                {kLabel}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right">
+                              <input
+                                aria-label={"Cantidad de " + line.description}
+                                required
+                                type="number"
+                                step="0.001"
+                                min="0.001"
+                                className="field ml-auto min-h-8! h-8 w-16 px-2 py-1 text-right text-xs tabular-nums"
+                                value={line.quantity}
+                                onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, quantity: e.target.value } : r))}
+                              />
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right">
+                              <input
+                                aria-label={"Precio unitario de " + line.description}
+                                required
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                className="field ml-auto min-h-8! h-8 w-24 px-2 py-1 text-right text-xs tabular-nums"
+                                value={line.unit_price}
+                                onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, unit_price: e.target.value } : r))}
+                              />
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
+                              {ars(sub)}
+                            </td>
+                            <td className="px-2 py-2 text-right">
+                              <button type="button" aria-label={"Quitar " + line.description}
+                                onClick={() => setLines(rows => rows.filter((_, i) => i !== idx))}
+                                className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700">
+                                <Trash2 size={14}/>
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+
+                      {resolvedDiscounts.map(d => (
+                        <tr key={d.key} className="bg-emerald-50/50">
+                          <th scope="row" className="px-3 py-2 font-normal">
+                            <p className="flex items-center gap-1.5 font-medium text-emerald-950">
+                              <Tag size={12} className="shrink-0 text-emerald-700"/>
+                              {d.description}
+                            </p>
+                            {d.scopeLabel && !d.manual && (
+                              <p className="text-[11px] text-emerald-800">
+                                Sobre {d.scopeLabel} ({ars(d.base || 0)})
+                              </p>
+                            )}
+                          </th>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                              Descuento
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-emerald-900">1</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right">
+                            <input
+                              aria-label={"Importe de " + d.description}
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              className="field ml-auto min-h-8! h-8 w-24 px-2 py-1 text-right text-xs tabular-nums"
+                              value={d.manual ? d.amount : String(d.computed)}
+                              onChange={e => setDiscounts(curr => curr.map(row =>
+                                row.key === d.key ? { ...row, amount: e.target.value, manual: true } : row
+                              ))}
+                            />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-900">
+                            −{ars(d.computed)}
+                          </td>
+                          <td className="px-2 py-2 text-right">
+                            <button type="button" aria-label={"Quitar " + d.description}
+                              onClick={() => setDiscounts(curr => curr.filter(row => row.key !== d.key))}
+                              className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700">
                               <Trash2 size={14}/>
                             </button>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
+                          </td>
+                        </tr>
+                      ))}
+
+                      {!lines.length && !resolvedDiscounts.length && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                            Todavía no agregaste productos ni servicios. Buscalos arriba para armar la venta.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
 
                 {/* Descuentos */}
                 {!!discountItems.length && (
-                  <div className="space-y-2.5 border-t pt-3.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
-                        <Percent size={13}/>Descuentos
-                      </span>
-                      <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-                        <select
-                          aria-label="Elegir descuento del catálogo"
-                          className="field w-full sm:w-64 text-xs"
-                          value={selectedDiscountId}
-                          onChange={e => setSelectedDiscountId(e.target.value)}>
-                          <option value="">Elegir descuento…</option>
-                          {discountItems.map(d => {
-                            const prev = computeDiscountPreview(d, lines, itemsById)
-                            return (
-                              <option key={d.id} value={d.id}>
-                                {d.name} ({formatDiscountRule(d)}){prev.amount > 0 ? ` → −${ars(prev.amount)}` : ""}
-                              </option>
-                            )
-                          })}
-                        </select>
-                        <button type="button" disabled={!selectedDiscountId} onClick={addDiscountRow}
-                          className="secondary shrink-0 border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
-                          <Tag size={12}/>Aplicar
-                        </button>
-                      </div>
+                  <div className="flex flex-wrap items-center gap-2 border-t pt-3.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
+                      <Percent size={13}/>Descuentos
+                    </span>
+                    <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+                      <select
+                        aria-label="Elegir descuento del catálogo"
+                        className="field w-full sm:w-64 text-xs"
+                        value={selectedDiscountId}
+                        onChange={e => setSelectedDiscountId(e.target.value)}>
+                        <option value="">Elegir descuento…</option>
+                        {discountItems.map(d => {
+                          const prev = computeDiscountPreview(d, lines, itemsById)
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({formatDiscountRule(d)}){prev.amount > 0 ? ` → −${ars(prev.amount)}` : ""}
+                            </option>
+                          )
+                        })}
+                      </select>
+                      <button type="button" disabled={!selectedDiscountId || !lines.length} onClick={addDiscountRow}
+                        className="secondary shrink-0 border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
+                        <Tag size={12}/>Aplicar
+                      </button>
                     </div>
-
-                    {resolvedDiscounts.map(d => (
-                      <div key={d.key}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-xs">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-emerald-950">{d.description}</p>
-                          {d.scopeLabel && !d.manual && (
-                            <p className="text-[11px] text-emerald-800">
-                              Sobre {d.scopeLabel} ({ars(d.base || 0)})
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            aria-label={"Importe de " + d.description}
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            className="field w-28 py-1 text-right text-xs tabular-nums"
-                            value={d.manual ? d.amount : String(d.computed)}
-                            onChange={e => setDiscounts(curr => curr.map(row =>
-                              row.key === d.key ? { ...row, amount: e.target.value, manual: true } : row
-                            ))}
-                          />
-                          <button type="button" aria-label="Quitar descuento"
-                            onClick={() => setDiscounts(curr => curr.filter(row => row.key !== d.key))}
-                            className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700">
-                            <Trash2 size={14}/>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
                   </div>
                 )}
               </section>

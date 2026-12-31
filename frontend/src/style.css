@@ -221,8 +221,19 @@
   :is(dialog, .app-shell) select.field:not([multiple]) {
     display: inline-flex;
     align-items: center;
+    gap: 0.5rem;
+    padding-right: 0.75rem;
+    background-image: none;
   }
-  :is(dialog, .app-shell) select.field:not([multiple])::picker-icon { display: none; }
+  :is(dialog, .app-shell) select.field:not([multiple])::picker-icon {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--color-slate-500);
+    transition: rotate 150ms ease;
+  }
+  :is(dialog, .app-shell) select.field:not([multiple]):open::picker-icon {
+    rotate: 180deg;
+  }
   :is(dialog, .app-shell) select.field::picker(select) {
     @apply my-1 max-h-64 overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-1 shadow-lg;
     max-width: min(32rem, 95vw);
