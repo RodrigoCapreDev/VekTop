@@ -1,10 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from "react"
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Check, Lock,
+  AlertTriangle, ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Check, Lock,
   Printer, Unlock, X,
 } from "lucide-react"
 import { shortDate } from "../../data/patients"
-import { ars, formatDateTime } from "../../data/billing"
+import { ars, formatDateTime, movementCategories, movementMethods } from "../../data/billing"
 
 const esc = value =>
   String(value ?? "")
@@ -46,17 +46,21 @@ export function printCashCloseReport(session) {
     : `<tr><td colspan="6" style="padding:10px;text-align:center;color:#64748b">Sin cobros ni señas registrados en esta jornada.</td></tr>`
 
   const movRows = movements.length
-    ? movements.map(m => `
+    ? movements.map(m => {
+        const meta = [m.category, m.reference ? "Ref: " + m.reference : ""].filter(Boolean).join(" · ")
+        return `
       <tr>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(formatDateTime(m.occurred_at))}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${m.change_left != null ? "Retiro" : m.kind === "in" ? "Ingreso" : "Egreso"}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(m.description)}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(m.method || "Efectivo")}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(m.description)}${meta ? `<div style="font-size:11px;color:#64748b">${esc(meta)}</div>` : ""}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600">
           ${m.kind === "in" ? "+" : "-"}${esc(ars(m.amount))}
         </td>
       </tr>
-    `).join("")
-    : `<tr><td colspan="4" style="padding:10px;text-align:center;color:#64748b">Sin movimientos de efectivo.</td></tr>`
+    `
+      }).join("")
+    : `<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b">Sin movimientos manuales registrados.</td></tr>`
 
   win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Cierre de caja ${esc(session.business_date)}</title></head>
   <body style="font-family:Inter,system-ui,sans-serif;color:#0f172a;padding:32px;max-width:740px;margin:auto">
@@ -105,12 +109,13 @@ export function printCashCloseReport(session) {
       <tbody>${methodRows}</tbody>
     </table>
 
-    <h2 style="font-size:14px;margin:22px 0 8px">Movimientos de efectivo</h2>
+    <h2 style="font-size:14px;margin:22px 0 8px">Movimientos de caja</h2>
     <table style="width:100%;border-collapse:collapse;font-size:12px">
       <thead>
         <tr style="background:#f8fafc;text-align:left">
           <th style="padding:7px 8px;border-bottom:1px solid #cbd5e1">Fecha</th>
           <th style="padding:7px 8px;border-bottom:1px solid #cbd5e1">Tipo</th>
+          <th style="padding:7px 8px;border-bottom:1px solid #cbd5e1">Medio</th>
           <th style="padding:7px 8px;border-bottom:1px solid #cbd5e1">Concepto</th>
           <th style="padding:7px 8px;border-bottom:1px solid #cbd5e1;text-align:right">Importe</th>
         </tr>
@@ -399,17 +404,37 @@ export function CashMovementModal({ session, onSubmit, close }) {
   useEffect(() => { ref.current.showModal() }, [])
 
   const [kind, setKind] = useState("out")
+  const [method, setMethod] = useState("Efectivo")
+  const [category, setCategory] = useState("")
+  const [reference, setReference] = useState("")
   const [amount, setAmount] = useState("")
   const [description, setDescription] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+
+  const categories = movementCategories[kind] || []
+  const isCash = method.trim().toLowerCase() === "efectivo"
+
+  function switchKind(nextKind) {
+    setKind(nextKind)
+    if (category && !(movementCategories[nextKind] || []).includes(category)) {
+      setCategory("")
+    }
+  }
 
   async function save(e) {
     e.preventDefault()
     setBusy(true)
     setError("")
     try {
-      await onSubmit(session.id, { kind, amount, description: description.trim() })
+      await onSubmit(session.id, {
+        kind,
+        method,
+        category,
+        reference: reference.trim(),
+        amount,
+        description: description.trim(),
+      })
       ref.current.close()
     } catch (err) {
       setError(err.message)
@@ -420,46 +445,91 @@ export function CashMovementModal({ session, onSubmit, close }) {
 
   return (
     <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
-      className="panel m-auto w-[min(94vw,460px)] backdrop:bg-slate-900/35">
-      <form className="grid gap-4 text-sm" onSubmit={save}>
-        <div className="flex items-center justify-between">
-          <h1 id={idPrefix + "-title"} className="text-xl font-semibold">Movimiento de efectivo</h1>
+      className="m-auto w-[min(95vw,540px)] overflow-hidden rounded-2xl border bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
+      <form className="text-sm" onSubmit={save}>
+        <header className="flex items-center gap-3 border-b px-5 py-4">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
+            <ArrowLeftRight size={19}/>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight">
+              Movimiento de caja
+            </h1>
+            <p className="text-xs text-slate-600">
+              {session.name} · Registrá ingresos o egresos en efectivo, transferencia, tarjeta o Mercado Pago.
+            </p>
+          </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
             onClick={() => ref.current.close()}><X size={18}/></button>
+        </header>
+
+        <div className="space-y-4 px-5 py-5">
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" aria-pressed={kind === "out"} onClick={() => switchKind("out")}
+              className="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-medium text-slate-700 transition-colors aria-pressed:border-red-300 aria-pressed:bg-red-50 aria-pressed:text-red-800">
+              <ArrowUpCircle size={16}/>Egreso / Gasto
+            </button>
+            <button type="button" aria-pressed={kind === "in"} onClick={() => switchKind("in")}
+              className="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 font-medium text-slate-700 transition-colors aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800">
+              <ArrowDownCircle size={16}/>Ingreso
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor={idPrefix + "-amt"} className="block font-medium">Importe (ARS)</label>
+              <input id={idPrefix + "-amt"} type="number" step="0.01" min="0.01" required autoFocus
+                placeholder="$ 0,00"
+                className="field mt-1.5 tabular-nums" value={amount} onChange={e => setAmount(e.target.value)}/>
+            </div>
+            <div>
+              <label htmlFor={idPrefix + "-method"} className="block font-medium">Medio de pago</label>
+              <select id={idPrefix + "-method"} className="field mt-1.5" value={method}
+                onChange={e => setMethod(e.target.value)}>
+                {movementMethods.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {!isCash && (
+            <p className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs text-sky-900">
+              Al registrarse por <strong>{method}</strong>, este movimiento no cambia el efectivo físico del cajón y se refleja en <strong>Otros medios</strong>.
+            </p>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor={idPrefix + "-cat"} className="block font-medium">Categoría / Rubro</label>
+              <select id={idPrefix + "-cat"} className="field mt-1.5" value={category}
+                onChange={e => setCategory(e.target.value)}>
+                <option value="">Sin categoría</option>
+                {categories.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={idPrefix + "-ref"} className="block font-medium">Comprobante / Referencia</label>
+              <input id={idPrefix + "-ref"} maxLength={120} className="field mt-1.5"
+                value={reference} onChange={e => setReference(e.target.value)}
+                placeholder={kind === "out" ? "Ej. FC A 0001-0452 · Proveedor" : "Ej. N.º de operación o recibo"}/>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor={idPrefix + "-desc"} className="block font-medium">Concepto</label>
+            <input id={idPrefix + "-desc"} required pattern=".*\S.*" maxLength={240} className="field mt-1.5"
+              value={description} onChange={e => setDescription(e.target.value)}
+              placeholder={kind === "out" ? "Ej. Pago distribuidora o compra de insumos" : "Ej. Refuerzo de cambio o reintegro"}/>
+          </div>
+
+          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">{error}</p>}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={kind === "out"} onClick={() => setKind("out")}
-            className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-medium text-slate-700 aria-pressed:border-red-300 aria-pressed:bg-red-50 aria-pressed:text-red-800">
-            <ArrowUpCircle size={16}/>Gasto
-          </button>
-          <button type="button" aria-pressed={kind === "in"} onClick={() => setKind("in")}
-            className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-medium text-slate-700 aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800">
-            <ArrowDownCircle size={16}/>Ingreso / Cambio
-          </button>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-amt"} className="block font-medium">Importe (ARS)</label>
-          <input id={idPrefix + "-amt"} type="number" step="0.01" min="0.01" required autoFocus
-            className="field tabular-nums" value={amount} onChange={e => setAmount(e.target.value)}/>
-        </div>
-
-        <div>
-          <label htmlFor={idPrefix + "-desc"} className="block font-medium">Concepto</label>
-          <input id={idPrefix + "-desc"} required pattern=".*\S.*" maxLength={240} className="field"
-            value={description} onChange={e => setDescription(e.target.value)}
-            placeholder={kind === "out" ? "Ej. Compra de insumos de limpieza" : "Ej. Refuerzo de billetes chicos"}/>
-        </div>
-
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-
-        <div className="flex justify-end gap-2 border-t pt-3">
+        <footer className="flex justify-end gap-2 border-t bg-slate-50/60 px-5 py-3">
           <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
           <button type="submit" disabled={busy} className="primary disabled:opacity-50">
             <Check size={16}/>{busy ? "Registrando…" : "Guardar movimiento"}
           </button>
-        </div>
+        </footer>
       </form>
     </dialog>
   )
@@ -699,20 +769,25 @@ export function CashSessionDetailModal({ session, close }) {
 
           {!!movements.length && (
             <div>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Movimientos de efectivo</h2>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">Movimientos de caja</h2>
               <div className="divide-y rounded-xl border text-xs">
                 {movements.map(m => (
                   <div key={m.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                     <div>
-                      <span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${
+                      <span className={`mr-1.5 rounded-full px-2 py-0.5 font-medium ${
                         m.kind === "in" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
                       }`}>
                         {m.change_left != null ? "Retiro" : m.kind === "in" ? "Ingreso" : "Egreso"}
                       </span>
+                      <span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                        {m.method || "Efectivo"}
+                      </span>
                       <span className="font-medium text-slate-900">{m.description}</span>
-                      <p className="mt-0.5 text-[11px] text-slate-500">{formatDateTime(m.occurred_at)} · {m.recorded_by_name}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {[m.category, m.reference ? "Ref: " + m.reference : "", formatDateTime(m.occurred_at), m.recorded_by_name].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
-                    <strong className={`tabular-nums ${m.kind === "in" ? "text-emerald-700" : "text-red-700"}`}>
+                    <strong className={`shrink-0 tabular-nums ${m.kind === "in" ? "text-emerald-700" : "text-red-700"}`}>
                       {m.kind === "in" ? "+" : "−"}{ars(m.amount)}
                     </strong>
                   </div>

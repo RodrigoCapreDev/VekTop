@@ -80,25 +80,32 @@ function buildSessionLedger(session, payments, ordersById) {
 
   for (const mov of session.movements || []) {
     const movMs = Date.parse(mov.occurred_at)
+    const movMethod = (mov.method || "Efectivo").trim() || "Efectivo"
+    const detailParts = []
+    if (mov.change_left != null) {
+      detailParts.push("Fondo restante " + ars(mov.change_left))
+    } else if (mov.transfer_id) {
+      detailParts.push("Operación " + mov.transfer_id.slice(0, 8))
+    } else {
+      if (mov.category) detailParts.push(mov.category)
+      if (mov.reference) detailParts.push("Ref: " + mov.reference)
+      if (!detailParts.length) {
+        detailParts.push(mov.kind === "in" ? "Ingreso manual" : "Egreso manual")
+      }
+    }
     rows.push({
       id: "mov-" + mov.id,
       paymentId: null,
       paymentKind: null,
       direction: mov.kind === "in" ? "in" : "out",
-      kind: mov.change_left != null ? "Retiro" : mov.transfer_id ? "Transferencia" : mov.kind === "in" ? "Ingreso caja" : "Egreso caja",
+      kind: mov.change_left != null ? "Retiro" : mov.transfer_id ? "Transferencia" : mov.kind === "in" ? "Ingreso" : "Gasto",
       occurredAt: mov.occurred_at,
       ts: movMs,
-      method: "Efectivo",
-      isCash: true,
+      method: movMethod,
+      isCash: movMethod.toLowerCase() === "efectivo",
       title: mov.description,
       ownerId: null,
-      detail: mov.change_left != null
-        ? "Fondo restante " + ars(mov.change_left)
-        : mov.transfer_id
-          ? "Operación " + mov.transfer_id.slice(0, 8)
-          : mov.kind === "in"
-            ? "Movimiento manual de ingreso"
-            : "Movimiento manual de egreso",
+      detail: detailParts.join(" · "),
       actor: mov.recorded_by_name,
       amount: Number(mov.amount),
       linkedOrders: [],
