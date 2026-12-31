@@ -257,7 +257,8 @@ export default function CounterSaleModal({
                       {isAnonymous ? (
                         <input
                           aria-label="Nombre para comprobante (opcional)"
-                          className="field"
+                          spellCheck={false}
+                          className="field h-10"
                           value={recipientName}
                           onChange={e => setRecipientName(e.target.value)}
                           placeholder="Nombre en comprobante (opcional, ej. Consumidor final)"
