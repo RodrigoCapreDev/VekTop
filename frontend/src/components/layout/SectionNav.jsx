@@ -1,7 +1,9 @@
 import React from "react"
+import HeaderDropdown from "./HeaderDropdown"
+import { clinic } from "../../data/mockData"
 import { Link } from "react-router-dom"
 import {
-  Activity, Ban, CheckCircle2, Clock3, LayoutList, Building2, CalendarCheck, CalendarClock,
+  Activity, Ban, ChevronDown, Store, CheckCircle2, Clock3, LayoutList, Building2, CalendarCheck, CalendarClock,
   CalendarDays, Landmark, Monitor, Package, PawPrint, Receipt, ShoppingBag,
   Stethoscope, User, Users, Wallet,
 } from "lucide-react"
@@ -118,11 +120,18 @@ export default function SectionNav({ section, mine, onNavigate }) {
       {sections.map(({ key, to, icon: Icon, label }) => (
         <Link key={key} to={to} aria-current={section?.key === key ? "page" : undefined}
           onClick={event => onNavigate(event, section?.key === key)}
-          className="inline-flex items-center gap-2 border-b-2 border-transparent px-2 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 xl:px-3">
+          className="inline-flex items-center gap-2 border-b-2 border-transparent py-2 text-xs sm:px-2 sm:text-sm font-medium text-slate-600 transition-colors hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 xl:px-3">
           <Icon size={17} className="hidden sm:block lg:hidden xl:block"/>
-          <span className="max-sm:max-w-20">{label}</span>
+          {key === "pacientes" ? <span className="sm:whitespace-nowrap">Pacientes<span className="hidden sm:inline"> y clientes</span></span> : label}
         </Link>
       ))}
+      <HeaderDropdown label="Otros"
+        triggerClass="flex h-full items-center gap-0.5 border-b-2 border-transparent text-xs font-medium text-slate-600 hover:text-teal-800 aria-expanded:border-teal-700 aria-expanded:text-teal-800 sm:gap-1 sm:px-2 sm:text-sm"
+        triggerContent={<>Otros<ChevronDown size={14}/></>}>
+        <Link to={"/c/" + clinic.slug} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-100">
+          <Store size={17}/>Página de la clínica
+        </Link>
+      </HeaderDropdown>
     </nav>
   )
 }
