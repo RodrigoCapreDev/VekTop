@@ -8,6 +8,13 @@ import PaymentSplitsEditor, {
   makePaymentRow, summarizePaymentRows,
 } from "./PaymentSplitsEditor"
 
+const editableMoney = value => {
+  if (value === "" || value == null) return ""
+  const num = Number(value)
+  if (Number.isNaN(num)) return String(value)
+  return num % 1 === 0 ? String(num) : num.toFixed(2)
+}
+
 export default function CounterSaleModal({
   clients = [],
   items = [],
@@ -102,7 +109,7 @@ export default function CounterSaleModal({
           kind: found.kind,
           description: found.name,
           quantity: "1",
-          unit_price: String(found.current_price),
+          unit_price: editableMoney(found.current_price),
         },
       ]
     })
@@ -354,7 +361,7 @@ export default function CounterSaleModal({
                                 type="number"
                                 step="0.01"
                                 min="0"
-                                className="field ml-auto min-h-8! h-8 w-24 px-2 py-1 text-right text-xs tabular-nums"
+                                className="field ml-auto min-h-8! h-8 w-28 px-2.5 py-1 text-right text-xs tabular-nums sm:w-32"
                                 value={line.unit_price}
                                 onChange={e => setLines(rows => rows.map((r, i) => i === idx ? { ...r, unit_price: e.target.value } : r))}
                               />
@@ -398,8 +405,8 @@ export default function CounterSaleModal({
                               type="number"
                               step="0.01"
                               min="0.01"
-                              className="field ml-auto min-h-8! h-8 w-24 px-2 py-1 text-right text-xs tabular-nums"
-                              value={d.manual ? d.amount : String(d.computed)}
+                              className="field ml-auto min-h-8! h-8 w-28 px-2.5 py-1 text-right text-xs tabular-nums sm:w-32"
+                              value={d.manual ? d.amount : editableMoney(d.computed)}
                               onChange={e => setDiscounts(curr => curr.map(row =>
                                 row.key === d.key ? { ...row, amount: e.target.value, manual: true } : row
                               ))}
