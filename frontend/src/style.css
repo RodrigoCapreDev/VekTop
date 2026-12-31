@@ -281,3 +281,9 @@ dialog select.field option {
 .app-shell .field { border-color: #b9cbd4; }
 .app-shell .field:focus { border-color: #008879; }
 .app-shell main [aria-label="Grilla de turnos"] { background: white; }
+/* Las filas no deben estirar la página por encima de la altura disponible. */
+.app-shell [data-calendar-scroll] { contain: size; }
+.app-shell :is([data-calendar-scroll], nav, :has(> .page-surface)) {
+  scrollbar-width: thin;
+  scrollbar-color: #b4c6ce transparent;
+}

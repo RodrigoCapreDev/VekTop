@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link, Outlet, useLocation } from "react-router-dom"
 import { LogOut, PanelLeft } from "lucide-react"
 import PageSurface from "./PageSurface"
@@ -8,13 +8,15 @@ import SectionNav from "./SectionNav"
 
 export default function AppLayout({ account, logout }) {
   const { pathname } = useLocation()
+  const scrollArea = useRef(null)
+  useLayoutEffect(() => { scrollArea.current.scrollTop = 0 }, [pathname])
   const mine = account.role === "veterinarian"
   const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   useEffect(() => setOpen(false), [pathname])
   const toggleButton = (
     <button type="button" className={collapsed ? "" : "lg:hidden"} aria-label="Abrir menú"
-      onClick={() => { setCollapsed(false); setOpen(true) }}><PanelLeft size={20} /></button>
+      onClick={() => { setCollapsed(false); setOpen(!window.matchMedia("(min-width: 64rem)").matches) }}><PanelLeft size={20} /></button>
   )
   const roleLabel = mine ? "Profesional" : account.role === "admin" ? "Administración" : "Recepción"
   const initials = (account.user || "U")
@@ -32,7 +34,7 @@ export default function AppLayout({ account, logout }) {
         <Sidebar account={account} mine={mine} close={() => { setOpen(false); setCollapsed(true) }} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex shrink-0 items-center gap-3 border-b bg-white shadow-xs px-4 py-2.5 sm:px-6">
+        <header className="flex shrink-0 items-center gap-3 bg-white px-3 py-1.5 sm:px-5">
           {toggleButton}
           <GlobalSearch />
           <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l pl-3">
@@ -51,9 +53,11 @@ export default function AppLayout({ account, logout }) {
           </div>
         </header>
         <SectionNav account={account} mine={mine} />
-        <PageSurface className="m-2 flex min-h-0 flex-col overflow-auto has-[[data-calendar-scroll]]:grow sm:m-4 xl:m-6">
-          <Outlet context={{ mine, toggle: null }} />
-        </PageSurface>
+        <div ref={scrollArea} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3">
+          <PageSurface className="flex shrink-0 flex-col has-[[data-calendar-scroll]]:flex-1">
+            <Outlet context={{ mine, toggle: null }} />
+          </PageSurface>
+        </div>
       </div>
     </div>
   )

@@ -206,7 +206,7 @@ export default function EvolutionForm({
         </div>
       </fieldset>
 
-      <footer className="sticky -bottom-4 z-10 -mb-4 space-y-2 border-t bg-white py-3 sm:-bottom-5 sm:-mb-5">
+      <footer className="sticky bottom-0 z-10 -mb-4 space-y-2 border-t bg-white py-3">
         {saved && !error && <p role="status" className="text-sm text-teal-800">Borrador guardado</p>}
         {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">

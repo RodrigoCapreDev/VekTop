@@ -249,7 +249,7 @@ export default function AgendaPage({
           )}
         </div>
       ) : (
-        <select aria-label="Filtrar por veterinario" value={filter} className="field sm:ml-auto sm:w-auto"
+        <select aria-label="Filtrar por veterinario" value={filter} className="field max-sm:basis-44 max-sm:grow sm:ml-auto sm:w-auto"
           onChange={e => setFilter(e.target.value)}>
           <option value="">Todos los profesionales ({vets.length})</option>
           {vets.map(v => (

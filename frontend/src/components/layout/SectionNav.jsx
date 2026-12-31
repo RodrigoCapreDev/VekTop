@@ -97,27 +97,20 @@ export default function SectionNav({ account, mine }) {
   if (!section) return null
 
   return (
-    <div className="shrink-0 border-b bg-slate-50/80 px-4 py-2 sm:px-6">
-      <div className="flex items-center gap-3 overflow-x-auto">
-        <span className="hidden shrink-0 text-xs font-semibold uppercase tracking-wider text-teal-800 md:inline-block">
-          {section.title}
-        </span>
-        <nav aria-label={"Subsecciones de " + section.title}
-          className="inline-flex shrink-0 items-center gap-1 rounded-xl border bg-white p-1 shadow-xs">
-          {section.items.map(({ to, icon: Icon, label, active }) => (
-            <Link key={to} to={to} aria-current={active ? "page" : undefined}
-              className={
-                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " +
-                (active
-                  ? "bg-teal-800 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")
-              }>
-              <Icon size={15} className="shrink-0"/>
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-    </div>
+    <nav aria-label={"Subsecciones de " + section.title}
+      className="flex shrink-0 gap-1 overflow-x-auto border-b bg-white px-2 sm:gap-2 sm:px-4">
+      {section.items.map(({ to, icon: Icon, label, active }) => (
+        <Link key={to} to={to} aria-current={active ? "page" : undefined}
+          className={
+            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-2 text-sm font-medium transition-colors " +
+            (active
+              ? "border-teal-700 text-teal-800"
+              : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900")
+          }>
+          <Icon size={15} className="hidden sm:block"/>
+          {label}
+        </Link>
+      ))}
+    </nav>
   )
 }
