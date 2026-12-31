@@ -252,6 +252,9 @@ class CashMovement(ClinicRecord):
     kind = models.CharField(
         max_length=16, choices=[("in", "Ingreso"), ("out", "Egreso")]
     )
+    method = models.CharField(max_length=60, default="Efectivo")
+    category = models.CharField(max_length=60, blank=True, default="")
+    reference = models.CharField(max_length=120, blank=True, default="")
     amount = models.DecimalField(max_digits=16, decimal_places=2)
     description = models.CharField(max_length=240)
     occurred_at = models.DateTimeField()
