@@ -1,10 +1,6 @@
 import React from "react"
-import { Link, NavLink } from "react-router-dom"
-import {
-  ChevronDown, Ellipsis, PanelLeft,
-  Settings, Store,
-} from "lucide-react"
-import { clinic } from "../../data/mockData"
+import { Link } from "react-router-dom"
+import { PanelLeft } from "lucide-react"
 
 const navItem = active =>
   "flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors " +
@@ -29,20 +25,6 @@ export default function Sidebar({ close, section, account, onSelect }) {
           </Link>
         ))}
       </nav>}
-      <div className="mt-auto grid gap-1 lg:mt-2 border-t border-slate-200 pt-3">
-        <details className="group">
-          <summary className={navItem(false) + " cursor-pointer list-none"}>
-            <Ellipsis size={18}/>Otros
-            <ChevronDown size={15} className="ml-auto transition-transform group-open:rotate-180"/>
-          </summary>
-          <Link to={"/c/" + clinic.slug} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-slate-100">
-            <Store size={16}/>Página de la clínica
-          </Link>
-        </details>
-        {section?.key !== "configuracion" && <NavLink onClick={onSelect} to="/configuracion" className={navItem(false)}>
-          <Settings size={18}/>Configuración
-        </NavLink>}
-      </div>
     </aside>
   )
 }
