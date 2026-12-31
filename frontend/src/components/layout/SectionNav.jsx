@@ -13,6 +13,12 @@ export function consultationView(params) {
   return ["espera", "atencion", "finalizadas"].includes(view) ? view : "resumen"
 }
 
+export function settingsView(params, isAdmin) {
+  const tab = params.get("seccion")
+  if (tab === "usuarios" && isAdmin) return tab
+  return ["cuenta", "profesionales"].includes(tab) ? tab : "clinica"
+}
+
 export function resolveSection(pathname, search, { mine, isAdmin }) {
   const params = new URLSearchParams(search)
 
@@ -84,17 +90,13 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   }
 
   if (pathname.startsWith("/configuracion")) {
-    const rawSec = params.get("seccion")
-    const validSecs = isAdmin
-      ? new Set(["cuenta", "clinica", "profesionales", "usuarios"])
-      : new Set(["cuenta", "clinica", "profesionales"])
-    const sec = validSecs.has(rawSec) ? rawSec : "cuenta"
+    const sec = settingsView(params, isAdmin)
     return {
       key: "configuracion",
       title: "Configuración",
       items: [
-        { to: "/configuracion?seccion=cuenta", icon: User, label: "Mi cuenta", active: sec === "cuenta" },
         { to: "/configuracion?seccion=clinica", icon: Building2, label: "Clínica", active: sec === "clinica" },
+        { to: "/configuracion?seccion=cuenta", icon: User, label: "Mi cuenta", active: sec === "cuenta" },
         { to: "/configuracion?seccion=profesionales", icon: Stethoscope, label: "Profesionales", active: sec === "profesionales" },
         ...(isAdmin
           ? [{ to: "/configuracion?seccion=usuarios", icon: Users, label: "Usuarios", active: sec === "usuarios" }]

@@ -41,7 +41,7 @@ export default function AppLayout({ account, logout }) {
         <div className="flex shrink-0 items-center gap-1 border-l pl-1 sm:gap-2 sm:pl-3">
           <Link to="/configuracion" aria-label="Configuración" title="Configuración"
             aria-current={section?.key === "configuracion" ? "page" : undefined}
-            onClick={event => selectSection(event, section?.key === "configuracion")}
+            onClick={event => selectSection(event, false)}
             className="grid size-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 aria-[current=page]:bg-teal-50 aria-[current=page]:text-teal-800">
             <Settings size={19}/>
           </Link>

@@ -31,7 +31,7 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage/>}/>
-      <Route path="/cuenta" element={<Navigate to="/configuracion" replace/>}/>
+      <Route path="/cuenta" element={<Navigate to="/configuracion?seccion=cuenta" replace/>}/>
       <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
       <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" replace/>}>
         <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice} updateProfile={updateProfile}/>}/>

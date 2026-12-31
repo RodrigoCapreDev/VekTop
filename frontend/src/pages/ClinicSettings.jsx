@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { useOutletContext, useSearchParams } from "react-router-dom"
+import { settingsView } from "../components/layout/SectionNav"
 import UserDirectory from "../components/UserDirectory"
 import { AccountSettings } from "../components/AccountSettings"
 import { Building2, Check, Stethoscope } from "lucide-react"
@@ -86,9 +87,7 @@ export default function ClinicSettings({ clinic, save, updateProfile }) {
   const { toggle } = useOutletContext()
   const readOnly = clinic.role !== "admin"
   const [params] = useSearchParams()
-  const sections = { cuenta: "Mi cuenta", clinica: "Clínica", profesionales: "Profesionales" }
-  if (!readOnly) sections.usuarios = "Usuarios"
-  const section = Object.hasOwn(sections, params.get("seccion")) ? params.get("seccion") : "cuenta"
+  const section = settingsView(params, !readOnly)
   const [revision, setRevision] = useState(0)
   const [vets, setVets] = useState(null)
   const [vetError, setVetError] = useState("")
