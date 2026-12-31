@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
   ArrowUpRight, Cat, CheckCircle2, Clock3, Dog, DoorOpen,
-  PawPrint, Play, RefreshCw, Stethoscope, TriangleAlert, UserCheck, Zap,
+  PawPrint, Play, Receipt, RefreshCw, Stethoscope, TriangleAlert, UserCheck, Zap,
 } from "lucide-react"
 import { formatDay, states } from "../data/mockData"
 import WaitTimer, { OverbookingBadge, elapsedSecondsSince } from "../components/appointments/WaitTimer"
@@ -86,7 +86,20 @@ export default function ConsultationsPage({
   }, [visibleAppts])
 
   const attendedToday = useMemo(() => {
-    const attended = visibleAppts.filter(a => a.status === "attended")
+    const encByAppt = new Map(
+      encounters.filter(e => e.appointment_id).map(e => [e.appointment_id, e])
+    )
+    const attended = visibleAppts
+      .filter(a => a.status === "attended")
+      .map(a => {
+        const enc = encByAppt.get(a.id)
+        return {
+          ...a,
+          orderId: enc?.order_id || null,
+          orderStatus: enc?.order_status || null,
+          orderLinesCount: enc?.order_lines?.length || 0,
+        }
+      })
     const ids = new Set(attended.map(a => a.id))
     for (const enc of encounters) {
       if (enc.status !== "closed" || enc.day !== today || ids.has(enc.appointment_id)) continue
@@ -96,6 +109,9 @@ export default function ConsultationsPage({
         start: enc.opened_time, room: enc.room_name, vetName: enc.veterinarian_name,
         reason: enc.latest_note?.reason || enc.appointment_reason || "Consulta clínica",
         isOverbooking: enc.appointment_is_overbooking,
+        orderId: enc.order_id || null,
+        orderStatus: enc.order_status || null,
+        orderLinesCount: enc.order_lines?.length || 0,
       })
     }
     return attended.sort((a, b) => b.start.localeCompare(a.start))
@@ -338,6 +354,11 @@ export default function ConsultationsPage({
                         Borrador guardado
                       </span>
                     )}
+                    {enc.order_lines?.length > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800">
+                        <Receipt size={11}/>{enc.order_lines.length} en comanda
+                      </span>
+                    )}
                   </div>
                   {enc.pet_alert && (
                     <p className="mt-1 inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-950">
@@ -467,12 +488,25 @@ export default function ConsultationsPage({
                       {item.pet}
                     </Link>
                     {item.isOverbooking && <OverbookingBadge compact/>}
+                    {!mine && item.orderStatus === "closed" && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                        Facturada
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-600">{item.reason} · {item.owner} · {item.room}{!mine ? ` · ${item.vetName}` : ""}</p>
                 </div>
-                <Link to={"/pacientes/" + item.patientId} className="secondary py-1 text-xs">
-                  Ver historia clínica <ArrowUpRight size={13}/>
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!mine && item.orderId && item.orderStatus === "open" && (
+                    <Link to={`/caja?vista=open&comanda=${item.orderId}`} className="primary py-1 text-xs">
+                      <Receipt size={13}/>
+                      Facturar{item.orderLinesCount > 0 ? ` (${item.orderLinesCount})` : ""}
+                    </Link>
+                  )}
+                  <Link to={"/pacientes/" + item.patientId} className="secondary py-1 text-xs">
+                    Ver historia clínica <ArrowUpRight size={13}/>
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
