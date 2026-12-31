@@ -109,7 +109,7 @@ export default function ConsultationsPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5 pb-6">
+    <div className="w-full shrink-0 space-y-5">
       {/* Encabezado */}
       <div className="flex flex-wrap items-center gap-3">
         {toggle}
@@ -210,7 +210,7 @@ export default function ConsultationsPage({
       )}
 
       {/* 1. Cola de espera en vivo */}
-      <section aria-labelledby="queue-heading" className="rounded-2xl border bg-white shadow-2xs">
+      <section aria-labelledby="queue-heading" className="overflow-hidden rounded-xl border">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <Clock3 size={18} className="text-sky-700"/>
@@ -361,7 +361,7 @@ export default function ConsultationsPage({
       )}
 
       {/* 3. Próximos turnos de hoy (por llegar) */}
-      <section aria-labelledby="upcoming-heading" className="rounded-2xl border bg-white shadow-2xs">
+      <section aria-labelledby="upcoming-heading" className="overflow-hidden rounded-xl border">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <UserCheck size={18} className="text-slate-700"/>
@@ -433,7 +433,7 @@ export default function ConsultationsPage({
 
       {/* 4. Atendidos hoy */}
       {!!attendedToday.length && (
-        <details className="rounded-2xl border bg-white shadow-2xs">
+        <details className="overflow-hidden rounded-xl border">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
             <span className="flex items-center gap-2">
               <CheckCircle2 size={17} className="text-emerald-600"/>

@@ -59,7 +59,7 @@ export default function PatientPage(props) {
     return <Navigate replace to={`/consultas/${id}/${encodeURIComponent(encounterId)}`}/>
   }
   const patient = props.patients.find(p => p.id === id)
-  return <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
+  return <div className="w-full shrink-0">
     <div className="mb-4 flex items-center gap-3 text-sm text-slate-600">
       {toggle}
       <Link className="flex items-center gap-2 hover:text-teal-700" to="/pacientes">

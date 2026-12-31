@@ -254,7 +254,7 @@ export default function CatalogPage({ account }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
+    <div className="w-full shrink-0">
       <div className="flex flex-wrap items-center gap-3">
         {toggle}
         <h1 className="text-2xl font-semibold tracking-tight">Catálogo</h1>

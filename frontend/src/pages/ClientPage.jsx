@@ -72,7 +72,7 @@ export default function ClientPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl shrink-0 space-y-6 pb-8">
+    <div className="w-full shrink-0 space-y-6">
       <div className="flex items-center gap-3 text-sm text-slate-600">
         {toggle}
         <Link className="flex items-center gap-2 hover:text-teal-700" to="/clientes">

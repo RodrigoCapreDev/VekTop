@@ -109,7 +109,7 @@ export default function UserDirectory({ account, onUpdate }) {
   const visible = users.filter(u => (!role || role === u.role) &&
     (!status || status === String(u.is_active)) &&
     (u.full_name + " " + u.email).toLowerCase().includes(query.trim().toLowerCase()))
-  return <section className="rounded-2xl border bg-white p-4 text-sm shadow-sm sm:p-6">
+  return <section className="border-t pt-5 text-sm">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Users size={20} className="text-teal-700"/>Usuarios de la clínica</h2>
       <button type="button" className="primary" onClick={() => setDialog({ user: {} })}><UserPlus size={16}/>Nuevo usuario</button>

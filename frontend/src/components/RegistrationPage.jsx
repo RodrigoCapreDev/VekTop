@@ -62,12 +62,12 @@ export default function RegistrationPage({ title, back, backLabel, steps, review
     }
   }
 
-  return <div className="w-full min-w-0 pb-8 text-sm">
+  return <div className="w-full min-w-0 shrink-0 text-sm">
     <Link to={back} className="inline-flex items-center gap-2 text-slate-600 hover:text-teal-800">
       <ArrowLeft size={16}/>Volver a {backLabel}
     </Link>
     <h1 className="mb-6 mt-4 text-2xl font-semibold tracking-tight">{title}</h1>
-    <form className="registration panel min-w-0 space-y-6" onSubmit={advance}
+    <form className="registration min-w-0 space-y-6 text-slate-900" onSubmit={advance}
       onChange={() => setError("")}>
       <header className="border-b pb-5">
         <div className="flex flex-wrap-reverse items-center justify-between gap-x-4 gap-y-1">

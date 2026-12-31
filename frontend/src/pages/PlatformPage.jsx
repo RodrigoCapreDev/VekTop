@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react"
+import PageSurface from "../components/layout/PageSurface"
 import ClinicImports from "./ClinicImports"
 import { ArrowLeft, Building2, Check, ChevronRight, Copy, LogOut, Plus, Search, ShieldCheck, Users } from "lucide-react"
 
@@ -38,14 +39,14 @@ function Directory({ rows, open }) {
       {[["Clínicas", rows.length], ["Activas", rows.filter(r => r.status === "Activa").length],
         ["Por activar", rows.filter(r => r.status === "Pendiente").length],
         ["Usuarios habilitados", rows.reduce((sum, r) => sum + (r.status === "Activa" ? r.users : 0), 0)]]
-        .map(([title, count], i) => <div className={panel + " flex items-center gap-3 p-4"} key={title}>
+        .map(([title, count], i) => <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4" key={title}>
           <div className="hidden rounded-xl bg-teal-50 p-2 text-teal-800 sm:block">
             {i === 3 ? <Users size={21}/> : i === 1 ? <Check size={21}/> : i === 2 ? <ShieldCheck size={21}/> : <Building2 size={21}/>}
           </div>
           <div><p className={subtle}>{title}</p><strong className="text-2xl font-semibold">{count}</strong></div>
         </div>)}
     </div>
-    <section className={panel}>
+    <section className="overflow-hidden rounded-xl border">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <label className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
           <Search size={18} className="shrink-0 text-slate-500"/>
@@ -76,7 +77,7 @@ function Editor({ clinic, save, busy }) {
   const [review, setReview] = useState(null)
   const [defer, setDefer] = useState(false)
   const inputs = clinic ? fields.slice(0, 6) : fields
-  return <section className={panel + " space-y-5 p-5"}>
+  return <section className="space-y-5">
     <h1 className={heading}>{clinic ? "Editar clínica" : review ? "Revisá el alta" : "Nueva clínica"}</h1>
     <form onSubmit={e => {
       e.preventDefault()
@@ -128,7 +129,7 @@ function Detail({ clinic, edit, save, busy, migrate }) {
   const suspend = clinic.status === "Activa"
   const action = pending ? "invite" : suspend ? "suspend" : "resume"
   const title = pending ? (clinic.expires ? "Renovar invitación" : "Generar invitación") : suspend ? "Suspender clínica" : "Reactivar clínica"
-  return <section className={panel + " space-y-5 p-5"}>
+  return <section className="space-y-5">
     <div className="flex flex-wrap items-center gap-3">
       <h1 className={heading + " break-words"}>{clinic.name}</h1><Status value={clinic.status}/>
       <button className="secondary sm:ml-auto" onClick={edit}>Editar datos</button>
@@ -257,7 +258,7 @@ export default function PlatformPage({ activate }) {
 
   const warning = error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>
   if (!token) return <main className="grid min-h-dvh place-items-center bg-slate-100 p-4 text-sm text-slate-900">
-    <form className={panel + " w-full max-w-md space-y-4 p-7"} onSubmit={submit}>
+    <PageSurface as="form" className="w-full max-w-md space-y-4" onSubmit={submit}>
       <div className="flex items-center gap-2 font-semibold text-teal-800"><ShieldCheck/> Vektop</div>
       <h1 className={heading}>{done ? "Clínica activada" : activate ? "Activá tu cuenta" : "Administración general"}</h1>
       {done ? <a href="/login" className="primary">Ir al ingreso de la clínica</a> : <>
@@ -270,7 +271,7 @@ export default function PlatformPage({ activate }) {
         {warning}
         <button className="primary w-full" disabled={busy}>{activate ? "Activar clínica" : "Ingresar"}</button>
       </>}
-    </form>
+    </PageSurface>
   </main>
 
   return <div className="min-h-dvh bg-slate-100 text-sm text-slate-900">
@@ -283,7 +284,8 @@ export default function PlatformPage({ activate }) {
         })}><LogOut size={15}/>Salir</button>
       </div>
     </header>
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-8">
+    <div className="mx-auto max-w-7xl p-2 sm:p-4 xl:p-6">
+      <PageSurface className="space-y-5">
       {!migrating && (clinic || editing) && <button disabled={busy} className="flex items-center gap-2 font-medium text-teal-800" onClick={() => {
         if (editing && clinic) { setEditing(false); setError("") }
         else open()
@@ -297,6 +299,7 @@ export default function PlatformPage({ activate }) {
         <Detail key={clinic.status + clinic.events.length} {...{clinic, save, busy}} edit={() => setEditing(true)} migrate={() => { setError(""); setMigrating(true) }}/>
         : rows ? <Directory {...{rows, open}}/> : error ? <button className="secondary" onClick={() => open()}>Reintentar</button>
         : <div aria-label="Cargando clínicas" className="h-56 animate-pulse rounded-2xl bg-white"/>}
-    </main>
+      </PageSurface>
+    </div>
   </div>
 }

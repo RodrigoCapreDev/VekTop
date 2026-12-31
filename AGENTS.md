@@ -14,6 +14,15 @@ Estas preferencias orientan las decisiones que el usuario deja abiertas. Si pide
 
 ## Estilo visual
 
+### Estructura estándar de página
+
+- Las rutas internas van dentro de `AppLayout`. Su `Outlet` ya está en `frontend/src/components/layout/PageSurface.jsx`, que define el fondo blanco, borde fino, esquinas redondeadas, sombra y espacios adaptables. Para una nueva pantalla interna, empezá directamente por el encabezado y las acciones.
+- Usá una sola superficie por página. Ordená el contenido con título, acciones, filtros cuando correspondan y área de trabajo. Evitá repetir el marco y el padding exterior en cada sección. Las tablas pueden tener su propio borde fino.
+- El marco se ajusta al contenido. En Agenda y Quirófano, `data-calendar-scroll` identifica la grilla o lista que aprovecha la altura disponible y tiene scroll propio.
+- Fuera de `AppLayout`, reutilizá `PageSurface` en el panel de plataforma y formularios independientes. La portada comercial y la pantalla de TV conservan su diseño específico.
+
+### Criterios visuales
+
 La referencia es una web moderna con el orden de una ficha clínica. Tomá de la planilla la alineación, la densidad y el orden de lectura. Evitá la cuadrícula visible, los renglones y las franjas de color en cada campo.
 
 - **Una superficie blanca por tarea.** Agrupá datos relacionados con títulos, alineación y separadores finos. Evitá encadenar tarjetas o dejar una columna vacía debajo de un resumen corto.

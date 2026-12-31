@@ -1,3 +1,4 @@
+import PageSurface from "../components/layout/PageSurface"
 import React, { useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeft, Eye, EyeOff } from "lucide-react"
@@ -23,7 +24,7 @@ export default function LoginPage({ login }) {
 
   return <main className="flex min-h-dvh flex-col justify-between gap-8 bg-gradient-to-b from-teal-50 to-white p-6 text-sm">
     <Link to="/" className="flex w-fit items-center gap-2 text-slate-600"><ArrowLeft size={16}/>Volver al inicio</Link>
-    <form className="panel mx-auto grid w-full max-w-md gap-5" onSubmit={submit}>
+    <PageSurface as="form" className="text-slate-900 mx-auto grid w-full max-w-md gap-5" onSubmit={submit}>
       <Link to="/" className="mx-auto inline-flex rounded-md">
         <BrandLogo variant="vertical" className="h-auto w-44" />
       </Link>
@@ -38,7 +39,7 @@ export default function LoginPage({ login }) {
       </label>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? "Ingresando…" : "Iniciar sesión"}</button>
-    </form>
+    </PageSurface>
     <footer className="text-center text-xs text-slate-600">Vektop · Vet Knowledge Top</footer>
   </main>
 }

@@ -17,15 +17,15 @@ export function AccountSettings({ account }) {
       setError("No pudimos guardar la preferencia en este navegador.")
     }
   }
-  return <div className="grid gap-5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-    <section className="rounded-2xl border bg-white p-6 shadow-sm">
+  return <div className="grid gap-5 border-t pt-5 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <section className="min-w-0">
       <h2 className="flex items-center gap-2 font-semibold"><UserRound size={18} className="text-teal-700"/>Mi perfil</h2>
       <p className="mt-6 break-words text-xl font-semibold">{account.user}</p>
       <p className="break-all text-slate-600">{account.email}</p>
       <p className="mt-4 inline-flex rounded-lg bg-teal-100 px-3 py-2 font-medium text-teal-900">{roles[account.role]} · {account.name}</p>
       {account.veterinarian_license && <p className="mt-1">Matrícula {account.veterinarian_license}</p>}
     </section>
-    <section className="rounded-2xl border bg-white p-6 shadow-sm">
+    <section className="min-w-0 border-t pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
       <h2 className="flex items-center gap-2 font-semibold"><CalendarDays size={18} className="text-teal-700"/>Al abrir Agenda</h2>
       <p className="mt-2 mb-4 text-slate-600">Los cambios se guardan automáticamente para tu cuenta en este navegador.</p>
       {[["week","Período","Día","Semana"],["list","Vista","Grilla","Lista"]].map(([key,label,a,b]) =>

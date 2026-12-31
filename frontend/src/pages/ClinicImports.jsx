@@ -111,7 +111,7 @@ export default function ClinicImports({ clinic, request, run, busy, back }) {
       <h1 className="text-2xl font-semibold">Migración de datos</h1>
       <span className="font-semibold text-teal-800">{clinic.name}</span>
     </div>
-    <fieldset disabled={busy} className="min-w-0 space-y-5 rounded-2xl border bg-white p-4 shadow-sm sm:p-6">
+    <fieldset disabled={busy} className="min-w-0 space-y-5 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><FileSpreadsheet className="text-teal-700" size={21}/>Tutores y pacientes</h2>
         <button className="secondary" onClick={() => download("plantilla-vektop", header)}><Download size={16}/>Plantilla CSV</button>

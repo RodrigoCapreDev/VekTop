@@ -22,7 +22,7 @@ export default function PatientsPage({ patients }) {
   return <>
     <div className="flex flex-wrap items-center gap-3">
       {toggle}<h1 className="text-2xl font-semibold tracking-tight">Pacientes</h1>
-      <span className="text-sm text-slate-600">{patients.length} mascotas registradas</span>
+      <span className="text-sm text-slate-600">{patients.length === 1 ? "1 mascota registrada" : patients.length + " mascotas registradas"}</span>
     </div>
     <div className="my-5 flex flex-wrap items-center gap-3">
       <label className="relative w-full max-w-md">
@@ -40,7 +40,7 @@ export default function PatientsPage({ patients }) {
       </div>
       <Link className="primary md:ml-auto" to="/pacientes/nuevo"><Plus size={16}/>Nuevo paciente</Link>
     </div>
-    <div className="overflow-hidden rounded-lg border bg-white text-sm">
+    <div className="shrink-0 overflow-hidden rounded-xl border text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.25fr_1fr_1.2fr_1fr_1.7fr_0.7fr]">
         {["Mascota","Edad / Peso","Cliente","Ficha","Alerta","Perfil"].map(s => <span key={s}>{s}</span>)}
       </div>

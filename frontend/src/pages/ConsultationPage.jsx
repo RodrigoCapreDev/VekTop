@@ -91,15 +91,15 @@ function Consultation({ patientId, encounterId, account }) {
   const { patient, encounter } = data
   const mode = !encounter ? "new" : encounter.latest_note?.signed_at ? "amend" : "continue"
 
-  return <div className="w-full rounded-2xl border bg-white shadow-sm">
-    <header className="flex flex-wrap items-center gap-3 px-4 pt-4 sm:px-6">
+  return <div className="w-full shrink-0">
+    <header className="flex flex-wrap items-center gap-3">
       {toggle}
       <button type="button" onClick={() => leave(back)} className="inline-flex items-center gap-2 text-sm font-medium text-teal-800 hover:underline">
         <ArrowLeft size={16}/>{state?.fromProfile ? "Volver a la ficha" : "Volver a Consultas"}
       </button>
       {encounter && <span className="ml-auto text-sm text-slate-600">{encounter.veterinarian_name} · {encounter.room_name}</span>}
     </header>
-    <section aria-label="Datos del paciente" className="flex flex-wrap items-center gap-x-5 gap-y-2 mx-4 border-b py-3 text-sm sm:mx-6">
+    <section aria-label="Datos del paciente" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b py-3 text-sm">
         <div className="flex min-w-0 items-center gap-3">
           <PawPrint size={42} className="shrink-0 rounded-xl bg-teal-50 p-2.5 text-teal-700"/>
           <div className="min-w-0">

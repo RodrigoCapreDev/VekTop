@@ -285,7 +285,7 @@ export default function AgendaPage({
     {listView && <AppointmentList days={days} list={list} pending={pending} onSelect={edit}/>}
 
     {!listView && !!columns.length && (
-      <div className="min-h-48 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de turnos">
+      <div className="min-h-48 flex-1 overflow-auto rounded-lg border" data-calendar-scroll tabIndex={0} aria-label="Grilla de turnos">
         <div className="grid" style={{ gridTemplateColumns: "52px repeat(" + columns.length + ", minmax(188px, 1fr))" }}>
           <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
           {columns.map(c => <ColumnHeader key={c.key} column={c} week={week} pending={pending}/>)}

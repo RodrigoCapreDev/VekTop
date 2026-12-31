@@ -1,3 +1,4 @@
+import PageSurface from "../components/layout/PageSurface"
 import React from "react"
 import { Link, useParams } from "react-router-dom"
 import { Clock, MapPin, MessageCircle, PawPrint } from "lucide-react"
@@ -6,7 +7,7 @@ import BrandLogo from "../components/Brand"
 export default function ClinicPage({ clinic }) {
   const { slug } = useParams()
   return <main className="grid min-h-dvh place-items-center bg-teal-50 p-4">
-    <section className="panel grid w-full max-w-lg gap-6">
+    <PageSurface as="section" className="text-slate-900 grid w-full max-w-lg gap-6">
       <PawPrint className="text-teal-700" size={36}/>
       {slug !== clinic.slug ? <h1>Clínica no encontrada</h1> : <>
         <h1 className="text-3xl font-semibold">{clinic.name}</h1>
@@ -22,6 +23,6 @@ export default function ClinicPage({ clinic }) {
         <BrandLogo variant="mark" alt="" className="size-5" />
         vía Vektop
       </Link>
-    </section>
+    </PageSurface>
   </main>
 }

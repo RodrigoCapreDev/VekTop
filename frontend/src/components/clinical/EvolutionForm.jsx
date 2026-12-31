@@ -98,7 +98,7 @@ export default function EvolutionForm({
   return (
     <form onSubmit={e => handleSubmit(e, true, !isAmend)} onChange={onEdit}
       aria-labelledby={idPrefix + "-title"} className="min-w-0 text-sm text-slate-900 [&_label+.field]:mt-1.5">
-      <header className="flex shrink-0 items-center gap-2 px-4 py-3 text-teal-700 sm:px-6">
+      <header className="flex shrink-0 items-center gap-2 py-3 text-teal-700">
         <div className="grid shrink-0 place-items-center">
           <Stethoscope size={20}/>
         </div>
@@ -117,7 +117,7 @@ export default function EvolutionForm({
         {existingNote && !existingNote.signed_at && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800">Borrador</span>}
       </header>
 
-      <fieldset disabled={busy} className="min-w-0 space-y-3 px-4 pb-4 sm:px-6">
+      <fieldset disabled={busy} className="min-w-0 space-y-3 pb-4">
         {isNew && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
@@ -206,7 +206,7 @@ export default function EvolutionForm({
         </div>
       </fieldset>
 
-      <footer className="sticky bottom-0 z-10 space-y-2 rounded-b-2xl border-t bg-white px-4 py-3 sm:px-6">
+      <footer className="sticky -bottom-4 z-10 -mb-4 space-y-2 border-t bg-white py-3 sm:-bottom-5 sm:-mb-5">
         {saved && !error && <p role="status" className="text-sm text-teal-800">Borrador guardado</p>}
         {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">

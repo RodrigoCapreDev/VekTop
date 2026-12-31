@@ -199,7 +199,7 @@ export default function BillingPage({
   const ordersById = new Map(orders.map(o => [o.id, o]))
 
   return (
-    <div className="mx-auto w-full max-w-6xl shrink-0 pb-6">
+    <div className="w-full shrink-0">
       <div className="flex flex-wrap items-center gap-3">
         {toggle}
         <div>

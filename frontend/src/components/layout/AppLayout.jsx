@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { Link, Outlet, useLocation } from "react-router-dom"
 import { LogOut, PanelLeft } from "lucide-react"
+import PageSurface from "./PageSurface"
 import Sidebar from "./Sidebar"
 import GlobalSearch from "./GlobalSearch"
 import SectionNav from "./SectionNav"
@@ -50,9 +51,9 @@ export default function AppLayout({ account, logout }) {
           </div>
         </header>
         <SectionNav account={account} mine={mine} />
-        <main className="flex min-w-0 flex-1 flex-col overflow-auto p-4 sm:p-6">
+        <PageSurface className="m-2 flex min-h-0 flex-col overflow-auto has-[[data-calendar-scroll]]:grow sm:m-4 xl:m-6">
           <Outlet context={{ mine, toggle: null }} />
-        </main>
+        </PageSurface>
       </div>
     </div>
   )

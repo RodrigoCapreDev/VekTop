@@ -1,3 +1,4 @@
+import PageSurface from "../components/layout/PageSurface"
 import React from "react"
 import { useParams } from "react-router-dom"
 import { formatDay, vets } from "../data/mockData"
@@ -7,7 +8,7 @@ export default function ConfirmPage({ items, save, clinic }) {
   const { token } = useParams()
   const item = items.find(a => a.id === token)
   return <main className="grid min-h-dvh place-items-center bg-slate-50 p-4">
-    <section className="panel grid w-full max-w-md gap-5">
+    <PageSurface as="section" className="text-slate-900 grid w-full max-w-md gap-5">
       <p className="text-sm font-medium text-teal-700">{clinic.name}</p>
       {!item ? <h1>Este enlace de turno no es válido.</h1> : <>
         <h1 className="text-2xl font-semibold">Turno de {item.pet}</h1>
@@ -21,6 +22,6 @@ export default function ConfirmPage({ items, save, clinic }) {
           }}>Cancelar turno</button>}
       </>}
       <small className="text-slate-600">Demostración · Sin envíos reales</small>
-    </section>
+    </PageSurface>
   </main>
 }

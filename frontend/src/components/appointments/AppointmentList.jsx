@@ -56,7 +56,7 @@ function AppointmentRow({ item, onSelect }) {
 
 export default function AppointmentList({ days, list, pending, onSelect }) {
   return (
-    <div className="appointment-list min-h-48 flex-1 overflow-auto rounded-xl border bg-white"
+    <div data-calendar-scroll className="appointment-list min-h-48 flex-1 overflow-auto rounded-xl border bg-white"
       aria-label="Lista de turnos" role="region" tabIndex={0} aria-busy={pending}>
       {pending ? <div className="m-3 h-14 rounded bg-slate-50"/> : !list.length ? (
         <p className="p-6 text-center text-sm text-slate-500">Sin turnos para esta selección.</p>

@@ -21,7 +21,7 @@ export function ClinicForm({ clinic, save, readOnly = false }) {
       setBusy(false)
     }
   }
-  return <form onSubmit={submit} onChange={() => setResult("")} className="grid gap-4 rounded-2xl border bg-white p-6 text-sm shadow-sm">
+  return <form onSubmit={submit} onChange={() => setResult("")} className="grid gap-4 border-t pt-5 text-sm">
     <h2 className="flex items-center gap-2 font-semibold"><Building2 className="text-teal-700" size={18}/>Datos de la clínica</h2>
     <div className="grid gap-4 lg:grid-cols-2">
     <label className="lg:col-span-2">Nombre<input className="field" name="name" required maxLength={160} readOnly={readOnly} defaultValue={clinic.name}/></label>
@@ -102,7 +102,7 @@ export default function ClinicSettings({ clinic, save, updateProfile }) {
     return () => { active = false }
   }, [revision])
 
-  return <div className="mx-auto w-full max-w-[1440px] space-y-5">
+  return <div className="w-full shrink-0 space-y-5">
     <header className="flex items-center gap-3">{toggle}<h1 className="text-2xl font-semibold">Configuración</h1></header>
     {section === "cuenta" && <AccountSettings account={clinic}/>}
     {section === "usuarios" && !readOnly && <UserDirectory account={clinic} onUpdate={user => {
@@ -110,7 +110,7 @@ export default function ClinicSettings({ clinic, save, updateProfile }) {
       if (user.id === clinic.user_id) updateProfile(user)
     }}/>}
     <div hidden={section !== "clinica"}><ClinicForm clinic={clinic} save={save} readOnly={readOnly}/></div>
-    <section className={section === "profesionales" ? "grid gap-4 rounded-2xl border bg-white p-6 text-sm shadow-sm" : "hidden"}>
+    <section className={section === "profesionales" ? "grid gap-4 border-t pt-5 text-sm" : "hidden"}>
       <h2 className="flex items-center gap-2 font-semibold">
         <Stethoscope className="text-teal-700" size={18}/>Equipo profesional y especialidades
       </h2>

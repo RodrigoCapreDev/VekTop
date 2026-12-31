@@ -484,7 +484,7 @@ export default function SurgeryPage({
         {!mine && <Link to="/horarios" className="font-semibold underline">Crear quirófano en Horarios y consultorios</Link>}
       </div>
     ) : (
-      <div className="min-h-80 flex-1 overflow-auto rounded-lg border" tabIndex={0} aria-label="Grilla de quirófano">
+      <div className="min-h-80 flex-1 overflow-auto rounded-lg border" data-calendar-scroll tabIndex={0} aria-label="Grilla de quirófano">
         <div className="grid" style={{ gridTemplateColumns: "60px repeat(" + columns.length + ", minmax(270px, 1fr))" }}>
           <div className="sticky left-0 top-0 z-20 grid place-items-center border-b bg-slate-50 text-xs text-slate-600">GMT-3</div>
           {columns.map(c => <ColumnHeader key={c.key} column={c} week={week} pending={pending}/>)}

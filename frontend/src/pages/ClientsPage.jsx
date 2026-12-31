@@ -101,7 +101,7 @@ export default function ClientsPage({ clients, patients }) {
       </Link>
     </div>
 
-    <div className="overflow-hidden rounded-lg border bg-white text-sm">
+    <div className="shrink-0 overflow-hidden rounded-xl border text-sm">
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.4fr_1.1fr_0.9fr_1.5fr_0.7fr]">
         {["Cliente", "Contacto", "DNI / CUIT", "Mascotas", "Ficha"].map(s => <span key={s}>{s}</span>)}
       </div>
