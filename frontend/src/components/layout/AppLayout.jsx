@@ -32,8 +32,8 @@ export default function AppLayout({ account, logout }) {
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b bg-white px-3 pt-2 sm:px-5 lg:flex-nowrap lg:gap-x-4 lg:pt-0">
         <Link to="/" className="clinic-name flex max-w-[35vw] shrink-0 items-center gap-2 rounded-md sm:max-w-52 lg:max-w-44 xl:max-w-56"
           aria-label={account.name + ", inicio"} title={account.name}>
-          <BrandLogo variant="mark" alt="" className="hidden size-8 sm:block"/>
-          <span className="line-clamp-2 break-words text-sm font-semibold leading-tight text-slate-900 sm:text-base">{account.name}</span>
+          <BrandLogo variant="mark" alt="" className="hidden size-6 sm:block"/>
+          <span className="line-clamp-2 break-words text-[13px] font-semibold leading-tight text-slate-800 sm:text-sm">{account.name}</span>
         </Link>
         {toggleButton}
         <SectionNav section={section} mine={mine} onNavigate={selectSection}/>
