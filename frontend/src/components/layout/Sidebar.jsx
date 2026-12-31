@@ -7,6 +7,12 @@ import {
 import { clinic } from "../../data/mockData"
 import BrandLogo from "../Brand"
 
+const navItem = active =>
+  "flex min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors " +
+  (active
+    ? "bg-teal-100/80 text-teal-950 shadow-[inset_3px_0_0_var(--color-teal-700)] [&_svg]:text-teal-800"
+    : "text-slate-800 hover:bg-slate-100 hover:text-teal-900 [&_svg]:text-teal-700")
+
 export function Brand() {
   return (
     <Link to="/" className="inline-flex items-center rounded-md">
@@ -51,29 +57,24 @@ export default function Sidebar({ close, mine, account }) {
   ]
 
   return (
-    <aside className="flex h-full w-52 flex-col gap-4 overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-600">
+    <aside className="flex h-full w-52 flex-col gap-4 overflow-y-auto border-r bg-white px-3 py-3 text-sm text-slate-800">
       <div className="flex items-center justify-between px-2 text-slate-500">
         <Brand />
         <button type="button" aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
-      <p className="truncate px-2 text-xs font-medium text-slate-600" title={account.name}>{account.name}</p>
+      <p className="truncate border-b border-slate-200 px-2 pb-3 font-semibold text-slate-800" title={account.name}>{account.name}</p>
       <nav aria-label="Secciones principales" className="grid min-w-0 gap-1">
         {primarySections.map(({ to, icon: Icon, title, subtitle, active }) => (
           <Link key={title} to={to} title={subtitle} aria-current={active ? "page" : undefined}
-            className={
-              "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium transition-colors " +
-              (active
-                ? "bg-teal-50 text-teal-800"
-                : "text-slate-600 hover:bg-slate-100")
-            }>
-            <Icon size={17} className="shrink-0"/>
-            <span>{title}</span>
+            className={navItem(active)}>
+            <Icon size={18} className="shrink-0"/>
+            <span className={active ? "font-semibold" : ""}>{title}</span>
           </Link>
         ))}
 
-        <details className="group text-slate-600">
-          <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium hover:bg-slate-100">
-            <Ellipsis size={17}/>Otros
+        <details className="group">
+          <summary className={navItem(false) + " cursor-pointer list-none"}>
+            <Ellipsis size={18}/>Otros
             <ChevronDown size={15} className="ml-auto transition-transform group-open:rotate-180"/>
           </summary>
           <Link to={"/c/" + clinic.slug} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-slate-100">
@@ -81,9 +82,7 @@ export default function Sidebar({ close, mine, account }) {
           </Link>
         </details>
       </nav>
-      <NavLink to="/configuracion" className={({ isActive }) =>
-        "mt-auto flex items-center gap-2.5 rounded-lg px-2.5 py-2 font-medium " +
-        (isActive ? "bg-teal-50 text-teal-800" : "text-slate-600 hover:bg-slate-100")}>
+      <NavLink to="/configuracion" className={({ isActive }) => navItem(isActive) + " mt-auto aria-[current=page]:font-semibold"}>
         <Settings size={18}/>Configuración
       </NavLink>
     </aside>
