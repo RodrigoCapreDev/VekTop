@@ -1,8 +1,8 @@
 import React from "react"
-import { Link, NavLink, useLocation } from "react-router-dom"
+import { Link, NavLink } from "react-router-dom"
 import {
-  CalendarDays, ChevronDown, Ellipsis, PanelLeft, Receipt,
-  Settings, Stethoscope, Store,
+  ChevronDown, Ellipsis, PanelLeft,
+  Settings, Store,
 } from "lucide-react"
 import { clinic } from "../../data/mockData"
 import BrandLogo from "../Brand"
@@ -21,41 +21,7 @@ export function Brand() {
   )
 }
 
-export default function Sidebar({ close, mine, account }) {
-  const { pathname } = useLocation()
-  const primarySections = [
-    {
-      to: "/pacientes",
-      icon: Stethoscope,
-      title: "Atención",
-      subtitle: "Pacientes y clientes",
-      active: pathname.startsWith("/pacientes") || pathname.startsWith("/clientes"),
-    },
-    {
-      to: mine ? "/mis-turnos" : "/turnos",
-      icon: CalendarDays,
-      title: "Turnos",
-      subtitle: mine ? "Mis turnos, consultas y quirófano" : "Agenda, consultas y quirófano",
-      active:
-        pathname.startsWith("/turnos") ||
-        pathname.startsWith("/mis-turnos") ||
-        pathname.startsWith("/consultas") ||
-        pathname.startsWith("/quirofano") ||
-        pathname.startsWith("/horarios"),
-    },
-    ...(!mine
-      ? [
-          {
-            to: "/caja?vista=caja",
-            icon: Receipt,
-            title: "Facturación",
-            subtitle: "Caja, ventas y catálogo",
-            active: pathname.startsWith("/caja") || pathname.startsWith("/catalogo"),
-          },
-        ]
-      : []),
-  ]
-
+export default function Sidebar({ close, section, account, onSelect }) {
   return (
     <aside className="flex h-full w-52 flex-col gap-4 overflow-y-auto border-r bg-white px-3 py-3 text-sm text-slate-800">
       <div className="flex items-center justify-between px-2 text-slate-500">
@@ -63,15 +29,17 @@ export default function Sidebar({ close, mine, account }) {
         <button type="button" aria-label="Ocultar menú" onClick={close}><PanelLeft size={18} /></button>
       </div>
       <p className="truncate border-b border-slate-200 px-2 pb-3 font-semibold text-slate-800" title={account.name}>{account.name}</p>
-      <nav aria-label="Secciones principales" className="grid min-w-0 gap-1">
-        {primarySections.map(({ to, icon: Icon, title, subtitle, active }) => (
-          <Link key={title} to={to} title={subtitle} aria-current={active ? "page" : undefined}
-            className={navItem(active)}>
+      {section && <nav aria-label={"Subsecciones de " + section.title} className="grid min-w-0 gap-1">
+        <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{section.title}</p>
+        {section.items.map(({ to, icon: Icon, label, active }) => (
+          <Link key={to} to={to} aria-current={active ? "page" : undefined}
+            onClick={onSelect} className={navItem(active)}>
             <Icon size={18} className="shrink-0"/>
-            <span className={active ? "font-semibold" : ""}>{title}</span>
+            <span className={active ? "font-semibold" : ""}>{label}</span>
           </Link>
         ))}
-
+      </nav>}
+      <div className="mt-auto grid gap-1 border-t border-slate-200 pt-3">
         <details className="group">
           <summary className={navItem(false) + " cursor-pointer list-none"}>
             <Ellipsis size={18}/>Otros
@@ -81,10 +49,10 @@ export default function Sidebar({ close, mine, account }) {
             <Store size={16}/>Página de la clínica
           </Link>
         </details>
-      </nav>
-      <NavLink to="/configuracion" className={({ isActive }) => navItem(isActive) + " mt-auto aria-[current=page]:font-semibold"}>
-        <Settings size={18}/>Configuración
-      </NavLink>
+        {section?.key !== "configuracion" && <NavLink onClick={onSelect} to="/configuracion" className={navItem(false)}>
+          <Settings size={18}/>Configuración
+        </NavLink>}
+      </div>
     </aside>
   )
 }

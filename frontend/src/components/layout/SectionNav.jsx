@@ -1,5 +1,5 @@
 import React from "react"
-import { Link, useLocation } from "react-router-dom"
+import { Link } from "react-router-dom"
 import {
   Activity, Ban, Building2, CalendarCheck, CalendarClock,
   CalendarDays, Landmark, Monitor, Package, PawPrint, Receipt, ShoppingBag,
@@ -88,26 +88,21 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   return null
 }
 
-export default function SectionNav({ account, mine }) {
-  const { pathname, search } = useLocation()
-  const section = resolveSection(pathname, search, {
-    mine,
-    isAdmin: account?.role === "admin",
-  })
-  if (!section) return null
+export default function SectionNav({ section, mine, onNavigate }) {
+  const sections = [
+    { key: "atencion", to: "/pacientes", icon: Stethoscope, label: "Atención" },
+    { key: "turnos", to: mine ? "/mis-turnos" : "/turnos", icon: CalendarDays, label: "Turnos" },
+    ...(!mine ? [{ key: "facturacion", to: "/caja?vista=caja", icon: Receipt, label: "Facturación" }] : []),
+  ]
 
   return (
-    <nav aria-label={"Subsecciones de " + section.title}
-      className="flex shrink-0 gap-1 overflow-x-auto border-b bg-white px-2 sm:gap-2 sm:px-4">
-      {section.items.map(({ to, icon: Icon, label, active }) => (
-        <Link key={to} to={to} aria-current={active ? "page" : undefined}
-          className={
-            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-2 text-sm font-medium transition-colors " +
-            (active
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900")
-          }>
-          <Icon size={15} className="hidden sm:block"/>
+    <nav aria-label="Secciones principales"
+      className="order-last flex w-full items-stretch justify-evenly gap-1 self-stretch lg:order-none lg:w-auto lg:shrink-0 lg:gap-2">
+      {sections.map(({ key, to, icon: Icon, label }) => (
+        <Link key={key} to={to} aria-current={section?.key === key ? "page" : undefined}
+          onClick={event => onNavigate(event, section?.key === key)}
+          className="inline-flex items-center gap-2 border-b-2 border-transparent px-2 py-2 text-sm font-medium text-slate-600 transition-colors hover:text-teal-800 aria-[current=page]:border-teal-700 aria-[current=page]:text-teal-800 lg:px-3">
+          <Icon size={17} className="hidden sm:block"/>
           {label}
         </Link>
       ))}

@@ -112,7 +112,7 @@ export default function GlobalSearch() {
   const showDropdown = open && Boolean(trimmed)
 
   return (
-    <search ref={containerRef} className="relative w-full max-w-xl">
+    <search ref={containerRef} className="relative min-w-0 max-w-xl flex-1 lg:my-2 lg:ml-auto">
       <div className="relative flex items-center">
         <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 text-slate-500"/>
         <input
@@ -127,7 +127,7 @@ export default function GlobalSearch() {
           onFocus={() => setOpen(true)}
           onChange={e => { setQuery(e.target.value); setOpen(true) }}
           onKeyDown={handleKeyDown}
-          placeholder="Buscar mascota, cliente, teléfono, DNI o ficha… (Ctrl+K)"
+          placeholder="Buscar paciente o cliente… (Ctrl+K)"
           className="field mt-0 pl-9 pr-9"
         />
         {query && (
