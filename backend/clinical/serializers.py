@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from rest_framework import serializers
 
+from billing.serializers import round_money
 from surgery.serializers import SurgeryReportSerializer, age_on_date
 from .models import ClinicalNote, Encounter
 
@@ -33,6 +34,15 @@ class ClinicalNoteSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+
+class EncounterOrderLineInputSerializer(serializers.Serializer):
+    id = serializers.UUIDField(required=False, allow_null=True)
+    item_id = serializers.UUIDField()
+    quantity = serializers.DecimalField(
+        max_digits=12, decimal_places=3, min_value=Decimal("0.001")
+    )
+    description = serializers.CharField(max_length=180, required=False, allow_blank=True, default="")
 
 
 class ClinicalNoteInputSerializer(serializers.Serializer):
@@ -69,6 +79,7 @@ class ClinicalNoteInputSerializer(serializers.Serializer):
     amendment_reason = serializers.CharField(
         max_length=1000, required=False, allow_blank=True, default=""
     )
+    order_lines = EncounterOrderLineInputSerializer(many=True, required=False)
 
     def validate_reason(self, value):
         text = value.strip()
@@ -93,6 +104,7 @@ class EncounterCreateSerializer(serializers.Serializer):
         choices=Encounter._meta.get_field("kind").choices, default="consultation"
     )
     note = ClinicalNoteInputSerializer(required=False)
+    order_lines = EncounterOrderLineInputSerializer(many=True, required=False)
 
     def validate(self, data):
         if not data.get("appointment_id") and not data.get("pet_id"):
@@ -127,6 +139,10 @@ class EncounterSerializer(serializers.ModelSerializer):
     surgery_type_name = serializers.SerializerMethodField()
     latest_surgery_report = serializers.SerializerMethodField()
     surgery_reports = serializers.SerializerMethodField()
+    order_id = serializers.SerializerMethodField()
+    order_status = serializers.SerializerMethodField()
+    order_total = serializers.SerializerMethodField()
+    order_lines = serializers.SerializerMethodField()
 
     class Meta:
         model = Encounter
@@ -160,6 +176,10 @@ class EncounterSerializer(serializers.ModelSerializer):
             "surgery_type_name",
             "latest_surgery_report",
             "surgery_reports",
+            "order_id",
+            "order_status",
+            "order_total",
+            "order_lines",
         ]
 
     def _opened_local(self, obj):
@@ -215,3 +235,52 @@ class EncounterSerializer(serializers.ModelSerializer):
     def get_surgery_type_name(self, obj):
         s = self._surgery(obj)
         return s.surgery_type.name if s else None
+
+    def _order(self, obj):
+        try:
+            return obj.serviceorder
+        except Exception:
+            return None
+
+    def get_order_id(self, obj):
+        order = self._order(obj)
+        return str(order.id) if order else None
+
+    def get_order_status(self, obj):
+        order = self._order(obj)
+        return order.status if order else None
+
+    def get_order_lines(self, obj):
+        order = self._order(obj)
+        if not order:
+            return []
+        rows = sorted(order.orderline_set.all(), key=lambda line: (line.created_at, line.id))
+        result = []
+        for line in rows:
+            sub = round_money(line.quantity * line.unit_price)
+            result.append(
+                {
+                    "id": str(line.id),
+                    "item_id": str(line.item_id),
+                    "item_code": line.item.code,
+                    "item_kind": line.item.kind,
+                    "description": line.description,
+                    "quantity": f"{line.quantity:.3f}",
+                    "unit_price": f"{line.unit_price:.2f}",
+                    "subtotal": f"{sub:.2f}",
+                    "is_discount": line.item.kind == "discount" or line.unit_price < 0,
+                }
+            )
+        return result
+
+    def get_order_total(self, obj):
+        order = self._order(obj)
+        if not order:
+            return "0.00"
+        total = round_money(
+            sum(
+                (round_money(line.quantity * line.unit_price) for line in order.orderline_set.all()),
+                Decimal("0.00"),
+            )
+        )
+        return f"{total:.2f}"

@@ -8,17 +8,18 @@ import EvolutionForm from "../components/clinical/EvolutionForm"
 
 async function loadConsultation(patientId, encounterId) {
   if (encounterId === "nueva") {
-    const [patient, vets, rooms, appointments, encounters] = await Promise.all([
+    const [patient, vets, rooms, appointments, encounters, catalogItems] = await Promise.all([
       api("patients/" + patientId), api("veterinarians"), api("rooms"),
       api("appointments?pet_id=" + patientId), api("encounters?pet_id=" + patientId),
+      api("items"),
     ])
     const used = new Set(encounters.map(e => e.appointment_id))
     const openAppointments = appointments.map(normalizeAppointment).filter(a =>
       a.status !== "cancelled" && !a.surgeryId && a.roomKind !== "surgery" && !used.has(a.id))
-    return { patient, vets, rooms, openAppointments, encounter: null }
+    return { patient, vets, rooms, openAppointments, encounter: null, catalogItems }
   }
-  const [patient, encounter] = await Promise.all([
-    api("patients/" + patientId), api("encounters/" + encounterId),
+  const [patient, encounter, catalogItems] = await Promise.all([
+    api("patients/" + patientId), api("encounters/" + encounterId), api("items"),
   ])
   if (encounter.pet_id !== patient.id || encounter.kind !== "consultation") {
     throw new Error("La consulta no corresponde a este paciente.")
@@ -26,7 +27,7 @@ async function loadConsultation(patientId, encounterId) {
   if (encounter.status !== "open" && !encounter.latest_note?.signed_at) {
     throw new Error("Esta consulta ya está cerrada.")
   }
-  return { patient, encounter, vets: [], rooms: [], openAppointments: [] }
+  return { patient, encounter, vets: [], rooms: [], openAppointments: [], catalogItems }
 }
 
 export default function ConsultationPage({ account }) {

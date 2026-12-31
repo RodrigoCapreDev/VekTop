@@ -11,7 +11,9 @@ from rest_framework.response import Response
 from accounts.models import AuditEvent, User, Veterinarian
 from appointments.models import Appointment, Room
 from appointments.views import parse_uuid_param
-from billing.models import ServiceOrder
+from billing.models import Allocation, OrderLine, ServiceOrder
+from billing.serializers import round_money
+from catalog.models import Item
 from clinics.models import Clinic
 from clinics.views import active_branch
 from patients.models import Pet
@@ -156,6 +158,122 @@ def close_encounter_record(clinic, encounter, actor):
     return encounter
 
 
+def sync_encounter_order_lines(clinic, encounter, lines_data, actor):
+    if lines_data is None:
+        return None
+    order = (
+        ServiceOrder.objects.select_for_update(of=("self",))
+        .filter(clinic=clinic, encounter=encounter)
+        .first()
+    )
+    if order is None:
+        order = ServiceOrder.objects.create(
+            clinic=clinic,
+            encounter=encounter,
+            owner=encounter.owner,
+            status="open",
+            currency="ARS",
+        )
+    if order.status != "open":
+        raise serializers.ValidationError(
+            "La comanda de esta consulta ya fue cerrada o anulada en caja y no puede modificarse."
+        )
+
+    existing_lines = list(order.orderline_set.select_related("item").all())
+    existing_regular = {str(line.pk): line for line in existing_lines if line.item.kind != "discount"}
+    discount_total = round_money(
+        sum(
+            (
+                round_money(line.quantity * line.unit_price)
+                for line in existing_lines
+                if line.item.kind == "discount"
+            ),
+            Decimal("0.00"),
+        )
+    )
+
+    item_ids = {row["item_id"] for row in lines_data}
+    items_by_id = {
+        item.pk: item
+        for item in Item.objects.filter(clinic=clinic, pk__in=item_ids)
+    }
+
+    planned = []
+    regular_total = Decimal("0.00")
+    keep_ids = set()
+    for row in lines_data:
+        existing_id = str(row["id"]) if row.get("id") else None
+        existing = existing_regular.get(existing_id) if existing_id else None
+        item = items_by_id.get(row["item_id"])
+        if item is None or (not item.active and (existing is None or existing.item_id != item.pk)):
+            raise serializers.ValidationError(
+                "Uno de los ítems seleccionados para la comanda no está disponible en el catálogo."
+            )
+        if item.kind == "discount":
+            raise serializers.ValidationError(
+                "Los descuentos se aplican en caja al facturar la comanda."
+            )
+        description = (row.get("description") or "").strip() or (
+            existing.description if existing and existing.item_id == item.pk else item.name
+        )
+        quantity = row["quantity"]
+        unit_price = (
+            existing.unit_price
+            if existing and existing.item_id == item.pk
+            else round_money(item.current_price)
+        )
+        regular_total = round_money(regular_total + round_money(quantity * unit_price))
+        if existing and existing.item_id == item.pk:
+            keep_ids.add(existing.pk)
+        planned.append((existing, item, description, quantity, unit_price))
+
+    next_total = round_money(regular_total + discount_total)
+    allocated = round_money(
+        sum(
+            (a.amount for a in Allocation.objects.filter(order=order, reversed_at__isnull=True)),
+            Decimal("0.00"),
+        )
+    )
+    if next_total < Decimal("0.00"):
+        raise serializers.ValidationError(
+            "Los consumos no pueden quedar por debajo de los descuentos ya aplicados en caja."
+        )
+    if next_total < allocated:
+        raise serializers.ValidationError(
+            "No podés reducir los consumos por debajo del importe ya cobrado en caja."
+        )
+
+    for line in existing_regular.values():
+        if line.pk not in keep_ids:
+            line.delete()
+
+    for existing, item, description, quantity, unit_price in planned:
+        if existing and existing.item_id == item.pk:
+            if existing.description != description or existing.quantity != quantity:
+                existing.description = description
+                existing.quantity = quantity
+                existing.save(update_fields=["description", "quantity", "updated_at"])
+        else:
+            OrderLine.objects.create(
+                clinic=clinic,
+                order=order,
+                item=item,
+                description=description,
+                quantity=quantity,
+                unit_price=unit_price,
+                added_by=actor,
+            )
+
+    AuditEvent.objects.create(
+        clinic=clinic,
+        actor=actor,
+        action="billing.order.sync_from_encounter",
+        entity="ServiceOrder",
+        entity_id=order.pk,
+    )
+    return order
+
+
 class EncounterViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -185,10 +303,12 @@ class EncounterViewSet(
                 "veterinarian__user",
                 "room",
                 "appointment__surgery__surgery_type",
+                "serviceorder",
             )
             .prefetch_related(
                 "clinicalnote_set__author__user",
                 "surgeryreport_set__surgeon__user",
+                "serviceorder__orderline_set__item",
             )
             .order_by("-opened_at", "-created_at")
         )
@@ -313,6 +433,11 @@ class EncounterViewSet(
         )
 
         note_data = data.get("note")
+        order_lines = data.get("order_lines")
+        if order_lines is None and note_data is not None:
+            order_lines = note_data.get("order_lines")
+        if order_lines is not None:
+            sync_encounter_order_lines(clinic, encounter, order_lines, request.user)
         if note_data:
             author = resolve_author(request, note_data.get("author_id"), fallback_vet=vet)
             save_clinical_note(clinic, encounter, author, note_data, request.user)
@@ -340,6 +465,8 @@ class EncounterViewSet(
         author = resolve_author(
             request, note_data.get("author_id"), fallback_vet=encounter.veterinarian
         )
+        if note_data.get("order_lines") is not None:
+            sync_encounter_order_lines(clinic, encounter, note_data["order_lines"], request.user)
         save_clinical_note(clinic, encounter, author, note_data, request.user)
         if note_data.get("close_encounter"):
             close_encounter_record(clinic, encounter, request.user)

@@ -201,3 +201,140 @@ class ClinicalHistoryApiTests(APITestCase):
             400,
         )
         self.assertEqual(APIClient().get("/api/encounters/").status_code, 401)
+
+    def test_consultation_comanda_lines_sync_handover_and_closed_guard(self):
+        from catalog.models import Item
+
+        item_consult = Item.objects.create(
+            clinic=self.clinic,
+            code="CONS-CLIN",
+            name="Consulta clínica general",
+            kind="service",
+            unit="consulta",
+            current_price=Decimal("18000.00"),
+        )
+        item_vax = Item.objects.create(
+            clinic=self.clinic,
+            code="VAC-SEXT",
+            name="Vacuna séxtuple",
+            kind="product",
+            unit="dosis",
+            current_price=Decimal("22000.00"),
+        )
+        item_disc = Item.objects.create(
+            clinic=self.clinic,
+            code="DESC-10",
+            name="10% OFF",
+            kind="discount",
+            unit="descuento",
+            current_price=Decimal("0.00"),
+            discount_percent=Decimal("10.00"),
+        )
+
+        # Vet creates a draft consultation with 2 items for the comanda
+        draft = self.client.post(
+            "/api/encounters/",
+            {
+                "pet_id": str(self.pet.id),
+                "room_id": str(self.room.id),
+                "kind": "consultation",
+                "note": {
+                    "reason": "Vacunación anual",
+                    "sign": False,
+                    "close_encounter": False,
+                },
+                "order_lines": [
+                    {"item_id": str(item_consult.id), "quantity": "1"},
+                    {"item_id": str(item_vax.id), "quantity": "1"},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(draft.status_code, 201, draft.data)
+        enc_id = draft.data["id"]
+        order_id = draft.data["order_id"]
+        self.assertIsNotNone(order_id)
+        self.assertEqual(draft.data["order_status"], "open")
+        self.assertEqual(len(draft.data["order_lines"]), 2)
+        self.assertEqual(draft.data["order_total"], "40000.00")
+
+        # Discounts cannot be added from clinical consultation form
+        bad_disc = self.client.post(
+            f"/api/encounters/{enc_id}/notes/",
+            {
+                "reason": "Vacunación anual",
+                "sign": False,
+                "order_lines": [{"item_id": str(item_disc.id), "quantity": "1"}],
+            },
+            format="json",
+        )
+        self.assertEqual(bad_disc.status_code, 400)
+
+        # Vet updates quantity on vaccine to 2, signs & closes consultation -> comanda ready for billing
+        vax_line_id = next(
+            line["id"] for line in draft.data["order_lines"] if line["item_id"] == str(item_vax.id)
+        )
+        consult_line_id = next(
+            line["id"] for line in draft.data["order_lines"] if line["item_id"] == str(item_consult.id)
+        )
+        closed = self.client.post(
+            f"/api/encounters/{enc_id}/notes/",
+            {
+                "reason": "Vacunación anual completa",
+                "treatment": "Control en 12 meses.",
+                "sign": True,
+                "close_encounter": True,
+                "order_lines": [
+                    {"id": consult_line_id, "item_id": str(item_consult.id), "quantity": "1"},
+                    {"id": vax_line_id, "item_id": str(item_vax.id), "quantity": "2"},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(closed.status_code, 201, closed.data)
+        self.assertEqual(closed.data["status"], "closed")
+        self.assertEqual(closed.data["order_status"], "open")
+        self.assertEqual(closed.data["order_total"], "62000.00")
+
+        # Reception sees the open comanda with encounter_status='closed' and can bill it
+        self.client.force_authenticate(self.reception)
+        open_orders = self.client.get("/api/orders/?status=open").data
+        found_order = next(o for o in open_orders if o["id"] == order_id)
+        self.assertEqual(found_order["encounter_status"], "closed")
+        self.assertEqual(found_order["total"], "62000.00")
+
+        checkout = self.client.post(
+            f"/api/orders/{order_id}/checkout/",
+            {"close": True, "payments": [{"method": "Efectivo", "amount": "62000.00"}]},
+            format="json",
+        )
+        self.assertEqual(checkout.status_code, 200, checkout.data)
+        self.assertEqual(checkout.data["status"], "closed")
+
+        # Vet can still sign a v2 clinical amendment WITHOUT touching closed comanda
+        self.client.force_authenticate(self.vet_user)
+        amend_ok = self.client.post(
+            f"/api/encounters/{enc_id}/notes/",
+            {
+                "reason": "Vacunación anual completa",
+                "treatment": "Control en 12 meses. Lote vacuna #42.",
+                "amendment_reason": "Agregar lote de vacuna",
+                "sign": True,
+            },
+            format="json",
+        )
+        self.assertEqual(amend_ok.status_code, 201, amend_ok.data)
+        self.assertEqual(amend_ok.data["order_status"], "closed")
+
+        # Trying to modify order_lines after billing closed the comanda is rejected
+        amend_bad = self.client.post(
+            f"/api/encounters/{enc_id}/notes/",
+            {
+                "reason": "Vacunación anual completa",
+                "amendment_reason": "Intento cambiar comanda cerrada",
+                "sign": True,
+                "order_lines": [{"item_id": str(item_consult.id), "quantity": "1"}],
+            },
+            format="json",
+        )
+        self.assertEqual(amend_bad.status_code, 400)

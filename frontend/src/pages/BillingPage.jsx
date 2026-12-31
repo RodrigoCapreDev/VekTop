@@ -139,6 +139,22 @@ export default function BillingPage({
   }, [tab])
 
   const [selectedOrderId, setSelectedOrderId] = useState(null)
+  const comandaParam = searchParams.get("comanda")
+
+  useEffect(() => {
+    if (comandaParam && orders.some(o => o.id === comandaParam)) {
+      setSelectedOrderId(comandaParam)
+    }
+  }, [comandaParam, orders])
+
+  function closeOrderModal() {
+    setSelectedOrderId(null)
+    if (searchParams.has("comanda")) {
+      const next = new URLSearchParams(searchParams)
+      next.delete("comanda")
+      setSearchParams(next, { replace: true })
+    }
+  }
   const [selectedPaymentId, setSelectedPaymentId] = useState(null)
   const [creatingSale, setCreatingSale] = useState(false)
   const [creatingPayment, setCreatingPayment] = useState(false)
@@ -575,7 +591,10 @@ export default function BillingPage({
                       <span className={"inline-block text-sm font-medium " + kBadge}>
                         {kLabel}
                       </span>
-                      <p className="mt-1 text-xs text-slate-500">{formatDateTime(tab === "closed" ? o.closed_at || o.created_at : o.created_at)}</p>
+                      {o.veterinarian_name && (
+                        <p className="text-[11px] text-slate-600">{o.veterinarian_name}</p>
+                      )}
+                      <p className="mt-0.5 text-xs text-slate-500">{formatDateTime(tab === "closed" ? o.closed_at || o.created_at : o.created_at)}</p>
                     </th>
                     <td className="px-4 py-3">
                       {o.owner_id ? (
@@ -623,8 +642,18 @@ export default function BillingPage({
                       {ars(o.balance)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        {tab === "open" && <span className={"text-xs font-medium " + sBadge}>{sLabel}</span>}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {tab === "open" && o.kind === "consultation" && o.encounter_status === "closed" ? (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
+                            Lista para cobrar
+                          </span>
+                        ) : tab === "open" && o.kind === "consultation" && o.encounter_status === "open" ? (
+                          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-medium text-sky-900">
+                            En consultorio
+                          </span>
+                        ) : tab === "open" ? (
+                          <span className={"text-xs font-medium " + sBadge}>{sLabel}</span>
+                        ) : null}
                         {(tab !== "open" || o.payment_status !== "unpaid") && (
                           <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + pBadge}>{pLabel}</span>
                         )}
@@ -918,7 +947,7 @@ export default function BillingPage({
           onVoidInternalDoc={onVoidInternalDoc}
           onRegisterInvoice={onRegisterInvoice}
           onVoidInvoice={onVoidInvoice}
-          close={() => setSelectedOrderId(null)}
+          close={closeOrderModal}
         />
       )}
     </div>
