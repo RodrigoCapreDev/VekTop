@@ -129,16 +129,18 @@ export function printCashCloseReport(session) {
   win.print()
 }
 
-export function OpenCashModal({ history, defaultName, onSubmit, close }) {
+export function OpenCashModal({ sources, initialSource, history, defaultName, onSubmit, close }) {
   const ref = useRef(null)
   const idPrefix = useId()
   useEffect(() => { ref.current.showModal() }, [])
 
+  const [sourceId, setSourceId] = useState(initialSource)
+  const source = sources.find(s => s.id === sourceId)
   const [name, setName] = useState(defaultName)
   const last = history.find(s => s.name.toLowerCase() === name.trim().toLowerCase())
   const [customAmount, setCustomAmount] = useState(null)
   const hasPool = last?.movements?.some(m => m.change_left != null)
-  const openingAmount = customAmount ?? (hasPool ? last.counted_cash : "0")
+  const openingAmount = customAmount ?? (source ? "" : hasPool ? last.counted_cash : "0")
   const recentNames = [...new Set(history.map(s => s.name))].slice(0, 4)
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
@@ -151,6 +153,7 @@ export function OpenCashModal({ history, defaultName, onSubmit, close }) {
     try {
       await onSubmit({
         name: name.trim(),
+        source_session_id: sourceId || undefined,
         opening_amount: openingAmount || "0",
         opening_notes: notes.trim(),
       })
@@ -174,24 +177,37 @@ export function OpenCashModal({ history, defaultName, onSubmit, close }) {
             onClick={() => ref.current.close()}><X size={18}/></button>
         </div>
 
+        {!!sources.length && <div>
+          <label className="font-medium">Origen del fondo inicial
+            <select className="field" value={sourceId} onChange={e => {
+              setSourceId(e.target.value)
+              setCustomAmount(null)
+            }}>
+              <option value="">Fondo propio o cambio anterior</option>
+              {sources.map(s => <option key={s.id} value={s.id}>Transferir desde {s.name} · {ars(s.expected_cash)}</option>)}
+            </select>
+          </label>
+          {source && <p className="mt-2 text-xs text-teal-800">Al abrir, se descuenta el importe de {source.name} y se acredita en la nueva caja.</p>}
+        </div>}
         {!!recentNames.length && <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-600">Recientes</span>
           {recentNames.map(label => <button type="button" key={label}
-            onClick={() => { setName(label); setCustomAmount(null) }}
+            onClick={() => { setName(label); if (!source) setCustomAmount(null) }}
             className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-900">{label}</button>)}
         </div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor={idPrefix + "-name"} className="block font-medium">Nombre de caja</label>
             <input id={idPrefix + "-name"} className="field" required maxLength={60}
-              placeholder="Ej. Recepción" value={name} onChange={e => { setName(e.target.value); setCustomAmount(null) }}/>
+              placeholder="Ej. Recepción" value={name} onChange={e => { setName(e.target.value); if (!source) setCustomAmount(null) }}/>
           </div>
           <div>
-            <label htmlFor={idPrefix + "-amt"} className="block font-medium">Fondo inicial efectivo (ARS)</label>
-            <input id={idPrefix + "-amt"} type="number" step="0.01" min="0" required autoFocus
+            <label htmlFor={idPrefix + "-amt"} className="block font-medium">{source ? "Importe a transferir" : "Fondo inicial (ARS)"}</label>
+            <input id={idPrefix + "-amt"} type="number" step="0.01" min={source ? "0.01" : "0"}
+              max={source?.expected_cash} required placeholder="$ 0,00"
               className="field tabular-nums" value={openingAmount}
               onChange={e => setCustomAmount(e.target.value)}/>
-            {last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. Verificá el cambio antes de abrir.</p>}
+            {!source && last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. Verificá el cambio antes de abrir.</p>}
           </div>
         </div>
 
@@ -206,7 +222,7 @@ export function OpenCashModal({ history, defaultName, onSubmit, close }) {
         <div className="flex justify-end gap-2 border-t pt-3">
           <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
           <button type="submit" disabled={busy} className="primary disabled:opacity-50">
-            <Check size={16}/>{busy ? "Abriendo…" : "Abrir caja"}
+            <Check size={16}/>{busy ? "Abriendo…" : source ? "Abrir y transferir" : "Abrir caja"}
           </button>
         </div>
       </form>

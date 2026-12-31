@@ -244,8 +244,8 @@ export default function BillingPage({
             <div className="ml-auto flex flex-wrap gap-2">
               <button className="secondary" onClick={() => onReloadCash().then(() => setCashNotice("Saldos actualizados.")).catch(e => setCashNotice(e.message))}>Actualizar</button>
               <button className="secondary" onClick={() => setOpeningCash(true)}>Abrir otra caja</button>
-              {!openSession.is_previous_day && today.length >= 2 &&
-                <button className="secondary" onClick={() => setTransfer("single")}>Transferir</button>}
+              {!openSession.is_previous_day && (today.length > 1 || openSession.supports_opening_transfer) &&
+                <button className="secondary" onClick={() => today.length > 1 ? setTransfer("single") : setOpeningCash("transfer")}>Transferir</button>}
               {!openSession.is_previous_day && Number(openSession.expected_cash) > 0 &&
                 <button className="secondary" onClick={() => setTransfer("pool")}>Hacer pozo</button>}
             </div>
@@ -634,6 +634,8 @@ export default function BillingPage({
 
       {openingCash && (
         <OpenCashModal
+          sources={today.filter(s => s.supports_opening_transfer)}
+          initialSource={openingCash === "transfer" ? openSession.id : ""}
           close={() => setOpeningCash(false)}
           history={cashSessions.filter(s => s.status === "closed" &&
             !registers.some(r => r.name.toLowerCase() === s.name.toLowerCase()))}

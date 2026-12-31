@@ -15,6 +15,24 @@ from .models import ServiceOrder
 
 
 class BillingApiTests(APITestCase):
+    def test_open_from_cash_and_pool_preserves_count_difference(self):
+        self.client.force_authenticate(self.reception)
+        root = "/api/cash-sessions/"
+        origin = self.client.post(root + "open/", {"opening_amount": "100"}).data["id"]
+        body = {"source_session_id": origin, "name": "Norte", "opening_amount": "110"}
+        self.assertEqual(self.client.post(root + "open/", body).status_code, 400)
+        self.assertEqual(len(self.client.get(root).data), 1)
+        body["opening_amount"] = "80"
+        opened = self.client.post(root + "open/", body)
+        self.assertEqual(opened.status_code, 201, opened.data)
+        self.assertEqual(opened.data["expected_cash"], "80.00")
+        self.assertEqual(self.client.get(root + origin + "/").data["expected_cash"], "20.00")
+        url = root + opened.data["id"] + "/"
+        pool = {"change_left": "10", "counted_cash": "78", "reviewed_cash": "80"}
+        self.assertEqual(self.client.post(url + "pool/", pool).data["total"], "68.00")
+        closed = self.client.post(url + "close/", {"counted_cash": "10", "reviewed_cash": "12"})
+        self.assertEqual(closed.data["difference"], "-2.00")
+
     def test_cash_registers_transfer_and_close(self):
         from uuid import uuid4
         from .models import CashMovement
