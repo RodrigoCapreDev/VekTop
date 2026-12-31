@@ -15,6 +15,67 @@ from .models import ServiceOrder
 
 
 class BillingApiTests(APITestCase):
+    def test_cash_registers_transfer_and_close(self):
+        from uuid import uuid4
+        from .models import CashMovement
+
+        self.client.force_authenticate(self.reception)
+        root = "/api/cash-sessions/"
+
+        def start(name, amount):
+            res = self.client.post(root + "open/", {"name": name, "opening_amount": amount}, format="json")
+            self.assertEqual(res.status_code, 201, res.data)
+            return res.data["id"]
+
+        a = start("Principal", "100")
+        b = start("Mostrador", "50")
+        c = start("Tesorería", "0")
+        payment = {"owner_id": str(self.owner.id), "amount": "25.30", "method": "Efectivo"}
+        self.assertEqual(self.client.post("/api/payments/", payment, format="json").status_code, 400)
+        payment["cash_session_id"] = b
+        paid = self.client.post("/api/payments/", payment, format="json")
+        self.assertEqual(paid.status_code, 201, paid.data)
+        self.assertEqual(str(paid.data["cash_session_id"]), b)
+        self.assertEqual(self.client.post(root + "open/", {"name": " principal "}).status_code, 400)
+
+        def balances():
+            return {r["id"]: r["expected_cash"] for r in self.client.get(root).data}
+
+        self.assertEqual(balances(), {a: "100.00", b: "75.30", c: "0.00"})
+        payload = {"transfer_id": str(uuid4()), "destination": c,
+                   "sources": [{"session_id": a, "amount": "70"}, {"session_id": b, "amount": "76"}]}
+
+        def send():
+            return self.client.post(root + "transfer/", payload, format="json")
+
+        self.assertEqual(send().status_code, 400)
+        self.assertFalse(CashMovement.objects.exists())
+        payload["sources"][1]["amount"] = "50.30"
+        self.assertEqual(send().status_code, 201)
+        self.assertEqual(send().status_code, 400)
+        self.assertEqual(CashMovement.objects.count(), 4)
+        self.assertEqual(balances(), {a: "30.00", b: "25.00", c: "120.30"})
+        close = {"counted_cash": "119.00", "reviewed_cash": "0"}
+        self.assertEqual(self.client.post(root + c + "/close/", close).status_code, 400)
+        close["reviewed_cash"] = "120.30"
+        closed = self.client.post(root + c + "/close/", close)
+        self.assertEqual(closed.data["difference"], "-1.30")
+        payload.update(transfer_id=str(uuid4()), sources=[{"session_id": a, "amount": "1"}])
+        self.assertEqual(send().status_code, 400)
+        payload["destination"] = b
+        self.assertEqual(send().status_code, 201)
+        self.assertEqual(balances(), {a: "29.00", b: "26.00", c: "120.30"})
+        url = root + a + "/pool/"
+        pool = {"change_left": "9.25", "reviewed_cash": "29"}
+        self.assertEqual(self.client.post(url, {**pool, "change_left": "30"}).status_code, 400)
+        self.assertEqual(self.client.post(url, pool).data["total"], "19.75")
+        self.assertEqual(self.client.post(url, pool).status_code, 400)
+        self.assertEqual(balances(), {a: "9.25", b: "26.00", c: "120.30"})
+        self.assertEqual(self.client.post(root + a + "/close/", {"counted_cash": "9.25"}).data["difference"], "0.00")
+        self.assertEqual(self.client.post(url, pool).status_code, 400)
+        self.client.force_authenticate(self.vet_user)
+        self.assertEqual(send().status_code, 403)
+
     def setUp(self):
         self.clinic = Clinic.objects.create(name="Vektop Central")
         self.branch = Branch.objects.create(clinic=self.clinic, name="Sede Norte")

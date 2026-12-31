@@ -1,3 +1,4 @@
+import CashTransferModal from "../components/billing/CashTransferModal"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
@@ -92,7 +93,7 @@ export default function BillingPage({
   clients,
   items,
   cashSessions = [],
-  onOpenCash,
+  onTransferCash, onReloadCash, onOpenCash,
   onAddCashMovement,
   onCloseCash,
   onCreateCounterSale,
@@ -141,12 +142,25 @@ export default function BillingPage({
   const [closingCash, setClosingCash] = useState(false)
   const [viewingSessionId, setViewingSessionId] = useState(null)
 
-  const openSession = cashSessions.find(s => s.status === "open") || null
+  const cashKey = "vektop.activeCash." + (account?.user_id || account?.user)
+  const [selectedCash, selectCash] = useState(() => sessionStorage.getItem(cashKey))
+  function setSelectedCash(id) {
+    sessionStorage.setItem(cashKey, id)
+    selectCash(id)
+    setCashNotice("")
+  }
+  const [transfer, setTransfer] = useState(null)
+  const [cashNotice, setCashNotice] = useState("")
+  const registers = cashSessions.filter(s => s.status === "open")
+  const today = registers.filter(s => !s.is_previous_day)
+  const openSession = registers.find(s => s.id === selectedCash) || today[0] || registers[0]
+  const withCash = body => ({ ...body, cash_session_id: openSession?.id })
+  const totalCash = today.reduce((sum, s) => sum + Math.round(Number(s.expected_cash) * 100), 0) / 100
   const viewingSession = viewingSessionId ? cashSessions.find(s => s.id === viewingSessionId) : null
 
-  const today = localDay()
+  const todayDate = localDay()
   const collectedToday = payments
-    .filter(p => localDayOf(p.paid_at) === today)
+    .filter(p => localDayOf(p.paid_at) === todayDate)
     .reduce((sum, p) => sum + Number(p.amount) - Number(p.refunded_amount), 0)
   const totalBalance = orders
     .filter(o => o.status !== "void")
@@ -216,6 +230,38 @@ export default function BillingPage({
         </div>
       </div>
 
+      {openSession && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm">
+          <label className="flex items-center gap-2 font-medium">Caja activa
+            <select className="field !mt-0 !w-auto max-w-56" value={openSession.id}
+              onChange={e => setSelectedCash(e.target.value)}>
+              {registers.map(s => <option key={s.id} value={s.id}>{s.name} · {s.is_previous_day ? shortDate(s.business_date) : ars(s.expected_cash)}</option>)}
+            </select>
+          </label>
+          {tab === "caja" && <>
+            {today.length > 1 && <span className="text-xs text-slate-600">Efectivo en {today.length} cajas de hoy
+              <strong className="ml-2 text-sm tabular-nums text-teal-900">{ars(totalCash)}</strong></span>}
+            <div className="ml-auto flex flex-wrap gap-2">
+              <button className="secondary" onClick={() => onReloadCash().then(() => setCashNotice("Saldos actualizados.")).catch(e => setCashNotice(e.message))}>Actualizar</button>
+              <button className="secondary" onClick={() => setOpeningCash(true)}>Abrir otra caja</button>
+              {!openSession.is_previous_day && today.length >= 2 &&
+                <button className="secondary" onClick={() => setTransfer("single")}>Transferir</button>}
+              {!openSession.is_previous_day && Number(openSession.expected_cash) > 0 &&
+                <button className="secondary" onClick={() => setTransfer("pool")}>Hacer pozo</button>}
+            </div>
+          </>}
+        </div>
+      )}
+      {cashNotice && tab === "caja" && <p role="status" className="mt-2 text-sm text-teal-800">{cashNotice}</p>}
+      {transfer && <CashTransferModal registers={today} active={openSession} pool={transfer === "pool"}
+        close={() => setTransfer(null)} onSubmit={async body => {
+          const receipt = await onTransferCash(body)
+          if (transfer === "pool") {
+            setCashNotice("Pozo registrado en " + openSession.name + " · Retiro " + ars(receipt.total) + " · Cambio " + ars(body.change_left))
+            return
+          }
+          setCashNotice(ars(receipt.total) + " transferidos a " + today.find(s => s.id === body.destination).name + ".")
+        }}/>}
       {/* Aviso compacto solo si la caja de hoy no está abierta (en las vistas fuera de Caja) */}
       {tab !== "caja" && (!openSession || openSession.is_previous_day) && (
         <section aria-label="Aviso de caja diaria"
@@ -554,7 +600,7 @@ export default function BillingPage({
           items={items}
           close={() => setCreatingSale(false)}
           onSubmit={async body => {
-            const created = await onCreateCounterSale(body)
+            const created = await onCreateCounterSale(withCash(body))
             showSection(created.status)
             setSelectedOrderId(created.id)
           }}
@@ -566,9 +612,9 @@ export default function BillingPage({
           clients={clients}
           orders={orders}
           close={() => setCreatingPayment(false)}
-          onCreatePayment={onCreatePayment}
+          onCreatePayment={body => onCreatePayment(withCash(body))}
           onCheckoutOrder={async (orderId, payload) => {
-            const updated = await onCheckoutOrder(orderId, payload)
+            const updated = await onCheckoutOrder(orderId, withCash(payload))
             if (payload?.close && updated?.status === "closed" && tab === "open") {
               showSection("closed")
             }
@@ -582,14 +628,17 @@ export default function BillingPage({
         <RefundModal
           payment={refundTarget}
           close={() => setRefundTarget(null)}
-          onSubmit={onRefundPayment}
+          onSubmit={(id, amount, reason) => onRefundPayment(id, amount, reason, openSession?.id)}
         />
       )}
 
       {openingCash && (
         <OpenCashModal
           close={() => setOpeningCash(false)}
-          onSubmit={onOpenCash}
+          history={cashSessions.filter(s => s.status === "closed" &&
+            !registers.some(r => r.name.toLowerCase() === s.name.toLowerCase()))}
+          defaultName={registers.length ? "" : cashSessions[0]?.name || "Principal"}
+          onSubmit={async body => setSelectedCash((await onOpenCash(body)).id)}
         />
       )}
 
@@ -608,6 +657,7 @@ export default function BillingPage({
           close={() => setClosingCash(false)}
           onSubmit={async (sessionId, body) => {
             const closed = await onCloseCash(sessionId, body)
+            setCashNotice("")
             setViewingSessionId(closed.id)
           }}
         />
@@ -647,7 +697,7 @@ export default function BillingPage({
             return updated
           }}
           onCheckoutOrder={async (orderId, payload) => {
-            const updated = await onCheckoutOrder(orderId, payload)
+            const updated = await onCheckoutOrder(orderId, withCash(payload))
             if (payload?.close && updated?.status === "closed") {
               showSection("closed")
             }
@@ -658,7 +708,7 @@ export default function BillingPage({
             showSection("void")
             return updated
           }}
-          onCreatePayment={onCreatePayment}
+          onCreatePayment={body => onCreatePayment(withCash(body))}
           onAllocatePayment={onAllocatePayment}
           onReverseAllocation={onReverseAllocation}
           onIssueInternalDoc={onIssueInternalDoc}

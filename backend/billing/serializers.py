@@ -1,6 +1,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo
 
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -157,7 +158,7 @@ class RefundSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Refund
-        fields = ["id", "amount", "refunded_at", "reason", "authorized_by_name"]
+        fields = ["id", "cash_session_id", "amount", "refunded_at", "reason", "authorized_by_name"]
 
 
 class InternalDocumentSerializer(serializers.ModelSerializer):
@@ -217,6 +218,7 @@ class PaymentSerializer(serializers.ModelSerializer):
             "estimate_id",
             "surgery_id",
             "surgery_label",
+            "cash_session_id",
             "paid_at",
             "method",
             "currency",
@@ -592,8 +594,13 @@ class SalesInvoiceInputSerializer(serializers.Serializer):
 
 def compute_cash_session_summary(session, until=None):
     window_end = session.closed_at or until or timezone.now()
+    # Legacy and demo payments predate explicit assignments. Only Principal owns that window.
+    belongs = Q(cash_session=session)
+    if session.name.casefold() == "principal":
+        belongs |= Q(cash_session__isnull=True)
     payments = list(
         Payment.objects.filter(
+            belongs,
             clinic_id=session.clinic_id,
             paid_at__gte=session.opened_at,
             paid_at__lte=window_end,
@@ -601,6 +608,7 @@ def compute_cash_session_summary(session, until=None):
     )
     refunds = list(
         Refund.objects.filter(
+            belongs,
             clinic_id=session.clinic_id,
             refunded_at__gte=session.opened_at,
             refunded_at__lte=window_end,
@@ -683,7 +691,7 @@ class CashMovementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CashMovement
-        fields = ["id", "kind", "amount", "description", "occurred_at", "recorded_by_name"]
+        fields = ["id", "transfer_id", "change_left", "kind", "amount", "description", "occurred_at", "recorded_by_name"]
 
 
 class CashSessionSerializer(serializers.ModelSerializer):
@@ -701,6 +709,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
         model = CashSession
         fields = [
             "id",
+            "name",
             "branch_name",
             "business_date",
             "status",
@@ -762,6 +771,7 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
 
 class CashSessionOpenSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=60, default="Principal")
     business_date = serializers.DateField(required=False, allow_null=True)
     opening_amount = serializers.DecimalField(
         max_digits=16, decimal_places=2, min_value=Decimal("0.00"), default=Decimal("0.00")
@@ -784,6 +794,7 @@ class CashMovementInputSerializer(serializers.Serializer):
 
 
 class CashSessionCloseSerializer(serializers.Serializer):
+    reviewed_cash = serializers.DecimalField(max_digits=16, decimal_places=2, required=False)
     counted_cash = serializers.DecimalField(
         max_digits=16, decimal_places=2, min_value=Decimal("0.00")
     )

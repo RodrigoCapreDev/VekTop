@@ -1,3 +1,4 @@
+import { authenticatedRequest as api } from "../../useSession"
 import DateTimeField from "../DateTimeField"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
@@ -167,6 +168,7 @@ export default function SurgeryModal({
     const values = Object.fromEntries(new FormData(form))
     await runAction(async () => {
       await onAddDeposit(surgery.id, {
+        cash_session_id: values.cash_session_id || undefined,
         amount: values.amount,
         method: values.method.trim(),
         reference: (values.reference || "").trim(),
@@ -604,6 +606,7 @@ export default function SurgeryModal({
               {canManageAdmin && !closed && (
                 acceptedEst ? (
                   <form onSubmit={submitDeposit} className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-3 sm:items-end">
+                    <DepositCashSelector/>
                     <div>
                       <label htmlFor={idPrefix + "-dep-amt"} className="block text-xs font-medium">Monto (ARS)</label>
                       <input id={idPrefix + "-dep-amt"} name="amount" required type="number" step="0.01" min="0.01"
@@ -783,4 +786,21 @@ export default function SurgeryModal({
       </div>
     </dialog>
   )
+}
+
+function DepositCashSelector() {
+  const [sessions, setSessions] = useState(null)
+  const [error, setError] = useState("")
+  useEffect(() => {
+    api("cash-sessions").then(rows => setSessions(rows.filter(s => s.status === "open" && !s.is_previous_day)))
+      .catch(err => setError(err.message))
+  }, [])
+  if (!sessions) return <p className="sm:col-span-3">{error || "Consultando cajas…"}</p>
+  if (!sessions.length) return <p className="sm:col-span-3">Sin caja abierta para hoy.</p>
+  return <label className="sm:col-span-3">Caja de la seña
+    <select className="field" required name="cash_session_id" defaultValue={sessions.length === 1 ? sessions[0].id : ""}>
+      <option disabled value="">Elegí una caja</option>
+      {sessions.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+    </select>
+  </label>
 }

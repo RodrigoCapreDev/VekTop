@@ -111,6 +111,7 @@ class SalesInvoice(ClinicRecord):
 
 
 class Payment(ClinicRecord):
+    cash_session = models.ForeignKey("billing.CashSession", null=True, blank=True, on_delete=models.PROTECT)
     owner = models.ForeignKey(
         "patients.Owner", on_delete=models.PROTECT, null=True, blank=True
     )
@@ -156,6 +157,7 @@ class Allocation(ClinicRecord):
 
 
 class Refund(ClinicRecord):
+    cash_session = models.ForeignKey("billing.CashSession", null=True, blank=True, on_delete=models.PROTECT)
     payment = models.ForeignKey("billing.Payment", on_delete=models.PROTECT)
     amount = models.DecimalField(max_digits=16, decimal_places=2)
     refunded_at = models.DateTimeField()
@@ -169,6 +171,7 @@ class Refund(ClinicRecord):
 
 
 class CashSession(ClinicRecord):
+    name = models.CharField(max_length=60, default="Principal")
     branch = models.ForeignKey("clinics.Branch", on_delete=models.PROTECT)
     business_date = models.DateField()
     status = models.CharField(
@@ -213,14 +216,16 @@ class CashSession(ClinicRecord):
                 name="cashsession_counted_cash_range",
             ),
             models.UniqueConstraint(
-                fields=["clinic"],
+                models.F("clinic"), models.functions.Lower("name"),
                 condition=models.Q(status="open"),
-                name="cashsession_single_open_key",
+                name="cashsession_open_name_key",
             ),
         ]
 
 
 class CashMovement(ClinicRecord):
+    change_left = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    transfer_id = models.UUIDField(null=True, blank=True, db_index=True)
     session = models.ForeignKey("billing.CashSession", on_delete=models.PROTECT)
     kind = models.CharField(
         max_length=16, choices=[("in", "Ingreso"), ("out", "Egreso")]
