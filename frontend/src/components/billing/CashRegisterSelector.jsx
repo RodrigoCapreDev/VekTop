@@ -10,6 +10,7 @@ export default function CashRegisterSelector({
   openSessions = [],
   allSessions = [],
   activeSession = null,
+  emptyLabel = "Sin jornada abierta",
   onSelectSession,
   onOpenRegister,
   onManageRegisters,
@@ -35,6 +36,8 @@ export default function CashRegisterSelector({
   const activeRegisters = registers.filter(r => r.active)
   const openByRegisterId = new Map(openSessions.map(s => [s.register_id, s]))
   const closedRegisters = activeRegisters.filter(r => !openByRegisterId.has(r.id))
+  const dailyOpen = openSessions.filter(s => s.register_kind !== "periodic")
+  const periodicOpen = openSessions.filter(s => s.register_kind === "periodic")
 
   function lastClosedFor(register) {
     return allSessions.find(
@@ -43,6 +46,55 @@ export default function CashRegisterSelector({
   }
 
   const pendingClose = Boolean(activeSession?.is_previous_day)
+  const activeIsPeriodic = activeSession?.register_kind === "periodic"
+
+  function renderSessionRow(session) {
+    const selected = activeSession?.id === session.id
+    const prev = Boolean(session.is_previous_day)
+    const isPeriodic = session.register_kind === "periodic"
+    return (
+      <button
+        key={session.id}
+        type="button"
+        onClick={() => {
+          onSelectSession(session.id)
+          setOpen(false)
+        }}
+        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors ${
+          selected
+            ? isPeriodic
+              ? "bg-sky-50 text-sky-950 ring-1 ring-inset ring-sky-200"
+              : "bg-teal-50 text-teal-950 ring-1 ring-inset ring-teal-200"
+            : "hover:bg-slate-50"
+        }`}>
+        <span className={`size-2 shrink-0 rounded-full ${
+          prev ? "bg-amber-500" : isPeriodic ? "bg-sky-500" : "bg-emerald-500"
+        }`}/>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold text-slate-900">{session.name}</span>
+          <span className="block text-[11px] text-slate-500">
+            {prev
+              ? `Cierre pendiente (${shortDate(session.business_date)})`
+              : isPeriodic
+                ? `Desde ${shortDate(session.business_date)} · Transferencias y gastos`
+                : `Abierta hoy · ${session.opened_by_name}`}
+          </span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-xs font-semibold tabular-nums text-slate-900">
+            {ars(session.expected_cash)}
+          </span>
+          {selected && (
+            <span className={`inline-flex items-center gap-0.5 text-[11px] font-medium ${
+              isPeriodic ? "text-sky-800" : "text-teal-800"
+            }`}>
+              <Check size={12}/>Activa
+            </span>
+          )}
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div
@@ -72,22 +124,30 @@ export default function CashRegisterSelector({
               ? "bg-slate-100 text-slate-600"
               : pendingClose
                 ? "bg-amber-100 text-amber-900"
-                : "bg-teal-50 text-teal-800"
+                : activeIsPeriodic
+                  ? "bg-sky-50 text-sky-800"
+                  : "bg-teal-50 text-teal-800"
           }`}>
           {!activeSession ? <Lock size={15}/> : pendingClose ? <AlertTriangle size={15}/> : <Landmark size={15}/>}
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block text-[11px] font-medium text-slate-500">Caja activa</span>
+          <span className="block text-[11px] font-medium text-slate-500">
+            {activeIsPeriodic ? "Caja periódica" : "Caja diaria"}
+          </span>
           {activeSession ? (
             <span className="flex items-center gap-1.5 truncate font-semibold text-slate-900">
-              <span className={`size-1.5 shrink-0 rounded-full ${pendingClose ? "bg-amber-500" : "bg-emerald-500"}`}/>
+              <span className={`size-1.5 shrink-0 rounded-full ${
+                pendingClose ? "bg-amber-500" : activeIsPeriodic ? "bg-sky-500" : "bg-emerald-500"
+              }`}/>
               <span className="truncate">{activeSession.name}</span>
-              <span className={`shrink-0 text-xs tabular-nums ${pendingClose ? "text-amber-800" : "text-teal-800"}`}>
+              <span className={`shrink-0 text-xs tabular-nums ${
+                pendingClose ? "text-amber-800" : activeIsPeriodic ? "text-sky-800" : "text-teal-800"
+              }`}>
                 {pendingClose ? shortDate(activeSession.business_date) : ars(activeSession.expected_cash)}
               </span>
             </span>
           ) : (
-            <span className="block truncate font-semibold text-slate-700">Sin jornada abierta</span>
+            <span className="block truncate font-semibold text-slate-700">{emptyLabel}</span>
           )}
         </span>
         <ChevronDown
@@ -100,51 +160,26 @@ export default function CashRegisterSelector({
         id={menuId}
         hidden={!open}
         className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1.5 text-slate-800 shadow-lg">
-        {/* Jornadas abiertas */}
-        {!!openSessions.length && (
+        {/* Cajas diarias abiertas */}
+        {!!dailyOpen.length && (
           <div className="p-1">
             <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Jornadas abiertas ({openSessions.length})
+              Cajas diarias abiertas ({dailyOpen.length})
             </p>
             <div className="space-y-0.5">
-              {openSessions.map(session => {
-                const selected = activeSession?.id === session.id
-                const prev = Boolean(session.is_previous_day)
-                return (
-                  <button
-                    key={session.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectSession(session.id)
-                      setOpen(false)
-                    }}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors ${
-                      selected
-                        ? "bg-teal-50 text-teal-950 ring-1 ring-inset ring-teal-200"
-                        : "hover:bg-slate-50"
-                    }`}>
-                    <span className={`size-2 shrink-0 rounded-full ${prev ? "bg-amber-500" : "bg-emerald-500"}`}/>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-slate-900">{session.name}</span>
-                      <span className="block text-[11px] text-slate-500">
-                        {prev
-                          ? `Cierre pendiente (${shortDate(session.business_date)})`
-                          : `Abierta hoy · ${session.opened_by_name}`}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-xs font-semibold tabular-nums text-slate-900">
-                        {ars(session.expected_cash)}
-                      </span>
-                      {selected && (
-                        <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-teal-800">
-                          <Check size={12}/>Activa
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                )
-              })}
+              {dailyOpen.map(renderSessionRow)}
+            </div>
+          </div>
+        )}
+
+        {/* Cajas periódicas / mensuales abiertas */}
+        {!!periodicOpen.length && (
+          <div className={`p-1 ${dailyOpen.length ? "mt-1 border-t pt-2" : ""}`}>
+            <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Cajas periódicas ({periodicOpen.length})
+            </p>
+            <div className="space-y-0.5">
+              {periodicOpen.map(renderSessionRow)}
             </div>
           </div>
         )}
@@ -158,6 +193,7 @@ export default function CashRegisterSelector({
             <div className="space-y-0.5">
               {closedRegisters.map(reg => {
                 const last = lastClosedFor(reg)
+                const isPeriodic = reg.kind === "periodic"
                 return (
                   <button
                     key={reg.id}
@@ -169,9 +205,14 @@ export default function CashRegisterSelector({
                     className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-slate-50">
                     <span className="size-2 shrink-0 rounded-full bg-slate-300"/>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-slate-800">{reg.name}</span>
+                      <span className="flex items-center gap-1.5 truncate font-medium text-slate-800">
+                        <span className="truncate">{reg.name}</span>
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500">
+                          {isPeriodic ? "Periódica" : "Diaria"}
+                        </span>
+                      </span>
                       <span className="block text-[11px] text-slate-500">
-                        {last ? `Último cierre: ${ars(last.counted_cash)}` : "Sin jornadas previas"}
+                        {last ? `Último cierre: ${ars(last.counted_cash)}` : "Sin cierres previos"}
                       </span>
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50/70 px-2 py-1 text-xs font-semibold text-teal-800">

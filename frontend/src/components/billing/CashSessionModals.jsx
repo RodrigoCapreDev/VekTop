@@ -153,10 +153,12 @@ export function OpenCashModal({
   const [creatingNew, setCreatingNew] = useState(availableRegisters.length === 0)
   const [registerId, setRegisterId] = useState(preferredId)
   const [newName, setNewName] = useState(registers.length ? "" : "Principal")
+  const [newKind, setNewKind] = useState("daily")
   const [sourceId, setSourceId] = useState(initialSource)
   const source = sources.find(s => s.id === sourceId)
 
   const selectedRegister = availableRegisters.find(r => r.id === registerId)
+  const targetIsPeriodic = creatingNew ? newKind === "periodic" : selectedRegister?.kind === "periodic"
   const last = !creatingNew && selectedRegister
     ? history.find(
         s => s.status === "closed" && (
@@ -186,7 +188,7 @@ export function OpenCashModal({
           return
         }
         if (onCreateRegister) {
-          const updatedList = await onCreateRegister({ name: clean })
+          const updatedList = await onCreateRegister({ name: clean, kind: newKind })
           const created = updatedList.find(r => r.name.toLowerCase() === clean.toLowerCase())
           if (created?.id) {
             targetRegisterId = created.id
@@ -229,10 +231,12 @@ export function OpenCashModal({
           </div>
           <div className="min-w-0 flex-1">
             <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight">
-              Abrir jornada de caja
+              {targetIsPeriodic ? "Abrir caja periódica" : "Abrir jornada de caja"}
             </h1>
             <p className="text-xs text-slate-600">
-              Elegí qué caja fija vas a abrir hoy y con qué fondo inicial de efectivo arranca.
+              {targetIsPeriodic
+                ? "Queda abierta varios días o todo el mes para transferencias, gastos y retiros."
+                : "Elegí qué caja fija vas a abrir hoy y con qué fondo inicial de efectivo arranca."}
             </p>
           </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
@@ -278,17 +282,35 @@ export function OpenCashModal({
                 )}
               </div>
               {creatingNew ? (
-                <input
-                  id={idPrefix + "-name"}
-                  className="field mt-1.5"
-                  required
-                  maxLength={60}
-                  pattern=".*\S.*"
-                  autoFocus
-                  placeholder="Ej. Recepción, Mostrador"
-                  value={newName}
-                  onChange={e => setNewName(e.target.value)}
-                />
+                <div className="mt-1.5 space-y-2">
+                  <input
+                    id={idPrefix + "-name"}
+                    className="field"
+                    required
+                    maxLength={60}
+                    pattern=".*\S.*"
+                    autoFocus
+                    placeholder={newKind === "periodic" ? "Ej. Caja del mes, Caja fuerte" : "Ej. Recepción, Mostrador"}
+                    value={newName}
+                    onChange={e => setNewName(e.target.value)}
+                  />
+                  <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      aria-pressed={newKind === "daily"}
+                      onClick={() => setNewKind("daily")}
+                      className="rounded-md py-1 font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                      Diaria
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={newKind === "periodic"}
+                      onClick={() => setNewKind("periodic")}
+                      className="rounded-md py-1 font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-sky-800 aria-pressed:shadow-xs">
+                      Periódica / mes
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <select
                   id={idPrefix + "-reg"}
@@ -297,7 +319,9 @@ export function OpenCashModal({
                   value={registerId}
                   onChange={e => { setRegisterId(e.target.value); if (!source) setCustomAmount(null) }}>
                   {availableRegisters.map(r => (
-                    <option key={r.id} value={r.id}>{r.name}</option>
+                    <option key={r.id} value={r.id}>
+                      {r.name} · {r.kind === "periodic" ? "Periódica" : "Diaria"}
+                    </option>
                   ))}
                 </select>
               )}
@@ -348,7 +372,7 @@ export function OpenCashModal({
         <footer className="flex justify-end gap-2 border-t bg-slate-50/60 px-5 py-3">
           <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
           <button type="submit" disabled={busy} className="primary disabled:opacity-50">
-            <Check size={16}/>{busy ? "Abriendo…" : source ? "Abrir y transferir" : "Abrir jornada"}
+            <Check size={16}/>{busy ? "Abriendo…" : source ? "Abrir y transferir" : targetIsPeriodic ? "Abrir período" : "Abrir jornada"}
           </button>
         </footer>
       </form>
@@ -474,7 +498,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
           </div>
           <div className="min-w-0 flex-1">
             <h1 id={idPrefix + "-title"} className="text-lg font-semibold sm:text-xl">
-              Arqueo y cierre de caja · {session.name} · {shortDate(session.business_date)}
+              Arqueo y cierre de caja · {session.name} · {session.register_kind === "periodic" ? "Desde " : ""}{shortDate(session.business_date)}
             </h1>
             <p className="text-xs text-slate-600">
               Abierta {formatDateTime(session.opened_at)} por {session.opened_by_name}
@@ -497,7 +521,7 @@ export function CloseCashModal({ session, openOrdersCount = 0, onSubmit, close }
               </span>
             </div>
           </div>
-          {openOrdersCount > 0 && (
+          {openOrdersCount > 0 && session.register_kind !== "periodic" && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700"/>
               <p>
