@@ -236,28 +236,28 @@ export default function CounterSaleModal({
                     {lockedClient.document && <span className="text-slate-500"> · DNI {lockedClient.document}</span>}
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="flex shrink-0 rounded-lg bg-slate-100 p-0.5">
+                  <div className="flex flex-wrap items-start gap-2.5">
+                    <div className="flex h-10 shrink-0 items-center rounded-lg bg-slate-100 p-1">
                       <button
                         type="button"
                         aria-pressed={isAnonymous}
                         onClick={() => { setClientMode("anonymous"); setOwnerId(""); setError("") }}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
                         <UserRoundX size={13}/>Consumidor final
                       </button>
                       <button
                         type="button"
                         aria-pressed={!isAnonymous}
                         onClick={() => { setClientMode("registered"); setError("") }}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-700 aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-xs">
                         <User size={13}/>Asociar cliente
                       </button>
                     </div>
-                    <div className="min-w-52 flex-1">
+                    <div className="min-w-56 flex-1">
                       {isAnonymous ? (
                         <input
                           aria-label="Nombre para comprobante (opcional)"
-                          className="field min-h-9! h-9 py-1 text-xs"
+                          className="field"
                           value={recipientName}
                           onChange={e => setRecipientName(e.target.value)}
                           placeholder="Nombre en comprobante (opcional, ej. Consumidor final)"

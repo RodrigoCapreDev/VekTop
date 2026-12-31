@@ -31,6 +31,8 @@ La referencia es una web moderna con el orden de una ficha clínica. Tomá de la
 - **Densidad cómoda.** Aprovechá el ancho disponible, especialmente en Configuración y Consulta. Juntá campos breves en una fila, reservá amplitud para escribir y apilá los campos en pantallas chicas.
 - **Contraste con intención.** Mantené la barra lateral clara, texto oscuro y acentos verde petróleo en acciones y selección. Usá bordes suaves y estados de foco visibles. Si todo se ve pálido, revisá primero la jerarquía y el contraste.
 - **Listas fáciles de recorrer.** Destacá el dato principal, alineá información secundaria y acciones, y hacé reconocibles los estados. Las celdas que abren perfiles mantienen el fondo blanco en reposo, con respuesta al pasar el cursor y al navegar con teclado.
+- **Bordes y radios sobrios.** En modales y paneles, reservá el borde fino para los bloques principales y las tablas; evitá encadenar cajas con borde dentro de cajas (como recuadrar cada renglón de un formulario). Mantené radios moderados y coherentes (`rounded-md` en campos y botones, `rounded-xl` en tarjetas internas y `rounded-2xl` solo en la superficie principal o marco del modal).
+- **Controles parejos y sin saltos.** Al alternar modos en una misma fila (por ejemplo *Consumidor final* y *Asociar cliente*), conservá la misma altura, tipografía y alineación de los campos. Aprovechá el espacio vertical evitando pies de modal vacíos o subtítulos redundantes en operaciones frecuentes.
 - **Transiciones tranquilas.** Conservá el tamaño del contenido durante la carga con esqueletos discretos. Mostrá las cifras reales con una aparición suave. Evitá mostrar un cero provisorio, mover controles o cambiar la altura del calendario al pasar de mes.
 
 ## Patrones de interacción
@@ -38,6 +40,7 @@ La referencia es una web moderna con el orden de una ficha clínica. Tomá de la
 - En **Consulta**, usá una página propia. Paciente y tutor arriba, motivo y constantes en una fila, notas en columnas y tratamiento a todo el ancho. Los campos de texto crecen con el contenido, sin tiradores visibles. Conservá el borrador y la firma al ajustar el diseño.
 - En **Agenda** y **Quirófano**, priorizá ver varios turnos con poco desplazamiento. Al tocar «Hoy» se abre el calendario. Usá selectores de fecha, hora y listas coherentes también dentro de los modales.
 - En **Nuevo turno**, esperá a que el usuario busque antes de mostrar tutores o pacientes. Evitá cargar la pantalla con resultados que todavía no pidió.
+- **Desplegables y buscadores flotantes.** Todos los selectores y buscadores (`SearchPicker`, `DateTimeField`, selector de caja) deben abrirse flotando sobre el contenido (capa superior / `popover`), sin estirar tarjetas ni desplazar controles vecinos. En ventas de mostrador y facturación, mostrá los ítems como una planilla tipo tabla con buscador rápido arriba.
 - En las tablas, permití abrir la ficha directamente desde el paciente. Conservá el acceso por teclado y evitá que los botones de la fila disparen la navegación.
 - Usá los nombres del negocio. «Agenda» reemplaza a «Turnos generales». Una comanda abierta pasa a Ventas al cerrarse. Mantené separadas ambas vistas.
 
