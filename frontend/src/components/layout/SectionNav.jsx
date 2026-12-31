@@ -5,7 +5,7 @@ import { Link } from "react-router-dom"
 import {
   Activity, Ban, ChevronDown, Store, CheckCircle2, Clock3, LayoutList, Building2, CalendarCheck, CalendarClock,
   CalendarDays, Landmark, Monitor, Package, PawPrint, Receipt, ShoppingBag,
-  Stethoscope, User, Users, Wallet,
+  Stethoscope, Users, Wallet,
 } from "lucide-react"
 
 export function consultationView(params) {
@@ -16,7 +16,7 @@ export function consultationView(params) {
 export function settingsView(params, isAdmin) {
   const tab = params.get("seccion")
   if (tab === "usuarios" && isAdmin) return tab
-  return ["cuenta", "profesionales"].includes(tab) ? tab : "clinica"
+  return tab === "profesionales" ? tab : "clinica"
 }
 
 export function resolveSection(pathname, search, { mine, isAdmin }) {
@@ -96,7 +96,6 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
       title: "Configuración",
       items: [
         { to: "/configuracion?seccion=clinica", icon: Building2, label: "Clínica", active: sec === "clinica" },
-        { to: "/configuracion?seccion=cuenta", icon: User, label: "Mi cuenta", active: sec === "cuenta" },
         { to: "/configuracion?seccion=profesionales", icon: Stethoscope, label: "Profesionales", active: sec === "profesionales" },
         ...(isAdmin
           ? [{ to: "/configuracion?seccion=usuarios", icon: Users, label: "Usuarios", active: sec === "usuarios" }]

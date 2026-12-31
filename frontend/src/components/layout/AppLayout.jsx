@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react"
-import { Link, Outlet, useLocation } from "react-router-dom"
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom"
 import AccountMenu from "./AccountMenu"
 import { PanelLeft, Settings } from "lucide-react"
 import PageSurface from "./PageSurface"
@@ -11,7 +11,7 @@ import SectionNav, { resolveSection } from "./SectionNav"
 export default function AppLayout({ account, logout }) {
   const { pathname, search } = useLocation()
   const scrollArea = useRef(null)
-  useLayoutEffect(() => { scrollArea.current.scrollTop = 0 }, [pathname, search])
+  useLayoutEffect(() => { scrollArea.current?.scrollTo(0, 0) }, [pathname, search])
   const mine = account.role === "veterinarian"
   const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
@@ -22,6 +22,9 @@ export default function AppLayout({ account, logout }) {
     if (current && (mobile || collapsed)) event.preventDefault()
     setCollapsed(false)
     setOpen(mobile)
+  }
+  if (pathname === "/configuracion" && new URLSearchParams(search).get("seccion") === "cuenta") {
+    return <Navigate to="/cuenta" replace/>
   }
   const toggleButton = (
     <button type="button" className={collapsed ? "" : "lg:hidden"} aria-label="Abrir menú"
@@ -35,7 +38,7 @@ export default function AppLayout({ account, logout }) {
           <BrandLogo variant="mark" alt="" className="hidden size-6 sm:block"/>
           <span className="line-clamp-2 break-words text-[13px] font-semibold leading-tight text-slate-800 sm:text-sm">{account.name}</span>
         </Link>
-        {toggleButton}
+        {section && toggleButton}
         <SectionNav section={section} mine={mine} onNavigate={selectSection}/>
         <GlobalSearch />
         <div className="flex shrink-0 items-center gap-1 border-l pl-1 sm:gap-2 sm:pl-3">
@@ -48,13 +51,13 @@ export default function AppLayout({ account, logout }) {
           <AccountMenu key={pathname + search} account={account} logout={logout}/>
         </div>
       </header>
-      {open && <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
+      {section && open && <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
       <div ref={scrollArea} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 sm:p-3">
         <PageSurface as="div" className="flex shrink-0 p-0! has-[[data-calendar-scroll]]:flex-1">
-          <div className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:my-4 lg:border-r lg:border-slate-200 ${open ? "block" : "hidden"} ${collapsed ? "lg:hidden" : "lg:block"}`}>
+          {section && <div className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto lg:my-4 lg:border-r lg:border-slate-200 ${open ? "block" : "hidden"} ${collapsed ? "lg:hidden" : "lg:block"}`}>
             <Sidebar section={section} onSelect={() => setOpen(false)}
               close={() => { setOpen(false); setCollapsed(true) }} />
-          </div>
+          </div>}
           <main className="flex min-w-0 flex-1 flex-col p-4 sm:px-5">
             <Outlet context={{ mine, toggle: null }} />
           </main>

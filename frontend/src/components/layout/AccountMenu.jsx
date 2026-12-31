@@ -23,7 +23,7 @@ export default function AccountMenu({ account, logout }) {
         <p className="truncate font-semibold">{account.user}</p>
         <p className="truncate text-xs text-slate-600">{account.name}</p>
       </div>
-      <Link to="/configuracion?seccion=cuenta" className={item}><UserRound size={17}/>Mi cuenta</Link>
+      <Link to="/cuenta" className={item}><UserRound size={17}/>Mi cuenta</Link>
       <div className="mt-1 border-t pt-1">
         <button type="button" className={item + " text-rose-700"} onClick={logout}><LogOut size={17}/>Cerrar sesión</button>
       </div>
