@@ -4,7 +4,7 @@ import CashRegistersModal from "../components/billing/CashRegistersModal"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
-  ArrowLeftRight, ArrowUpFromLine, Lock, Receipt, RefreshCw, RotateCcw,
+  AlertTriangle, ArrowLeftRight, ArrowUpFromLine, Lock, Receipt, RefreshCw, RotateCcw,
   Search, ShoppingBag, SlidersHorizontal, Unlock, Wallet, X,
 } from "lucide-react"
 import { localDay } from "../data/mockData"
@@ -160,6 +160,7 @@ export default function BillingPage({
   const registers = cashSessions.filter(s => s.status === "open")
   const today = registers.filter(s => !s.is_previous_day)
   const openSession = registers.find(s => s.id === selectedCash) || today[0] || registers[0]
+  const otherPending = registers.filter(s => s.is_previous_day && s.id !== openSession?.id)
   const withCash = body => ({ ...body, cash_session_id: openSession?.id })
   const totalCash = today.reduce((sum, s) => sum + Math.round(Number(s.expected_cash) * 100), 0) / 100
   const viewingSession = viewingSessionId ? cashSessions.find(s => s.id === viewingSessionId) : null
@@ -236,8 +237,8 @@ export default function BillingPage({
         </div>
       </div>
 
-      {/* Selector de caja activa + acciones operativas (estética VekTop) */}
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-2xs">
+      {/* Barra única de caja activa y acciones operativas */}
+      <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t pt-3.5 text-sm">
         <CashRegisterSelector
           registers={cashRegisters}
           openSessions={registers}
@@ -249,10 +250,20 @@ export default function BillingPage({
         />
         {tab === "caja" ? (
           <>
+            {otherPending.map(s => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedCash(s.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100">
+                <AlertTriangle size={13}/>
+                <span>Cierre pendiente: {s.name} ({shortDate(s.business_date)})</span>
+              </button>
+            ))}
             {today.length > 1 && (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-teal-100 bg-teal-50/50 px-3 py-1.5 text-xs text-teal-900">
-                <span>Efectivo en {today.length} cajas hoy</span>
-                <strong className="text-sm tabular-nums text-teal-950">{ars(totalCash)}</strong>
+              <div className="inline-flex items-center gap-2 rounded-lg border border-teal-100 bg-teal-50/50 px-2.5 py-1.5 text-xs text-teal-900">
+                <span>Efectivo hoy ({today.length} cajas)</span>
+                <strong className="tabular-nums text-teal-950">{ars(totalCash)}</strong>
               </div>
             )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -266,7 +277,7 @@ export default function BillingPage({
                 type="button"
                 className="secondary py-1.5 text-xs"
                 onClick={() => setManagingRegisters(true)}>
-                <SlidersHorizontal size={14}/>Cajas
+                <SlidersHorizontal size={14}/>Administrar cajas
               </button>
               {openSession && !openSession.is_previous_day && (today.length > 1 || openSession.supports_opening_transfer) && (
                 <button
@@ -327,18 +338,15 @@ export default function BillingPage({
 
       {/* APARTADO DEDICADO DE CAJA */}
       {tab === "caja" && (
-        <div className="mt-5">
+        <div className="mt-4">
           <CashRegisterPanel
             cashRegisters={cashRegisters}
-            openSessions={registers}
             openSession={openSession}
             cashSessions={cashSessions}
             payments={payments}
             orders={orders}
-            onSelectSession={setSelectedCash}
             onOpenCash={() => setOpeningCash({})}
             onOpenRegister={regId => setOpeningCash({ registerId: regId })}
-            onManageRegisters={() => setManagingRegisters(true)}
             onAddMovement={() => setAddingMovement(true)}
             onCloseCash={() => setClosingCash(true)}
             onViewSession={id => setViewingSessionId(id)}

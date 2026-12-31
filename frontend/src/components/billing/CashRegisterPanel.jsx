@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import {
   AlertTriangle, ArrowDownCircle, ArrowLeftRight, ArrowUpCircle,
-  Landmark, Lock, Printer, Receipt, SlidersHorizontal, Unlock,
+  Lock, Printer, Receipt, Unlock,
 } from "lucide-react"
 import { shortDate } from "../../data/patients"
 import { ars, formatDateTime, orderKindLabels } from "../../data/billing"
@@ -111,15 +111,12 @@ function buildSessionLedger(session, payments, ordersById) {
 
 export default function CashRegisterPanel({
   cashRegisters = [],
-  openSessions = [],
   openSession,
   cashSessions = [],
   payments = [],
   orders = [],
-  onSelectSession,
   onOpenCash,
   onOpenRegister,
-  onManageRegisters,
   onAddMovement,
   onCloseCash,
   onViewSession,
@@ -149,13 +146,6 @@ export default function CashRegisterPanel({
   })
 
   const activeRegisters = useMemo(() => cashRegisters.filter(r => r.active), [cashRegisters])
-  const openByRegisterId = useMemo(
-    () => new Map(openSessions.map(s => [s.register_id, s])),
-    [openSessions]
-  )
-  const openCount = activeRegisters.filter(r => openByRegisterId.has(r.id)).length
-  const closedCount = Math.max(0, activeRegisters.length - openCount)
-
   const lastClosed = cashSessions.find(s => s.status === "closed") || null
   const byMethod = openSession?.summary?.by_method || []
 
@@ -174,115 +164,11 @@ export default function CashRegisterPanel({
     return cashSessions.filter(s => (s.register_id || s.name) === historyRegisterFilter)
   }, [cashSessions, historyRegisterFilter])
 
-  function lastClosedFor(reg) {
-    return cashSessions.find(
-      s => s.status === "closed" && (s.register_id === reg.id || s.name.toLowerCase() === reg.name.toLowerCase())
-    )
-  }
-
   return (
     <div className="space-y-6">
-      {/* 1. Cajas fijas de la clínica (CashRegister) */}
-      <section aria-labelledby="cajas-fijas-heading" className="space-y-3 border-t pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="cajas-fijas-heading" className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <Landmark size={17} className="text-teal-700"/>
-              Cajas de la clínica
-            </h2>
-            <p className="text-xs text-slate-600">
-              {activeRegisters.length
-                ? `${openCount} ${openCount === 1 ? "jornada abierta" : "jornadas abiertas"} · ${closedCount} ${closedCount === 1 ? "caja cerrada" : "cajas cerradas"}`
-                : "Configurá las cajas fijas de tu sede (ej. Principal, Mostrador) y abrí la jornada diaria de cada una."}
-            </p>
-          </div>
-          {onManageRegisters && (
-            <button type="button" className="secondary py-1.5 text-xs" onClick={onManageRegisters}>
-              <SlidersHorizontal size={14}/>Administrar cajas
-            </button>
-          )}
-        </div>
-
-        {activeRegisters.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {activeRegisters.map(reg => {
-              const session = openByRegisterId.get(reg.id)
-              const isSelected = Boolean(session && openSession?.id === session.id)
-              const pendingPrev = Boolean(session?.is_previous_day)
-              const prevClosed = !session ? lastClosedFor(reg) : null
-
-              if (session) {
-                return (
-                  <button
-                    key={reg.id}
-                    type="button"
-                    onClick={() => onSelectSession && onSelectSession(session.id)}
-                    className={`flex w-full flex-col justify-between rounded-xl border p-4 text-left transition-colors ${
-                      pendingPrev
-                        ? isSelected
-                          ? "border-amber-500 bg-amber-50/70 ring-2 ring-amber-500/20"
-                          : "border-amber-200 bg-amber-50/40 hover:border-amber-400"
-                        : isSelected
-                          ? "border-teal-600 bg-teal-50/40 ring-2 ring-teal-700/15"
-                          : "border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50/60"
-                    }`}>
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="truncate font-semibold text-slate-900">{reg.name}</span>
-                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        pendingPrev
-                          ? "bg-amber-200/80 text-amber-950"
-                          : "bg-emerald-100 text-emerald-900"
-                      }`}>
-                        <span className={`size-1.5 rounded-full ${pendingPrev ? "bg-amber-600" : "bg-emerald-600"}`}/>
-                        {pendingPrev ? `Cierre ${shortDate(session.business_date)}` : "Abierta hoy"}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex w-full items-baseline justify-between gap-2">
-                      <span className="text-xs text-slate-600">Efectivo calculado</span>
-                      <strong className="text-lg font-semibold tabular-nums text-slate-950">
-                        {ars(session.expected_cash)}
-                      </strong>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      {isSelected ? "Seleccionada · " : ""}Abrió {session.opened_by_name}
-                    </p>
-                  </button>
-                )
-              }
-
-              return (
-                <div
-                  key={reg.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-slate-800">{reg.name}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                      <Lock size={11}/>Cerrada
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-xs text-slate-500">
-                    {prevClosed
-                      ? `Último cierre (${shortDate(prevClosed.business_date)}): ${ars(prevClosed.counted_cash)}`
-                      : "Sin jornadas registradas todavía"}
-                  </p>
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => onOpenRegister ? onOpenRegister(reg.id) : onOpenCash()}
-                      className="secondary py-1 text-xs font-semibold text-teal-800">
-                      <Unlock size={13}/>Abrir jornada
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 2. Jornada diaria de la caja seleccionada (CashSession) */}
+      {/* 1. Jornada diaria de la caja seleccionada (CashSession) */}
       {!openSession ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-5">
+        <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
@@ -292,7 +178,7 @@ export default function CashRegisterPanel({
                 Abrí una jornada diaria para registrar cobros y movimientos
               </h2>
               <p className="text-xs text-slate-700">
-                Elegí cualquiera de las cajas de tu clínica arriba (o abrí una nueva) para iniciar la jornada del día con su fondo inicial de efectivo.
+                Elegí una caja fija para iniciar la jornada del día con su fondo inicial de efectivo.
               </p>
               {lastClosed && (
                 <p className="pt-1 text-xs text-slate-600">
@@ -301,13 +187,27 @@ export default function CashRegisterPanel({
                 </p>
               )}
             </div>
-            <button type="button" className="primary shrink-0" onClick={onOpenCash}>
-              <Unlock size={16}/>Abrir jornada
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {activeRegisters.length > 0 ? (
+                activeRegisters.map((reg, index) => (
+                  <button
+                    key={reg.id}
+                    type="button"
+                    className={index === 0 ? "primary shrink-0" : "secondary shrink-0"}
+                    onClick={() => onOpenRegister ? onOpenRegister(reg.id) : onOpenCash()}>
+                    <Unlock size={15}/>Abrir {reg.name}
+                  </button>
+                ))
+              ) : (
+                <button type="button" className="primary shrink-0" onClick={onOpenCash}>
+                  <Unlock size={16}/>Abrir jornada
+                </button>
+              )}
+            </div>
           </div>
         </section>
       ) : openSession.is_previous_day ? (
-        <section className="rounded-xl border border-amber-300 bg-amber-50 p-5">
+        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-2xl space-y-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
@@ -327,12 +227,12 @@ export default function CashRegisterPanel({
         </section>
       ) : (
         <>
-          <section className="rounded-xl border bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+          <section className="space-y-4 border-t pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-                    <Unlock size={13}/>Jornada diaria · {openSession.name} · {shortDate(openSession.business_date)}
+                    <Unlock size={13}/>Jornada · {openSession.name} · {shortDate(openSession.business_date)}
                   </span>
                   <span className="text-xs text-slate-600">
                     Abierta {formatDateTime(openSession.opened_at)} por {openSession.opened_by_name}
@@ -352,22 +252,22 @@ export default function CashRegisterPanel({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="rounded-xl border bg-slate-50 p-3.5">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
                 <p className="text-xs font-medium text-slate-500">Fondo inicial</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
                   {ars(openSession.opening_amount)}
                 </p>
                 <p className="text-[11px] text-slate-500">Efectivo al abrir</p>
               </div>
-              <div className="rounded-xl border bg-slate-50 p-3.5">
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
                 <p className="text-xs font-medium text-slate-500">Ingresos de la jornada</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-700">
                   + {ars(totalInflows)}
                 </p>
                 <p className="text-[11px] text-slate-500">Cobros, señas y refuerzos</p>
               </div>
-              <div className="rounded-xl border bg-slate-50 p-3.5">
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
                 <p className="text-xs font-medium text-slate-500">Egresos de la jornada</p>
                 <p className="mt-1 text-xl font-semibold tabular-nums text-red-700">
                   − {ars(totalOutflows)}
@@ -385,9 +285,9 @@ export default function CashRegisterPanel({
               </div>
             </div>
 
-            {/* Desglose compacto por medio de pago (ancho completo) */}
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-xs">
-              <span className="font-semibold text-slate-700">Por medio en {openSession.name}:</span>
+            {/* Desglose compacto por medio de pago */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-slate-700">Por medio:</span>
               {byMethod.length ? (
                 byMethod.map(m => (
                   <span
