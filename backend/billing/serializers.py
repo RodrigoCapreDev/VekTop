@@ -276,6 +276,7 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
     owner_document = serializers.SerializerMethodField()
     closed_by_name = serializers.SerializerMethodField()
     encounter_id = serializers.UUIDField(read_only=True, allow_null=True)
+    encounter_status = serializers.SerializerMethodField()
     pet_id = serializers.SerializerMethodField()
     pet_name = serializers.SerializerMethodField()
     species = serializers.SerializerMethodField()
@@ -315,6 +316,7 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             "owner_phone",
             "owner_document",
             "encounter_id",
+            "encounter_status",
             "pet_id",
             "pet_name",
             "species",
@@ -356,6 +358,9 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
 
     def get_closed_by_name(self, obj):
         return obj.closed_by.full_name if obj.closed_by_id else ""
+
+    def get_encounter_status(self, obj):
+        return obj.encounter.status if obj.encounter_id else None
 
     def get_pet_id(self, obj):
         return str(obj.encounter.pet_id) if obj.encounter_id else None
@@ -788,6 +793,9 @@ class CashSessionSerializer(serializers.ModelSerializer):
 
     def get_closed_by_name(self, obj):
         return obj.closed_by.full_name if obj.closed_by_id else ""
+
+    def get_encounter_status(self, obj):
+        return obj.encounter.status if obj.encounter_id else None
 
     def get_supports_opening_transfer(self, obj):
         return True
