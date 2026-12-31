@@ -247,7 +247,7 @@ export default function BillingPage({
               {!openSession.is_previous_day && (today.length > 1 || openSession.supports_opening_transfer) &&
                 <button className="secondary" onClick={() => today.length > 1 ? setTransfer("single") : setOpeningCash("transfer")}>Transferir</button>}
               {!openSession.is_previous_day && Number(openSession.expected_cash) > 0 &&
-                <button className="secondary" onClick={() => setTransfer("pool")}>Hacer pozo</button>}
+                <button className="secondary" onClick={() => setTransfer("pool")}>Retirar efectivo</button>}
             </div>
           </>}
         </div>
@@ -257,7 +257,7 @@ export default function BillingPage({
         close={() => setTransfer(null)} onSubmit={async body => {
           const receipt = await onTransferCash(body)
           if (transfer === "pool") {
-            setCashNotice("Pozo registrado en " + openSession.name + " · Retiro " + ars(receipt.total) + " · Cambio " + ars(body.change_left))
+            setCashNotice("Retiro registrado en " + openSession.name + " · Retiro " + ars(receipt.total) + " · Fondo restante " + ars(body.change_left))
             return
           }
           setCashNotice(ars(receipt.total) + " transferidos a " + today.find(s => s.id === body.destination).name + ".")

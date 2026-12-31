@@ -49,7 +49,7 @@ export function printCashCloseReport(session) {
     ? movements.map(m => `
       <tr>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(formatDateTime(m.occurred_at))}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${m.kind === "in" ? "Ingreso" : "Egreso"}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${m.change_left != null ? "Retiro" : m.kind === "in" ? "Ingreso" : "Egreso"}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0">${esc(m.description)}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600">
           ${m.kind === "in" ? "+" : "-"}${esc(ars(m.amount))}
@@ -139,8 +139,7 @@ export function OpenCashModal({ sources, initialSource, history, defaultName, on
   const [name, setName] = useState(defaultName)
   const last = history.find(s => s.name.toLowerCase() === name.trim().toLowerCase())
   const [customAmount, setCustomAmount] = useState(null)
-  const hasPool = last?.movements?.some(m => m.change_left != null)
-  const openingAmount = customAmount ?? (source ? "" : hasPool ? last.counted_cash : "0")
+  const openingAmount = customAmount ?? (source ? "" : "0")
   const recentNames = [...new Set(history.map(s => s.name))].slice(0, 4)
   const [notes, setNotes] = useState("")
   const [busy, setBusy] = useState(false)
@@ -207,7 +206,7 @@ export function OpenCashModal({ sources, initialSource, history, defaultName, on
               max={source?.expected_cash} required placeholder="$ 0,00"
               className="field tabular-nums" value={openingAmount}
               onChange={e => setCustomAmount(e.target.value)}/>
-            {!source && last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. Verificá el cambio antes de abrir.</p>}
+            {!source && last && <p className="mt-1 text-xs text-slate-600">Último cierre declarado · {ars(last.counted_cash)}. <button type="button" className="font-semibold text-teal-800" onClick={() => setCustomAmount(last.counted_cash)}>Usar ese importe</button></p>}
           </div>
         </div>
 
@@ -268,7 +267,7 @@ export function CashMovementModal({ session, onSubmit, close }) {
         <div className="grid grid-cols-2 gap-2">
           <button type="button" aria-pressed={kind === "out"} onClick={() => setKind("out")}
             className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-medium text-slate-700 aria-pressed:border-red-300 aria-pressed:bg-red-50 aria-pressed:text-red-800">
-            <ArrowUpCircle size={16}/>Egreso / Retiro
+            <ArrowUpCircle size={16}/>Gasto
           </button>
           <button type="button" aria-pressed={kind === "in"} onClick={() => setKind("in")}
             className="flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-medium text-slate-700 aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800">
@@ -286,7 +285,7 @@ export function CashMovementModal({ session, onSubmit, close }) {
           <label htmlFor={idPrefix + "-desc"} className="block font-medium">Concepto</label>
           <input id={idPrefix + "-desc"} required pattern=".*\S.*" maxLength={240} className="field"
             value={description} onChange={e => setDescription(e.target.value)}
-            placeholder={kind === "out" ? "Ej. Retiro a caja fuerte / compra insumos limpieza" : "Ej. Refuerzo de billetes chicos"}/>
+            placeholder={kind === "out" ? "Ej. Compra de insumos de limpieza" : "Ej. Refuerzo de billetes chicos"}/>
         </div>
 
         {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -544,7 +543,7 @@ export function CashSessionDetailModal({ session, close }) {
                       <span className={`mr-2 rounded-full px-2 py-0.5 font-medium ${
                         m.kind === "in" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
                       }`}>
-                        {m.kind === "in" ? "Ingreso" : "Egreso"}
+                        {m.change_left != null ? "Retiro" : m.kind === "in" ? "Ingreso" : "Egreso"}
                       </span>
                       <span className="font-medium text-slate-900">{m.description}</span>
                       <p className="mt-0.5 text-[11px] text-slate-500">{formatDateTime(m.occurred_at)} · {m.recorded_by_name}</p>

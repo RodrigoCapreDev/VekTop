@@ -86,7 +86,10 @@ class BillingApiTests(APITestCase):
         url = root + a + "/pool/"
         pool = {"change_left": "9.25", "reviewed_cash": "29"}
         self.assertEqual(self.client.post(url, {**pool, "change_left": "30"}).status_code, 400)
+        self.assertEqual(self.client.post(url, {**pool, "reason": " "}).status_code, 400)
+        pool["reason"] = "Depósito bancario"
         self.assertEqual(self.client.post(url, pool).data["total"], "19.75")
+        self.assertIn(pool["reason"], CashMovement.objects.get(change_left="9.25").description)
         self.assertEqual(self.client.post(url, pool).status_code, 400)
         self.assertEqual(balances(), {a: "9.25", b: "26.00", c: "120.30"})
         self.assertEqual(self.client.post(root + a + "/close/", {"counted_cash": "9.25"}).data["difference"], "0.00")

@@ -1028,7 +1028,7 @@ class CashSessionViewSet(
         clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
         session = CashSession.objects.select_for_update().get(pk=self.get_object().pk)
         if session.status != "open" or session.business_date != clinic_today(clinic):
-            raise serializers.ValidationError("El pozo requiere una caja abierta de hoy.")
+            raise serializers.ValidationError("El retiro requiere una caja abierta de hoy.")
         money = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0"))
         reserve = money.run_validation(request.data.get("change_left"))
         reviewed = money.run_validation(request.data.get("reviewed_cash"))
@@ -1037,14 +1037,21 @@ class CashSessionViewSet(
             raise serializers.ValidationError("El saldo cambió. Actualizá la caja antes de retirar.")
         counted = money.run_validation(request.data.get("counted_cash", reviewed))
         if reserve >= counted:
-            raise serializers.ValidationError("El cambio debe ser menor al efectivo disponible.")
+            raise serializers.ValidationError("El fondo debe ser menor al efectivo disponible.")
+        # Older clients submit only the reserve and reviewed balance.
+        reason = serializers.CharField(max_length=80).run_validation(
+            request.data.get("reason", "Retiro de efectivo")
+        )
+        detail = f"Retiro · {reason} · Fondo $ {reserve:.2f}"
+        if "counted_cash" in request.data:
+            detail += f" · Contado $ {counted:.2f} · Diferencia $ {counted - cash:.2f}"
         movement = CashMovement.objects.create(
             clinic=clinic, session=session, recorded_by=request.user, occurred_at=timezone.now(),
             kind="out", amount=counted - reserve, change_left=reserve,
-            description=f"Pozo · Contado $ {counted:.2f} · Cambio $ {reserve:.2f} · Diferencia $ {counted - cash:.2f}",
+            description=detail,
         )
         AuditEvent.objects.create(clinic=clinic, actor=request.user, action="billing.cash_session.pool",
-                                  entity="CashMovement", entity_id=movement.pk)
+                                  entity="CashMovement", entity_id=movement.pk, reason=reason)
         return Response({"total": str(movement.amount)}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="movements")
