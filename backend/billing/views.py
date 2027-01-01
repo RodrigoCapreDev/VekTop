@@ -2,7 +2,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
-from django.db.models import BigIntegerField, Max
+from django.db.models import BigIntegerField, Count, Max, Value
 from django.db.models.functions import Cast
 from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
@@ -12,7 +12,8 @@ from rest_framework.response import Response
 
 from accounts.models import AuditEvent, User
 from appointments.views import parse_uuid_param
-from catalog.models import Item
+from catalog.models import Estimate, EstimateLine, Item
+from clinical.models import Encounter
 from clinics.models import Clinic
 from clinics.views import active_branch
 from patients.models import Owner
@@ -987,85 +988,112 @@ class CashSessionViewSet(
         return Response({"session": CashSessionSerializer(session).data})
 
     @action(detail=False, methods=["get", "post"], url_path="registers")
-    @transaction.atomic
     def registers(self, request):
         branch = active_branch(request.user)
+        if request.method == "GET" and request.query_params.get("revision") == "1":
+            # One query, no history serialization. Counts also detect deleted order lines.
+            tables = (
+                CashRegister,
+                CashSession,
+                CashMovement,
+                ServiceOrder,
+                OrderLine,
+                Payment,
+                Allocation,
+                Refund,
+                InternalDocument,
+                SalesInvoice,
+                Encounter,
+                Estimate,
+                EstimateLine,
+            )
+            parts = [
+                model.objects.for_user(request.user).order_by().values("clinic_id")
+                .annotate(source=Value(model.__name__), latest=Max("updated_at"), total=Count("pk"))
+                .values_list("source", "latest", "total")
+                for model in tables
+            ]
+            versions = sorted(parts[0].union(*parts[1:], all=True))
+            response = Response({"day": clinic_today(request.user.clinic), "versions": versions})
+            response["Cache-Control"] = "private, no-store"
+            return response
         rows = CashRegister.objects.for_user(request.user).filter(branch=branch)
         kind_field = serializers.ChoiceField(choices=CashRegister.Kind.choices)
         if request.method == "POST":
-            clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
-            if "id" in request.data:
-                require_admin(request.user)
-                pk = serializers.UUIDField().run_validation(request.data["id"])
-                register = rows.filter(pk=pk).first()
-                if not register:
-                    raise serializers.ValidationError("Caja no encontrada.")
-                updated_fields = []
-                operations = []
-                if "name" in request.data:
+            with transaction.atomic():
+                clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+                if "id" in request.data:
+                    require_admin(request.user)
+                    pk = serializers.UUIDField().run_validation(request.data["id"])
+                    register = rows.filter(pk=pk).first()
+                    if not register:
+                        raise serializers.ValidationError("Caja no encontrada.")
+                    updated_fields = []
+                    operations = []
+                    if "name" in request.data:
+                        raw_name = serializers.CharField(max_length=60).run_validation(
+                            request.data.get("name")
+                        )
+                        name = " ".join(raw_name.split())
+                        if not name:
+                            raise serializers.ValidationError("Ingresá un nombre para la caja.")
+                        if rows.exclude(pk=register.pk).filter(name__iexact=name).exists():
+                            raise serializers.ValidationError(
+                                "Ya existe otra caja con ese nombre. Revisá también las archivadas."
+                            )
+                        if register.name != name:
+                            register.name = name
+                            updated_fields.append("name")
+                            register.cashsession_set.filter(status="open").update(name=name)
+                            operations.append("rename")
+                    if "kind" in request.data:
+                        next_kind = kind_field.run_validation(request.data.get("kind"))
+                        if register.kind != next_kind:
+                            register.kind = next_kind
+                            updated_fields.append("kind")
+                            operations.append("change_kind")
+                    if "active" in request.data:
+                        next_active = serializers.BooleanField().run_validation(
+                            request.data.get("active")
+                        )
+                        if not next_active and register.cashsession_set.filter(status="open").exists():
+                            raise serializers.ValidationError(
+                                "Cerrá la jornada antes de archivar la caja."
+                            )
+                        if register.active != next_active:
+                            register.active = next_active
+                            updated_fields.append("active")
+                            operations.append("restore" if register.active else "archive")
+                    if updated_fields:
+                        register.save(update_fields=[*updated_fields, "updated_at"])
+                    operation = operations[0] if len(operations) == 1 else "update"
+                else:
                     raw_name = serializers.CharField(max_length=60).run_validation(
                         request.data.get("name")
                     )
                     name = " ".join(raw_name.split())
                     if not name:
                         raise serializers.ValidationError("Ingresá un nombre para la caja.")
-                    if rows.exclude(pk=register.pk).filter(name__iexact=name).exists():
+                    if rows.filter(name__iexact=name).exists():
                         raise serializers.ValidationError(
-                            "Ya existe otra caja con ese nombre. Revisá también las archivadas."
+                            "La caja ya existe. Revisá también las archivadas."
                         )
-                    if register.name != name:
-                        register.name = name
-                        updated_fields.append("name")
-                        register.cashsession_set.filter(status="open").update(name=name)
-                        operations.append("rename")
-                if "kind" in request.data:
-                    next_kind = kind_field.run_validation(request.data.get("kind"))
-                    if register.kind != next_kind:
-                        register.kind = next_kind
-                        updated_fields.append("kind")
-                        operations.append("change_kind")
-                if "active" in request.data:
-                    next_active = serializers.BooleanField().run_validation(
-                        request.data.get("active")
+                    kind = (
+                        kind_field.run_validation(request.data.get("kind"))
+                        if "kind" in request.data and request.data.get("kind") is not None
+                        else CashRegister.Kind.DAILY
                     )
-                    if not next_active and register.cashsession_set.filter(status="open").exists():
-                        raise serializers.ValidationError(
-                            "Cerrá la jornada antes de archivar la caja."
-                        )
-                    if register.active != next_active:
-                        register.active = next_active
-                        updated_fields.append("active")
-                        operations.append("restore" if register.active else "archive")
-                if updated_fields:
-                    register.save(update_fields=[*updated_fields, "updated_at"])
-                operation = operations[0] if len(operations) == 1 else "update"
-            else:
-                raw_name = serializers.CharField(max_length=60).run_validation(
-                    request.data.get("name")
-                )
-                name = " ".join(raw_name.split())
-                if not name:
-                    raise serializers.ValidationError("Ingresá un nombre para la caja.")
-                if rows.filter(name__iexact=name).exists():
-                    raise serializers.ValidationError(
-                        "La caja ya existe. Revisá también las archivadas."
+                    register = CashRegister.objects.create(
+                        clinic=clinic, branch=branch, name=name, kind=kind
                     )
-                kind = (
-                    kind_field.run_validation(request.data.get("kind"))
-                    if "kind" in request.data and request.data.get("kind") is not None
-                    else CashRegister.Kind.DAILY
+                    operation = "create"
+                AuditEvent.objects.create(
+                    clinic=clinic,
+                    actor=request.user,
+                    entity="CashRegister",
+                    entity_id=register.pk,
+                    action=f"billing.register.{operation}",
                 )
-                register = CashRegister.objects.create(
-                    clinic=clinic, branch=branch, name=name, kind=kind
-                )
-                operation = "create"
-            AuditEvent.objects.create(
-                clinic=clinic,
-                actor=request.user,
-                entity="CashRegister",
-                entity_id=register.pk,
-                action=f"billing.register.{operation}",
-            )
         return Response(list(rows.order_by("kind", "name").values("id", "name", "kind", "active")))
 
     @action(detail=False, methods=["post"], url_path="open")

@@ -203,6 +203,57 @@ class BillingApiTests(APITestCase):
         self.assertEqual(reloaded["lines"][0]["unit_price"], "18500.00")
         self.assertEqual(reloaded["active_internal_document"]["total"], "37000.00")
 
+    def test_cash_revision_changes_only_for_this_clinic(self):
+        from django.utils import timezone
+
+        url = "/api/cash-sessions/registers/?revision=1"
+        self.client.force_authenticate(self.vet_user)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_authenticate(self.reception)
+        first_res = self.client.get(url)
+        self.assertEqual(first_res["Cache-Control"], "private, no-store")
+        first = first_res.json()
+        self.assertIn("versions", first)
+        ServiceOrder.objects.create(clinic=Clinic.objects.create(name="Otra"), status="open", currency="ARS")
+        self.assertEqual(self.client.get(url).json(), first)
+
+        opened = self.client.post("/api/cash-sessions/open/", {"opening_amount": "50"})
+        self.assertEqual(opened.status_code, 201)
+        second = self.client.get(url).json()
+        self.assertNotEqual(second, first)
+        self.assertEqual(self.client.get(url).json(), second)
+
+        # Adding and deleting an order line both change the revision (even when count returns to 0).
+        order = self.client.post(
+            "/api/orders/",
+            {"owner_id": str(self.counter_client.id), "lines": [{"item_id": str(self.item_med.id), "quantity": "1"}]},
+            format="json",
+        )
+        self.assertEqual(order.status_code, 201, order.data)
+        third = self.client.get(url).json()
+        self.assertNotEqual(third, second)
+        line_id = order.data["lines"][0]["id"]
+        deleted = self.client.delete(f"/api/orders/{order.data['id']}/lines/{line_id}/")
+        self.assertEqual(deleted.status_code, 200, deleted.data)
+        fourth = self.client.get(url).json()
+        self.assertNotEqual(fourth, third)
+
+        # Closing an encounter updates its badge ("En consultorio" -> "Lista para cobrar") in Caja.
+        enc = Encounter.objects.create(
+            clinic=self.clinic, owner=self.owner, pet=self.pet, veterinarian=self.vet,
+            room=self.room, opened_at=timezone.now(), kind="consultation", status="open",
+        )
+        fifth = self.client.get(url).json()
+        self.assertNotEqual(fifth, fourth)
+        enc.status = "closed"
+        enc.closed_at = timezone.now()
+        enc.save(update_fields=["status", "closed_at", "updated_at"])
+        sixth = self.client.get(url).json()
+        self.assertNotEqual(sixth, fifth)
+
+        self.client.post("/api/cash-sessions/" + opened.data["id"] + "/close/", {"counted_cash": "50"})
+        self.assertNotEqual(self.client.get(url).json(), sixth)
+
     def test_home_by_role(self):
         from django.utils import timezone
 

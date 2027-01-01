@@ -13,6 +13,7 @@ import {
   ars, formatDateTime, localDayOf, orderKindLabels, orderStatusStyles,
   paymentStatusStyles, orderSections, ordersForSection,
 } from "../data/billing"
+import { externalCloseNotice, pickOpenSession } from "../data/cashSelection"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import NewPaymentModal from "../components/billing/NewPaymentModal"
 import OrderModal from "../components/billing/OrderModal"
@@ -169,18 +170,21 @@ export default function BillingPage({
   const periodicCashKey = "vetline.activePeriodicCash." + (account?.user_id || account?.user)
   const [selectedDailyCash, selectDailyCash] = useState(() => sessionStorage.getItem(dailyCashKey))
   const [selectedPeriodicCash, selectPeriodicCash] = useState(() => sessionStorage.getItem(periodicCashKey))
+  const lastDailyRef = useRef(null)
+  const lastPeriodicRef = useRef(null)
+  const locallyClosedIdRef = useRef(null)
   function setSelectedDaily(id) {
     sessionStorage.setItem(dailyCashKey, id)
     selectDailyCash(id)
-    setCashNotice("")
+    setCashNotice(null)
   }
   function setSelectedPeriodic(id) {
     sessionStorage.setItem(periodicCashKey, id)
     selectPeriodicCash(id)
-    setCashNotice("")
+    setCashNotice(null)
   }
   const [transfer, setTransfer] = useState(null)
-  const [cashNotice, setCashNotice] = useState("")
+  const [cashNotice, setCashNotice] = useState(null)
   const registers = cashSessions.filter(s => s.status === "open")
   const operableSessions = registers.filter(s => !s.is_previous_day)
   const dailyCatalog = cashRegisters.filter(r => r.kind !== "periodic")
@@ -191,16 +195,53 @@ export default function BillingPage({
   const dailyHistory = cashSessions.filter(s => s.register_kind !== "periodic")
   const periodicHistory = cashSessions.filter(s => s.register_kind === "periodic")
 
-  const activeDailySession =
-    dailyOpen.find(s => s.id === selectedDailyCash) ||
-    dailyToday[0] ||
-    dailyOpen[0] ||
-    null
-  const activePeriodicSession =
-    periodicOpen.find(s => s.id === selectedPeriodicCash) ||
-    periodicOpen[0] ||
-    null
+  const activeDailySession = pickOpenSession(dailyOpen, selectedDailyCash, true)
+  const activePeriodicSession = pickOpenSession(periodicOpen, selectedPeriodicCash, false)
   const activePanelSession = cashSubTab === "other" ? activePeriodicSession : activeDailySession
+
+  useEffect(() => {
+    const previous = lastDailyRef.current
+    const message = externalCloseNotice(
+      previous, activeDailySession, cashSessions, locallyClosedIdRef.current, "daily"
+    )
+    if (message) setCashNotice({ text: message, warn: true })
+    if (previous && locallyClosedIdRef.current === previous.id && activeDailySession?.id !== previous.id) {
+      locallyClosedIdRef.current = null
+    }
+    lastDailyRef.current = activeDailySession
+      ? { id: activeDailySession.id, name: activeDailySession.name }
+      : null
+    if (activeDailySession && selectedDailyCash !== activeDailySession.id) {
+      sessionStorage.setItem(dailyCashKey, activeDailySession.id)
+      selectDailyCash(activeDailySession.id)
+    } else if (!activeDailySession && selectedDailyCash) {
+      sessionStorage.removeItem(dailyCashKey)
+      selectDailyCash("")
+    }
+  }, [activeDailySession, cashSessions, dailyCashKey, selectedDailyCash])
+
+  useEffect(() => {
+    const previous = lastPeriodicRef.current
+    const message = externalCloseNotice(
+      previous, activePeriodicSession, cashSessions, locallyClosedIdRef.current, "periodic"
+    )
+    if (message && tab === "caja" && cashSubTab === "other") {
+      setCashNotice({ text: message, warn: true })
+    }
+    if (previous && locallyClosedIdRef.current === previous.id && activePeriodicSession?.id !== previous.id) {
+      locallyClosedIdRef.current = null
+    }
+    lastPeriodicRef.current = activePeriodicSession
+      ? { id: activePeriodicSession.id, name: activePeriodicSession.name }
+      : null
+    if (activePeriodicSession && selectedPeriodicCash !== activePeriodicSession.id) {
+      sessionStorage.setItem(periodicCashKey, activePeriodicSession.id)
+      selectPeriodicCash(activePeriodicSession.id)
+    } else if (!activePeriodicSession && selectedPeriodicCash) {
+      sessionStorage.removeItem(periodicCashKey)
+      selectPeriodicCash("")
+    }
+  }, [activePeriodicSession, cashSessions, cashSubTab, periodicCashKey, selectedPeriodicCash, tab])
 
   const paymentSession =
     (activeDailySession && !activeDailySession.is_previous_day ? activeDailySession : null) ||
@@ -215,7 +256,7 @@ export default function BillingPage({
   const closingSession = closingSessionId ? registers.find(s => s.id === closingSessionId) : null
 
   function showCashTab(nextSub) {
-    setCashNotice("")
+    setCashNotice(null)
     if (nextSub === "other") {
       setSearchParams({ vista: "caja", tipo: "otras" }, { replace: true })
     } else {
@@ -406,7 +447,9 @@ export default function BillingPage({
               <button
                 type="button"
                 className="secondary py-1.5 text-xs"
-                onClick={() => onReloadCash().then(() => setCashNotice("Saldos actualizados.")).catch(e => setCashNotice(e.message))}>
+                onClick={() => onReloadCash()
+                  .then(() => setCashNotice({ text: "Saldos actualizados.", warn: false }))
+                  .catch(e => setCashNotice({ text: e.message, warn: true }))}>
                 <RefreshCw size={14}/>Actualizar
               </button>
               {activePanelSession && !activePanelSession.is_previous_day && (operableSessions.length > 1 || activePanelSession.supports_opening_transfer) && (
@@ -440,15 +483,25 @@ export default function BillingPage({
           </div>
         )}
       </div>
-      {cashNotice && tab === "caja" && <p role="status" className="mt-2 text-xs font-medium text-teal-800">{cashNotice}</p>}
+      {cashNotice && (tab === "caja" || cashNotice.warn) && (
+        <p role="status" className={`mt-2 text-xs font-medium ${cashNotice.warn ? "text-amber-800" : "text-teal-800"}`}>
+          {cashNotice.text}
+        </p>
+      )}
       {transfer && activePanelSession && <CashTransferModal registers={operableSessions} active={activePanelSession} pool={transfer === "pool"}
         close={() => setTransfer(null)} onSubmit={async body => {
           const receipt = await onTransferCash(body)
           if (transfer === "pool") {
-            setCashNotice("Retiro registrado en " + activePanelSession.name + " · Retiro " + ars(receipt.total) + " · Fondo restante " + ars(body.change_left))
+            setCashNotice({
+              text: "Retiro registrado en " + activePanelSession.name + " · Retiro " + ars(receipt.total) + " · Fondo restante " + ars(body.change_left),
+              warn: false,
+            })
             return
           }
-          setCashNotice(ars(receipt.total) + " transferidos a " + operableSessions.find(s => s.id === body.destination).name + ".")
+          setCashNotice({
+            text: ars(receipt.total) + " transferidos a " + operableSessions.find(s => s.id === body.destination).name + ".",
+            warn: false,
+          })
         }}/>}
       {/* Aviso compacto solo si no hay ninguna caja diaria abierta hoy (en las vistas fuera de Caja) */}
       {tab !== "caja" && !paymentSession && (
@@ -888,9 +941,15 @@ export default function BillingPage({
           openOrdersCount={openOrdersCount}
           close={() => setClosingSessionId(null)}
           onSubmit={async (sessionId, body) => {
-            const closed = await onCloseCash(sessionId, body)
-            setCashNotice("")
-            setViewingSessionId(closed.id)
+            locallyClosedIdRef.current = sessionId
+            try {
+              const closed = await onCloseCash(sessionId, body)
+              setCashNotice(null)
+              setViewingSessionId(closed.id)
+            } catch (err) {
+              locallyClosedIdRef.current = null
+              throw err
+            }
           }}
         />
       )}

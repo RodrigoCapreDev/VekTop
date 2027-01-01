@@ -1,3 +1,4 @@
+import { watchVisible } from "../watchVisible"
 import LoadingState from "../components/LoadingState"
 import React, { useEffect, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
@@ -12,6 +13,7 @@ export default function SurgeryDirectory({ account }) {
   const [surgeries, setSurgeries] = useState([])
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
+  const [stale, setStale] = useState(false)
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
@@ -46,19 +48,16 @@ export default function SurgeryDirectory({ account }) {
   }, [retry])
 
   useEffect(() => {
-    if (!resources) return
-    let active = true
-    const endDay = week ? shift(day, 6) : day
-    const params = new URLSearchParams({ date_from: day, date_to: endDay })
-    api("surgeries?" + params.toString())
-      .then(rows => {
-        if (!active) return
+    const params = new URLSearchParams({ date_from: day, date_to: week ? shift(day, 6) : day })
+    return watchVisible(async () => {
+      const rows = await api("surgeries?" + params)
+      return () => {
         setSurgeries(rows)
         setLoadedRange({ day, week })
-      })
-      .catch(err => { if (active) setError(err.message) })
-    return () => { active = false }
-  }, [resources, day, week, refresh])
+        setStale(false)
+      }
+    }, (err, first) => first ? setError(err.message) : setStale(true))
+  }, [day, week, refresh])
 
   async function reloadSurgery(id) {
     const fresh = await api("surgeries/" + id)
@@ -133,6 +132,8 @@ export default function SurgeryDirectory({ account }) {
   if (!resources || !loadedRange) return <LoadingState layout="calendar">Cargando turnos de quirófano…</LoadingState>
 
   return (
+    <>
+      {stale && <p role="status" className="mb-2 text-sm text-amber-800">Sin sincronizar. Reintentando…</p>}
     <SurgeryPage
       pending={loadedRange.day !== day || loadedRange.week !== week}
       account={account}
@@ -152,5 +153,6 @@ export default function SurgeryDirectory({ account }) {
       createSurgeryType={createSurgeryType}
       archiveSurgeryType={archiveSurgeryType}
     />
+    </>
   )
 }

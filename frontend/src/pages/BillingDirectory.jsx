@@ -1,9 +1,12 @@
+import { watchVisible } from "../watchVisible"
 import LoadingState from "../components/LoadingState"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
 import BillingPage from "./BillingPage"
 
 export default function BillingDirectory({ account }) {
+  const sequence = useRef(0)
+  const [stale, setStale] = useState(false)
   const [data, setData] = useState(null)
   const [error, setError] = useState("")
   const [refresh, setRefresh] = useState(0)
@@ -25,15 +28,41 @@ export default function BillingDirectory({ account }) {
     return () => { active = false }
   }, [refresh])
 
-  async function reload() {
+  async function readBalances() {
     const [orders, payments, cashSessions, cashRegisters] = await Promise.all([
-      api("orders"),
-      api("payments"),
-      api("cash-sessions"),
-      api("cash-sessions/registers"),
+      api("orders"), api("payments"), api("cash-sessions"), api("cash-sessions/registers"),
     ])
-    setData(current => current ? { ...current, orders, payments, cashSessions, cashRegisters } : current)
+    return { orders, payments, cashSessions, cashRegisters }
   }
+
+  async function reload() {
+    const id = ++sequence.current
+    const balances = await readBalances()
+    if (id !== sequence.current) return
+    setData(current => current && { ...current, ...balances })
+    setStale(false)
+  }
+
+  const ready = Boolean(data)
+  useEffect(() => {
+    if (!ready) return
+    let revision
+    return watchVisible(async () => {
+      const id = sequence.current
+      const result = await api("cash-sessions/registers?revision=1")
+      // Older API versions return the register list, so refresh unconditionally.
+      const next = Array.isArray(result) ? null : JSON.stringify(result)
+      if (id !== sequence.current) return
+      if (next && next === revision) return () => setStale(false)
+      const balances = await readBalances()
+      return () => {
+        if (id !== sequence.current) return
+        revision = next
+        setData(current => current && { ...current, ...balances })
+        setStale(false)
+      }
+    }, () => setStale(true), false)
+  }, [ready])
 
   async function createCounterSale(body) {
     const created = await api("orders", body)
@@ -171,6 +200,8 @@ export default function BillingDirectory({ account }) {
   if (!data) return <LoadingState layout="billing">Cargando facturación…</LoadingState>
 
   return (
+    <>
+    {stale && <p role="status" className="mb-2 text-sm text-amber-800">Caja sin sincronizar. Reintentando…</p>}
     <BillingPage
       account={account}
       orders={data.orders}
@@ -201,5 +232,6 @@ export default function BillingDirectory({ account }) {
       onRegisterInvoice={registerInvoice}
       onVoidInvoice={voidInvoice}
     />
+    </>
   )
 }

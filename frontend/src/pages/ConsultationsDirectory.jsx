@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react"
+import { watchVisible } from "../watchVisible"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import LoadingState from "../components/LoadingState"
 import { authenticatedRequest as api } from "../useSession"
@@ -8,13 +9,15 @@ import ConsultationsPage from "./ConsultationsPage"
 
 export default function ConsultationsDirectory({ account }) {
   const navigate = useNavigate()
-  const [today] = useState(localDay)
+  const sequence = useRef(0)
+  const [today, setToday] = useState(localDay)
   const [resources, setResources] = useState(null)
   const [appointments, setAppointments] = useState([])
   const [encounters, setEncounters] = useState([])
   const [resourceError, setResourceError] = useState("")
   const [loadingQueue, setLoadingQueue] = useState(true)
   const [error, setError] = useState("")
+  const [stale, setStale] = useState(false)
   const [retry, setRetry] = useState(0)
 
   const mine = account.role === "veterinarian"
@@ -45,34 +48,66 @@ export default function ConsultationsDirectory({ account }) {
     return () => { active = false }
   }, [retry])
 
+  const fetchQueue = useCallback(async () => {
+    const day = localDay()
+    const apptParams = new URLSearchParams({ date: day })
+    const encParams = new URLSearchParams({ kind: "consultation", queue_day: day })
+    if (mine && account.veterinarian_id) {
+      apptParams.set("veterinarian_id", account.veterinarian_id)
+      encParams.set("veterinarian_id", account.veterinarian_id)
+    }
+    const [appts, encs] = await Promise.all([
+      api("appointments?" + apptParams.toString()),
+      api("encounters?" + encParams.toString()),
+    ])
+    return {
+      day,
+      appointments: appts.map(normalizeAppointment),
+      encounters: encs.filter(e => e.status === "open" || e.day === day),
+    }
+  }, [mine, account.veterinarian_id])
+
   const loadQueue = useCallback(async (showPending = false) => {
+    const id = ++sequence.current
     if (showPending) setLoadingQueue(true)
     try {
-      const apptParams = new URLSearchParams({ date: today })
-      const encParams = new URLSearchParams({ kind: "consultation", queue_day: today })
-      if (mine && account.veterinarian_id) {
-        apptParams.set("veterinarian_id", account.veterinarian_id)
-        encParams.set("veterinarian_id", account.veterinarian_id)
-      }
-      const [appts, encs] = await Promise.all([
-        api("appointments?" + apptParams.toString()),
-        api("encounters?" + encParams.toString()),
-      ])
-      setAppointments(appts.map(normalizeAppointment))
-      setEncounters(encs.filter(e => e.status === "open" || e.day === today))
+      const result = await fetchQueue()
+      if (id !== sequence.current) return
+      setToday(result.day)
+      setAppointments(result.appointments)
+      setEncounters(result.encounters)
       setError("")
+      setStale(false)
     } catch (err) {
-      setError(err.message)
+      if (id === sequence.current) setError(err.message)
     } finally {
-      setLoadingQueue(false)
+      if (id === sequence.current) setLoadingQueue(false)
     }
-  }, [today, mine, account.veterinarian_id])
+  }, [fetchQueue])
 
   useEffect(() => {
-    loadQueue(true)
-    const poll = setInterval(() => { if (!document.hidden) loadQueue(false) }, 15000)
-    return () => clearInterval(poll)
-  }, [retry, loadQueue])
+    setLoadingQueue(true)
+    return watchVisible(async () => {
+      const id = sequence.current
+      const result = await fetchQueue()
+      return () => {
+        if (id !== sequence.current) return
+        setToday(result.day)
+        setAppointments(result.appointments)
+        setEncounters(result.encounters)
+        setError("")
+        setStale(false)
+        setLoadingQueue(false)
+      }
+    }, (err, first) => {
+      if (first) {
+        setError(err.message)
+        setLoadingQueue(false)
+      } else {
+        setStale(true)
+      }
+    })
+  }, [retry, fetchQueue])
 
   async function saveAppointment({ id, create, patch }) {
     const row = id
@@ -130,21 +165,24 @@ export default function ConsultationsDirectory({ account }) {
   if (!resources) return <LoadingState layout="list">Cargando consultas…</LoadingState>
 
   return (
-    <ConsultationsPage
-      account={account}
-      today={today}
-      vets={resources.vets}
-      shifts={resources.shifts}
-      rooms={resources.rooms}
-      patients={resources.patients}
-      appointments={appointments}
-      encounters={encounters}
-      loading={loadingQueue}
-      error={error}
-      onRefresh={() => loadQueue(true)}
-      onMarkWaiting={markWaiting}
-      onStartConsultation={startConsultation}
-      onSaveAppointment={saveAppointment}
-    />
+    <>
+      {stale && <p role="status" className="mb-2 text-sm text-amber-800">Sin sincronizar. Reintentando…</p>}
+      <ConsultationsPage
+        account={account}
+        today={today}
+        vets={resources.vets}
+        shifts={resources.shifts}
+        rooms={resources.rooms}
+        patients={resources.patients}
+        appointments={appointments}
+        encounters={encounters}
+        loading={loadingQueue}
+        error={error}
+        onRefresh={() => loadQueue(true)}
+        onMarkWaiting={markWaiting}
+        onStartConsultation={startConsultation}
+        onSaveAppointment={saveAppointment}
+      />
+    </>
   )
 }

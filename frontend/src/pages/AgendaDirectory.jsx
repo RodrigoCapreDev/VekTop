@@ -1,3 +1,4 @@
+import { watchVisible } from "../watchVisible"
 import LoadingState from "../components/LoadingState"
 import React, { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
@@ -18,6 +19,8 @@ export default function AgendaDirectory({ account }) {
   const [waitingToday, setWaitingToday] = useState([])
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
+  const [staleAgenda, setStaleAgenda] = useState(false)
+  const [staleWaiting, setStaleWaiting] = useState(false)
   const [refresh, setRefresh] = useState(0)
 
   const mine = account.role === "veterinarian"
@@ -46,43 +49,33 @@ export default function AgendaDirectory({ account }) {
   }, [retry])
 
   useEffect(() => {
-    let active = true
-    const endDay = week ? shift(day, 6) : day
-    const params = new URLSearchParams({ date_from: day, date_to: endDay })
-    if (mine && account.veterinarian_id) {
-      params.set("veterinarian_id", account.veterinarian_id)
-    }
-    api("appointments?" + params.toString()).then(rows => {
-      if (!active) return
-      setItems(rows.map(normalizeAppointment))
-      setLoadedRange({ day, week })
-    }).catch(err => { if (active) setError(err.message) })
-    return () => { active = false }
+    const params = new URLSearchParams({ date_from: day, date_to: week ? shift(day, 6) : day })
+    if (mine && account.veterinarian_id) params.set("veterinarian_id", account.veterinarian_id)
+    return watchVisible(async () => {
+      const rows = await api("appointments?" + params)
+      return () => {
+        setItems(rows.map(normalizeAppointment))
+        setLoadedRange({ day, week })
+        setStaleAgenda(false)
+      }
+    }, (err, first) => first ? setError(err.message) : setStaleAgenda(true))
   }, [day, week, refresh, mine, account.veterinarian_id])
 
-  // Cola en vivo de hoy para la barra rápida dentro de Mis turnos
   useEffect(() => {
-    if (!mine || !account.veterinarian_id) return undefined
-    let active = true
-    function loadWaiting() {
-      if (document.hidden) return
+    if (!mine || !account.veterinarian_id) {
+      setStaleWaiting(false)
+      return
+    }
+    return watchVisible(async () => {
       const params = new URLSearchParams({
-        date: localDay(),
-        status: "waiting",
-        veterinarian_id: account.veterinarian_id,
+        date: localDay(), status: "waiting", veterinarian_id: account.veterinarian_id,
       })
-      api("appointments?" + params.toString())
-        .then(rows => {
-          if (active) setWaitingToday(rows.map(normalizeAppointment))
-        })
-        .catch(() => {})
-    }
-    loadWaiting()
-    const poll = setInterval(loadWaiting, 15000)
-    return () => {
-      active = false
-      clearInterval(poll)
-    }
+      const rows = await api("appointments?" + params)
+      return () => {
+        setWaitingToday(rows.map(normalizeAppointment))
+        setStaleWaiting(false)
+      }
+    }, () => setStaleWaiting(true))
   }, [mine, account.veterinarian_id, refresh])
 
   async function saveAppointment({ id, create, patch }) {
@@ -134,8 +127,11 @@ export default function AgendaDirectory({ account }) {
   )
   if (!resources || !loadedRange) return <LoadingState layout="calendar">Cargando agenda…</LoadingState>
 
+  const stale = staleAgenda || staleWaiting
   return (
-    <AgendaPage
+    <>
+      {stale && <p role="status" className="mb-2 text-sm text-amber-800">Sin sincronizar. Reintentando…</p>}
+      <AgendaPage
       initialList={defaults.list}
       pending={loadedRange.day !== day || loadedRange.week !== week}
       account={account}
@@ -152,5 +148,6 @@ export default function AgendaDirectory({ account }) {
       save={saveAppointment}
       onStartConsultation={canStart ? startConsultation : null}
     />
+    </>
   )
 }
