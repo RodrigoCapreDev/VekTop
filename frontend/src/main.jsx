@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client"
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom"
 import AppLayout from "./components/layout/AppLayout"
 import LandingPage from "./pages/LandingPage"
+import HomePage from "./pages/HomePage"
 import LoginPage from "./pages/LoginPage"
 import AgendaDirectory from "./pages/AgendaDirectory"
 import ConsultationPage from "./pages/ConsultationPage"
@@ -28,7 +29,8 @@ function App() {
   const { account, loading, login, logout, savePractice, updateProfile } = useSession()
   const practice = account ? { ...clinic, ...account } : clinic
   const mine = account?.role === "veterinarian"
-  const home = mine ? "/mis-turnos" : "/agenda"
+  const home = "/inicio"
+  const agenda = mine ? "/mis-turnos" : "/agenda"
   const current = useLocation()
   const from = current.state?.from
   const afterLogin = from?.pathname?.startsWith("/") && !from.pathname.startsWith("//") ? from : home
@@ -40,6 +42,7 @@ function App() {
         ? <Navigate to={account ? home : "/login"} replace/> : <LandingPage/>}/>
       <Route path="/login" element={account ? <Navigate to={afterLogin} replace/> : <LoginPage login={login}/>}/>
       <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" state={{ from: { pathname: current.pathname, search: current.search, hash: current.hash } }} replace/>}>
+        <Route path="/inicio" element={<HomePage account={account}/>}/>
         <Route path="/cuenta" element={<AccountSettings account={practice}/>}/>
         <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice} updateProfile={updateProfile}/>}/>
         <Route path="/horarios" element={!mine
@@ -59,9 +62,9 @@ function App() {
           ? <ConsultationPage account={account}/>
           : <Navigate to="/consultas" replace/>}/>
         <Route path="/consultas" element={account ? <ConsultationsDirectory account={account}/> : null}/>
-        <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
-        <Route path="/turnos" element={<Navigate to={{ ...current, pathname: home }} replace/>}/>
-        <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={{ ...current, pathname: home }} replace/>}/>
+        <Route path={agenda} element={account ? <AgendaDirectory account={account}/> : null}/>
+        <Route path="/turnos" element={<Navigate to={{ ...current, pathname: agenda }} replace/>}/>
+        <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={{ ...current, pathname: agenda }} replace/>}/>
       </Route>
       <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={[]} save={() => {}}/>}/>
       <Route path="/tv" element={<TvPage clinic={practice}/>}/>

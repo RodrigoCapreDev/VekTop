@@ -33,10 +33,11 @@ export default function AppLayout({ account, logout }) {
   return (
     <div className="app-shell flex h-dvh flex-col" onKeyDown={e => e.key === "Escape" && setOpen(false)}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b bg-white px-3 pt-2 sm:px-5 lg:flex-nowrap lg:gap-x-4 lg:pt-0">
-        <Link to="/" className="clinic-name flex max-w-[35vw] shrink-0 items-center gap-2 rounded-md sm:max-w-52 lg:max-w-44 xl:max-w-56"
-          aria-label={account.name + ", inicio"} title={account.name}>
+        <Link to="/inicio" onClick={() => setOpen(false)} aria-current={pathname === "/inicio" ? "page" : undefined}
+          className="clinic-name group flex max-w-[35vw] shrink-0 items-center gap-2 rounded-md sm:max-w-52 lg:max-w-44 xl:max-w-56"
+          aria-label={account.name + ", inicio"} title="Ir al inicio">
           <BrandLogo variant="mark" alt="" className="hidden size-6 sm:block"/>
-          <span className="line-clamp-2 break-words text-[13px] font-semibold leading-tight text-slate-800 sm:text-sm">{account.name}</span>
+          <span className="line-clamp-2 break-words text-[13px] font-semibold leading-tight text-slate-800 group-hover:text-teal-800 sm:text-sm">{account.name}</span>
         </Link>
         {section && toggleButton}
         <SectionNav section={section} mine={mine} onNavigate={selectSection}/>

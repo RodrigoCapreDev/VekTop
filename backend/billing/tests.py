@@ -203,6 +203,36 @@ class BillingApiTests(APITestCase):
         self.assertEqual(reloaded["lines"][0]["unit_price"], "18500.00")
         self.assertEqual(reloaded["active_internal_document"]["total"], "37000.00")
 
+    def test_home_by_role(self):
+        from django.utils import timezone
+
+        start = timezone.localtime(timezone=ZoneInfo(self.clinic.timezone)).replace(
+            hour=11, minute=0, second=0, microsecond=0
+        )
+        Appointment.objects.create(
+            clinic=self.clinic, room=self.room, veterinarian=self.vet, pet=self.pet,
+            owner=self.owner, created_by=self.reception, starts_at=start,
+            ends_at=start + timedelta(minutes=30), status="confirmed",
+        )
+        self.client.force_authenticate(self.reception)
+        self.client.post("/api/payments/", {"owner_id": str(self.owner.pk), "amount": "15.25",
+                                            "method": "Efectivo"}, format="json")
+        home = self.client.get("/api/home/").data
+        self.assertEqual(home["surgery_count"], 1)
+        self.assertIn("orders", home)
+        self.assertNotIn("net", home)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get("/api/home/").data["net"], "15.25")
+        self.client.force_authenticate(self.vet_user)
+        home = self.client.get("/api/home/").data
+        self.assertEqual(home["surgeries"][0]["patient"], "Milo")
+        self.assertFalse({"registers", "orders", "net", "sales"} & home.keys())
+        other = User.objects.create_user("second@vetline.test", clinic=self.clinic,
+                                         role="veterinarian", full_name="Otro")
+        Veterinarian.objects.create(clinic=self.clinic, user=other, license="MN-202")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get("/api/home/").data["appointments"], 0)
+
     def test_surgery_deposit_allocation_a08_refund_and_a12_no_overallocation(self):
         tz = ZoneInfo(self.clinic.timezone)
         start = datetime.combine(date.today() + timedelta(days=1), time(9, 0), tzinfo=tz)

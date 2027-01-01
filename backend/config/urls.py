@@ -9,6 +9,7 @@ from billing.views import CashSessionViewSet, PaymentViewSet, ServiceOrderViewSe
 from catalog.views import ItemViewSet
 from clinical.views import EncounterViewSet
 from clinics import platform_api
+from clinics.home import HomeView
 from clinics.import_api import ClinicImports
 from clinics.views import ClinicSettingsView
 from patients.views import OwnerViewSet, PetViewSet
@@ -39,6 +40,7 @@ urlpatterns = [
     path("api/", include(router.urls)),
     path("api/auth/login/", LoginView.as_view(), name="login"),
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="refresh"),
+    path("api/home/", HomeView.as_view()),
     path("api/clinic/", ClinicSettingsView.as_view(), name="clinic-settings"),
     path("api/clinic/users/<uuid:pk>/", ClinicUserDetail.as_view(), name="clinic-user"),
     path("api/clinic/users/", ClinicUserList.as_view(), name="clinic-users"),
