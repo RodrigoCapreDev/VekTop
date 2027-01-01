@@ -1,14 +1,6 @@
 from uuid import UUID
 
-from django.contrib.auth.password_validation import (
-    CommonPasswordValidator,
-    MinimumLengthValidator,
-    NumericPasswordValidator,
-    UserAttributeSimilarityValidator,
-    validate_password,
-)
 from django.contrib.auth.tokens import default_token_generator
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -20,6 +12,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import AuditEvent, User
+from accounts.passwords import validate_user_password
 from accounts.tasks import send_password_reset_email
 from clinics.mail import enqueue_email_task
 
@@ -107,19 +100,7 @@ class PasswordResetConfirmView(PublicResetView):
         if not user or not default_token_generator.check_token(user, token):
             raise ValidationError("El enlace venció o ya fue utilizado.")
 
-        try:
-            validate_password(
-                password,
-                user,
-                password_validators=[
-                    MinimumLengthValidator(12),
-                    CommonPasswordValidator(),
-                    NumericPasswordValidator(),
-                    UserAttributeSimilarityValidator(user_attributes=("full_name", "email")),
-                ],
-            )
-        except DjangoValidationError as exc:
-            raise ValidationError(list(exc.messages)) from exc
+        validate_user_password(password)
 
         user.set_password(password)
         user.save(update_fields=["password", "updated_at"])

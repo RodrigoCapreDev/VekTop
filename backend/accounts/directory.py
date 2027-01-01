@@ -2,13 +2,6 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from django.contrib.auth.password_validation import (
-    CommonPasswordValidator,
-    MinimumLengthValidator,
-    NumericPasswordValidator,
-    UserAttributeSimilarityValidator,
-    validate_password,
-)
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -18,6 +11,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.passwords import validate_user_password
 from accounts.tasks import send_team_invitation_email
 from appointments.models import Appointment
 from clinical.models import Encounter
@@ -118,16 +112,7 @@ class UserInput(serializers.Serializer):
         if creating and not inviting:
             if not data.get("password"):
                 raise serializers.ValidationError("Ingresá una contraseña o enviá una invitación por correo.")
-            validate_password(
-                data["password"],
-                User(full_name=data["full_name"], email=data["email"]),
-                password_validators=[
-                    MinimumLengthValidator(12),
-                    CommonPasswordValidator(),
-                    NumericPasswordValidator(),
-                    UserAttributeSimilarityValidator(user_attributes=("full_name", "email")),
-                ],
-            )
+            validate_user_password(data["password"])
         return data
 
 

@@ -6,15 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import pyotp
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
-from django.contrib.auth.password_validation import (
-    CommonPasswordValidator,
-    MinimumLengthValidator,
-    NumericPasswordValidator,
-    UserAttributeSimilarityValidator,
-    validate_password,
-)
 from django.core import signing
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
@@ -27,6 +19,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import AuditEvent, User, UserInvitation
+from accounts.passwords import validate_user_password
 from accounts.tasks import ROLE_LABELS
 from .mail import enqueue_email_task
 from .models import Branch, Clinic, Invitation, Operator, PlatformEvent
@@ -293,8 +286,7 @@ class ActivatePreview(PublicAccess):
 class Activate(PublicAccess):
     @transaction.atomic
     def post(self, request):
-        password = serializers.CharField(min_length=12, max_length=128, trim_whitespace=False).run_validation(
-            request.data.get("password"))
+        password = validate_user_password(request.data.get("password"))
         digest = hashlib.sha256(str(request.data.get("token", "")).encode()).hexdigest()
         pk = Invitation.objects.filter(digest=digest).values_list("clinic_id", flat=True).first()
         if pk:
@@ -328,19 +320,6 @@ class Activate(PublicAccess):
             if not team_inv or team_inv.user.clinic_id != team_pk or team_inv.user.is_active:
                 raise ValidationError("La invitación venció o ya fue utilizada.")
             user = team_inv.user
-            try:
-                validate_password(
-                    password,
-                    user,
-                    password_validators=[
-                        MinimumLengthValidator(12),
-                        CommonPasswordValidator(),
-                        NumericPasswordValidator(),
-                        UserAttributeSimilarityValidator(user_attributes=("full_name", "email")),
-                    ],
-                )
-            except DjangoValidationError as exc:
-                raise ValidationError(list(exc.messages)) from exc
             user.set_password(password)
             user.is_active = True
             user.save(update_fields=["password", "is_active", "updated_at"])

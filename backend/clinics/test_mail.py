@@ -632,17 +632,17 @@ class TeamInvitationMailTests(APITestCase):
         self.assertEqual(preview.data["clinic_name"], "Veterinaria Norte")
         self.assertEqual(preview.data["role_label"], "Profesional")
 
-        # Weak password rejected; strong password activates account and allows login.
+        # Too-short password rejected; practical 8-char password activates account and allows login.
         weak = anon.post(
             "/api/platform/activate/",
-            {"token": second_token, "password": "martin@clinicanorte.com.ar"},
+            {"token": second_token, "password": "corta"},
             format="json",
         )
         self.assertEqual(weak.status_code, 400)
 
         activated = anon.post(
             "/api/platform/activate/",
-            {"token": second_token, "password": "ClaveVetMuySegura2027!"},
+            {"token": second_token, "password": "martin27"},
             format="json",
         )
         self.assertEqual(activated.status_code, 200, activated.data)
@@ -653,7 +653,7 @@ class TeamInvitationMailTests(APITestCase):
         self.assertEqual(
             anon.post(
                 "/api/platform/activate/",
-                {"token": second_token, "password": "OtraClaveMuySegura2027!"},
+                {"token": second_token, "password": "otra1234"},
                 format="json",
             ).status_code,
             400,
@@ -662,7 +662,7 @@ class TeamInvitationMailTests(APITestCase):
         # User can now log in and shows as active without pending invitation.
         login = anon.post(
             "/api/auth/login/",
-            {"email": "martin@clinicanorte.com.ar", "password": "ClaveVetMuySegura2027!"},
+            {"email": "martin@clinicanorte.com.ar", "password": "martin27"},
             format="json",
         )
         self.assertEqual(login.status_code, 200, login.data)
