@@ -1,6 +1,7 @@
+import { siteLink } from "../domains"
 import PageSurface from "../components/layout/PageSurface"
 import React from "react"
-import { Link, useParams } from "react-router-dom"
+import { useParams } from "react-router-dom"
 import { Clock, MapPin, MessageCircle, PawPrint } from "lucide-react"
 import BrandLogo from "../components/Brand"
 
@@ -19,10 +20,10 @@ export default function ClinicPage({ clinic }) {
         </a>
         <small>Clínica de ejemplo. Elegí el destinatario en WhatsApp.</small>
       </>}
-      <Link to="/" className="mx-auto inline-flex items-center justify-center gap-2 text-sm text-slate-600 hover:text-slate-900">
+      <a href={siteLink("web", "/")} className="mx-auto inline-flex items-center justify-center gap-2 text-sm text-slate-600 hover:text-slate-900">
         <BrandLogo variant="mark" alt="" className="size-5" />
         vía VetLine
-      </Link>
+      </a>
     </PageSurface>
   </main>
 }

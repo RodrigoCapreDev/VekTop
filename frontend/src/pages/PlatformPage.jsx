@@ -1,3 +1,4 @@
+import { siteLink } from "../domains"
 import React, { useEffect, useState } from "react"
 import PageSurface from "../components/layout/PageSurface"
 import ClinicImports from "./ClinicImports"
@@ -232,7 +233,7 @@ export default function PlatformPage({ activate }) {
   function save(data) {
     run(async () => {
       const result = await request(clinic ? "clinics/" + clinic.id : "clinics", data)
-      if (result.token) setLink(location.origin + "/activar#" + result.token)
+      if (result.token) setLink(new URL(siteLink("panel", "/activar"), location.origin).href + "#" + result.token)
       setEditing(false)
       setClinic(await request("clinics/" + (clinic?.id || result.id)))
     })
@@ -261,7 +262,7 @@ export default function PlatformPage({ activate }) {
     <PageSurface as="form" className="w-full max-w-md space-y-4" onSubmit={submit}>
       <div className="flex items-center gap-2 font-semibold text-teal-800"><ShieldCheck/> VetLine</div>
       <h1 className={heading}>{done ? "Clínica activada" : activate ? "Activá tu cuenta" : "Administración general"}</h1>
-      {done ? <a href="/login" className="primary">Ir al ingreso de la clínica</a> : <>
+      {done ? <a href={siteLink("panel", "/login")} className="primary">Ir al ingreso de la clínica</a> : <>
         {!activate && <label className="block">Correo del operador<input className="field" type="email" name="email" autoComplete="username" required/></label>}
         <label className="block">{activate ? "Nueva contraseña (mínimo 12 caracteres)" : "Contraseña"}
           <input className="field" name="password" type="password" required minLength={activate ? 12 : 1} maxLength={128} autoComplete={activate ? "new-password" : "current-password"}/>

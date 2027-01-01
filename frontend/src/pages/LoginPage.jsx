@@ -1,6 +1,6 @@
+import { siteLink } from "../domains"
 import PageSurface from "../components/layout/PageSurface"
 import React, { useState } from "react"
-import { Link } from "react-router-dom"
 import { ArrowLeft, Eye, EyeOff } from "lucide-react"
 import BrandLogo from "../components/Brand"
 
@@ -23,11 +23,11 @@ export default function LoginPage({ login }) {
   }
 
   return <main className="flex min-h-dvh flex-col justify-between gap-8 bg-gradient-to-b from-teal-50 to-white p-6 text-sm">
-    <Link to="/" className="flex w-fit items-center gap-2 text-slate-600"><ArrowLeft size={16}/>Volver al inicio</Link>
+    <a href={siteLink("web", "/")} className="flex w-fit items-center gap-2 text-slate-600"><ArrowLeft size={16}/>Volver al inicio</a>
     <PageSurface as="form" className="text-slate-900 mx-auto grid w-full max-w-md gap-5" onSubmit={submit}>
-      <Link to="/" className="mx-auto inline-flex rounded-md">
+      <a href={siteLink("web", "/")} className="mx-auto inline-flex rounded-md">
         <BrandLogo variant="vertical" className="h-auto w-44" />
-      </Link>
+      </a>
       <h1 className="text-center text-2xl font-semibold">Ingresá a tu clínica</h1>
       <label>Correo electrónico<input className="field" type="email" name="email" autoComplete="username" required/></label>
       <label>Contraseña

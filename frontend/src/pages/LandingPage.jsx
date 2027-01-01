@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { siteLink } from "../domains"
 import Navbar from "../components/Navbar"
 import Hero from "../components/Hero"
 import Features from "../components/Features"
@@ -9,8 +9,11 @@ import DemoDialog from "../components/DemoDialog"
 
 
 export default function LandingPage() {
-  const go = useNavigate()
-  const open = target => target === "Iniciar sesión" ? go("/login") : target === "Demo" ? go("/turnos") : setPage(target)
+  function open(target) {
+    if (target === "Iniciar sesión" || target === "Demo") {
+      window.location.assign(siteLink("panel", "/login"))
+    } else setPage(target)
+  }
   const [page, setPage] = useState(null)
   return (
     <>

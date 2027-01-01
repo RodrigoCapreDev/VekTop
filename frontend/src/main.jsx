@@ -1,7 +1,7 @@
 import "./migrateStorage"
 import React from "react"
 import { createRoot } from "react-dom/client"
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom"
 import AppLayout from "./components/layout/AppLayout"
 import LandingPage from "./pages/LandingPage"
 import LoginPage from "./pages/LoginPage"
@@ -21,20 +21,25 @@ import BillingDirectory from "./pages/BillingDirectory"
 import CatalogPage from "./pages/CatalogPage"
 import { useSession } from "./useSession"
 import { clinic } from "./data/mockData"
+import { domainRedirect, siteFor } from "./domains"
 import "./style.css"
 
 function App() {
   const { account, loading, login, logout, savePractice, updateProfile } = useSession()
   const practice = account ? { ...clinic, ...account } : clinic
   const mine = account?.role === "veterinarian"
-  const home = mine ? "/mis-turnos" : "/turnos"
+  const home = mine ? "/mis-turnos" : "/agenda"
+  const current = useLocation()
+  const from = current.state?.from
+  const afterLogin = from?.pathname?.startsWith("/") && !from.pathname.startsWith("//") ? from : home
 
   if (loading) return <main className="p-8">Verificando sesión…</main>
   return (
     <Routes>
-      <Route path="/" element={<LandingPage/>}/>
-      <Route path="/login" element={account ? <Navigate to={home} replace/> : <LoginPage login={login}/>}/>
-      <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" replace/>}>
+      <Route path="/" element={siteFor(location.hostname) === "panel"
+        ? <Navigate to={account ? home : "/login"} replace/> : <LandingPage/>}/>
+      <Route path="/login" element={account ? <Navigate to={afterLogin} replace/> : <LoginPage login={login}/>}/>
+      <Route element={account ? <AppLayout account={account} logout={logout}/> : <Navigate to="/login" state={{ from: { pathname: current.pathname, search: current.search, hash: current.hash } }} replace/>}>
         <Route path="/cuenta" element={<AccountSettings account={practice}/>}/>
         <Route path="/configuracion" element={<ClinicSettings clinic={practice} save={savePractice} updateProfile={updateProfile}/>}/>
         <Route path="/horarios" element={!mine
@@ -55,8 +60,8 @@ function App() {
           : <Navigate to="/consultas" replace/>}/>
         <Route path="/consultas" element={account ? <ConsultationsDirectory account={account}/> : null}/>
         <Route path={home} element={account ? <AgendaDirectory account={account}/> : null}/>
-        <Route path="/agenda" element={<Navigate to={home} replace/>}/>
-        <Route path={!mine ? "/mis-turnos" : "/turnos"} element={<Navigate to={home} replace/>}/>
+        <Route path="/turnos" element={<Navigate to={{ ...current, pathname: home }} replace/>}/>
+        <Route path={!mine ? "/mis-turnos" : "/agenda"} element={<Navigate to={{ ...current, pathname: home }} replace/>}/>
       </Route>
       <Route path="/confirmar/:token" element={<ConfirmPage clinic={practice} items={[]} save={() => {}}/>}/>
       <Route path="/tv" element={<TvPage clinic={practice}/>}/>
@@ -68,12 +73,26 @@ function App() {
 
 const PlatformPage = React.lazy(() => import("./pages/PlatformPage"))
 
+function DomainRoutes() {
+  const current = useLocation()
+  const site = siteFor(location.hostname)
+  const redirect = domainRedirect(location.hostname, current)
+  React.useEffect(() => {
+    if (redirect) window.location.replace(redirect)
+  }, [redirect])
+
+  if (redirect) return null
+  if (site === "admin") return <PlatformPage/>
+  if (site === "web" && current.pathname === "/") return <LandingPage/>
+  return <Routes>
+    <Route path="/plataforma" element={<PlatformPage/>}/>
+    <Route path="/activar" element={<PlatformPage activate/>}/>
+    <Route path="*" element={<App/>}/>
+  </Routes>
+}
+
 createRoot(document.getElementById("root")).render(<BrowserRouter>
   <React.Suspense fallback={<main className="m-6 h-48 animate-pulse rounded-xl bg-white"/>}>
-    <Routes>
-      <Route path="/plataforma" element={<PlatformPage/>}/>
-      <Route path="/activar" element={<PlatformPage activate/>}/>
-      <Route path="*" element={<App/>}/>
-    </Routes>
+    <DomainRoutes/>
   </React.Suspense>
 </BrowserRouter>)

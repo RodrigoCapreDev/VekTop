@@ -34,7 +34,7 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
   }
 
   if (
-    pathname.startsWith("/turnos") ||
+    pathname.startsWith("/agenda") ||
     pathname.startsWith("/mis-turnos") ||
     pathname.startsWith("/quirofano") ||
     pathname.startsWith("/horarios")
@@ -48,7 +48,7 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
           ]
         : [
-            { to: "/turnos", icon: CalendarDays, label: "Agenda", active: pathname.startsWith("/turnos") },
+            { to: "/agenda", icon: CalendarDays, label: "Agenda", active: pathname.startsWith("/agenda") },
             { to: "/quirofano", icon: Activity, label: "Quirófano", active: pathname.startsWith("/quirofano") },
             { to: "/horarios", icon: CalendarClock, label: "Horarios y consultorios", active: pathname.startsWith("/horarios") },
             { to: "/tv", icon: Monitor, label: "Pantalla de espera", active: false },
@@ -110,7 +110,7 @@ export function resolveSection(pathname, search, { mine, isAdmin }) {
 export default function SectionNav({ section, mine, onNavigate }) {
   const sections = [
     { key: "pacientes", to: "/pacientes", icon: PawPrint, label: "Pacientes y clientes" },
-    { key: "turnos", to: mine ? "/mis-turnos" : "/turnos", icon: CalendarDays, label: "Turnos" },
+    { key: "turnos", to: mine ? "/mis-turnos" : "/agenda", icon: CalendarDays, label: "Turnos" },
     { key: "consultas", to: "/consultas", icon: Stethoscope, label: "Consultas" },
     ...(!mine ? [{ key: "facturacion", to: "/caja?vista=caja", icon: Receipt, label: "Facturación" }] : []),
   ]
