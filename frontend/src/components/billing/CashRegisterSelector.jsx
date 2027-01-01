@@ -1,3 +1,4 @@
+import useFloatingPicker from "../useFloatingPicker"
 import React, { useEffect, useId, useRef, useState } from "react"
 import {
   AlertTriangle, Check, ChevronDown, Landmark, Lock, SlidersHorizontal, Unlock,
@@ -20,6 +21,8 @@ export default function CashRegisterSelector({
   const root = useRef(null)
   const trigger = useRef(null)
   const menuId = useId()
+  const menu = useRef(null)
+  useFloatingPicker(open, trigger, menu, 336, 420)
 
   useEffect(() => {
     if (!open) return undefined
@@ -61,7 +64,7 @@ export default function CashRegisterSelector({
           onSelectSession(session.id)
           setOpen(false)
         }}
-        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors ${
+        className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${
           selected
             ? isPeriodic
               ? "bg-sky-50 text-sky-950 ring-1 ring-inset ring-sky-200"
@@ -114,7 +117,7 @@ export default function CashRegisterSelector({
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen(v => !v)}
-        className={`inline-flex min-h-10 max-w-full items-center gap-2.5 rounded-xl border px-3 py-1.5 text-left text-sm transition-colors ${
+        className={`inline-flex min-h-10 max-w-full items-center gap-2.5 rounded-md border px-3 py-1.5 text-left text-sm transition-colors ${
           open
             ? "border-teal-600 bg-teal-50/40 ring-3 ring-teal-700/10"
             : "bg-white hover:border-teal-300 hover:bg-slate-50/60"
@@ -159,8 +162,10 @@ export default function CashRegisterSelector({
 
       <div
         id={menuId}
+        ref={menu}
+        popover="manual"
         hidden={!open}
-        className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1.5 text-slate-800 shadow-lg">
+        className="fixed inset-auto z-40 m-0 overflow-y-auto overscroll-contain rounded-xl border bg-white p-1.5 text-slate-800 shadow-lg">
         {/* Cajas diarias abiertas */}
         {!!dailyOpen.length && (
           <div className="p-1">
@@ -203,7 +208,7 @@ export default function CashRegisterSelector({
                       setOpen(false)
                       onOpenRegister(reg.id)
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-slate-50">
+                    className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-slate-50">
                     <span className="size-2 shrink-0 rounded-full bg-slate-300"/>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 truncate font-medium text-slate-800">
@@ -240,7 +245,7 @@ export default function CashRegisterSelector({
               setOpen(false)
               onManageRegisters()
             }}
-            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50/70">
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50/70">
             <SlidersHorizontal size={14}/>
             Administrar cajas de la clínica
           </button>

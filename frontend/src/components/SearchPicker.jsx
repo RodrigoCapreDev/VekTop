@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import useFloatingPicker from "./useFloatingPicker"
+import React, { useEffect, useId, useRef, useState } from "react"
 import { Check, Search, X } from "lucide-react"
 
 const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s()+.-]/g, "")
@@ -22,46 +23,7 @@ export default function SearchPicker({ options, value, onChange, label, placehol
     if (editing) input.current?.focus()
   }, [editing])
 
-  useLayoutEffect(() => {
-    const box = listbox.current
-    if (!box) return undefined
-    if (!open) {
-      if (box.matches?.(":popover-open")) box.hidePopover()
-      return undefined
-    }
-    if (box.showPopover && !box.matches(":popover-open")) {
-      try { box.showPopover() } catch { /* fallback if popover unsupported */ }
-    }
-    function position() {
-      const anchor = control.current
-      if (!anchor || !box) return
-      const rect = anchor.getBoundingClientRect()
-      const maxH = 224
-      const spaceBelow = window.innerHeight - rect.bottom - 12
-      const spaceAbove = rect.top - 12
-      const openUp = spaceBelow < 150 && spaceAbove > spaceBelow
-      box.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)) + "px"
-      box.style.width = Math.min(rect.width, window.innerWidth - 16) + "px"
-      box.style.maxHeight = Math.max(110, Math.min(maxH, openUp ? spaceAbove : spaceBelow)) + "px"
-      if (openUp) {
-        box.style.top = ""
-        box.style.bottom = (window.innerHeight - rect.top + 4) + "px"
-      } else {
-        box.style.bottom = ""
-        box.style.top = (rect.bottom + 4) + "px"
-      }
-    }
-    const observer = new ResizeObserver(position)
-    observer.observe(box)
-    position()
-    window.addEventListener("resize", position)
-    window.addEventListener("scroll", position, true)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener("resize", position)
-      window.removeEventListener("scroll", position, true)
-    }
-  }, [open, matches.length])
+  useFloatingPicker(open, control, listbox)
 
   useEffect(() => {
     if (open) document.getElementById(list + active)?.scrollIntoView({ block: "nearest" })
