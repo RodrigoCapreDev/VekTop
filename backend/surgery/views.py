@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from accounts.models import AuditEvent, User, Veterinarian
 from appointments.models import Appointment, Room
+from appointments.reminders import sync_appointment_email_reminder
 from appointments.serializers import resolve_booking_slot
 from appointments.views import (
     clinic_day_start,
@@ -306,6 +307,7 @@ class SurgeryViewSet(
             entity="Surgery",
             entity_id=surgery.pk,
         )
+        sync_appointment_email_reminder(appointment)
         surgery = self.base_queryset().get(pk=surgery.pk)
         return Response(SurgerySerializer(surgery).data, status=status.HTTP_201_CREATED)
 
@@ -396,6 +398,7 @@ class SurgeryViewSet(
             surgery.status = next_status
 
         surgery.save()
+        sync_appointment_email_reminder(surgery.appointment)
         AuditEvent.objects.create(
             clinic=clinic,
             actor=request.user,

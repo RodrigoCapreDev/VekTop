@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.staticfiles",
+    "anymail",
     "corsheaders",
     "rest_framework",
     "clinics",
@@ -107,8 +108,48 @@ if PRODUCTION:
 else:
     CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL")
 
-# Los correos quedan desactivados hasta integrar un proveedor.
-EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+# Correo transaccional (dummy por defecto hasta configurar proveedor en .env).
+EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "dummy").strip().lower()
+EMAIL_TIMEOUT = max(5, int(os.getenv("EMAIL_TIMEOUT", "15")))
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "VetLine <avisos@mail.vetline.app>").strip()
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+EMAIL_REPLY_TO = os.getenv("EMAIL_REPLY_TO", "soporte@vetline.app").strip()
+FRONTEND_PUBLIC_URL = os.getenv("FRONTEND_PUBLIC_URL", "https://vetline.app").strip().rstrip("/")
+FRONTEND_PANEL_URL = os.getenv("FRONTEND_PANEL_URL", "https://panel.vetline.app").strip().rstrip("/")
+PASSWORD_RESET_TIMEOUT = max(300, int(os.getenv("PASSWORD_RESET_TIMEOUT", "3600")))
+REMINDER_LEAD_HOURS = max(1, int(os.getenv("REMINDER_LEAD_HOURS", "24")))
+
+if EMAIL_PROVIDER == "resend":
+    EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
+    ANYMAIL = {
+        "RESEND_API_KEY": required("RESEND_API_KEY"),
+        "REQUESTS_TIMEOUT": EMAIL_TIMEOUT,
+    }
+elif EMAIL_PROVIDER == "ses":
+    EMAIL_BACKEND = "anymail.backends.amazon_ses.EmailBackend"
+    ANYMAIL = {
+        "AMAZON_SES_CLIENT_PARAMS": {
+            "region_name": os.getenv("AWS_SES_REGION", "sa-east-1").strip() or "sa-east-1",
+            "aws_access_key_id": required("AWS_ACCESS_KEY_ID"),
+            "aws_secret_access_key": required("AWS_SECRET_ACCESS_KEY"),
+        }
+    }
+elif EMAIL_PROVIDER == "console":
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+elif EMAIL_PROVIDER in ("", "dummy"):
+    EMAIL_PROVIDER = "dummy"
+    EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+else:
+    raise ImproperlyConfigured(
+        f"EMAIL_PROVIDER inválido: {EMAIL_PROVIDER}. Usá dummy, console, resend o ses."
+    )
+
+CELERY_BEAT_SCHEDULE = {
+    "dispatch-appointment-email-reminders": {
+        "task": "appointments.tasks.dispatch_due_reminders",
+        "schedule": 300.0,
+    },
+}
 
 
 REST_FRAMEWORK = {

@@ -3,7 +3,9 @@ from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts.directory import ClinicUserDetail, ClinicUserList
+from accounts.password_reset import PasswordResetConfirmView, PasswordResetRequestView
 from accounts.views import LoginView, VeterinarianViewSet
+from appointments.public_views import PublicAppointmentConfirmView
 from appointments.views import AppointmentViewSet, RoomViewSet, ShiftScheduleView
 from billing.views import CashSessionViewSet, PaymentViewSet, ServiceOrderViewSet
 from catalog.views import ItemViewSet
@@ -40,6 +42,17 @@ urlpatterns = [
     path("api/", include(router.urls)),
     path("api/auth/login/", LoginView.as_view(), name="login"),
     path("api/auth/refresh/", TokenRefreshView.as_view(), name="refresh"),
+    path("api/auth/password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path(
+        "api/auth/password-reset/confirm/",
+        PasswordResetConfirmView.as_view(),
+        name="password-reset-confirm",
+    ),
+    path(
+        "api/public/appointments/<str:token>/",
+        PublicAppointmentConfirmView.as_view(),
+        name="public-appointment-confirm",
+    ),
     path("api/home/", HomeView.as_view()),
     path("api/clinic/", ClinicSettingsView.as_view(), name="clinic-settings"),
     path("api/clinic/users/<uuid:pk>/", ClinicUserDetail.as_view(), name="clinic-user"),

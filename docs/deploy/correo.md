@@ -39,12 +39,12 @@ flowchart LR
 
 Resend te va a mostrar los registros exactos (DKIM y SPF sobre un subdominio técnico como `send.mail.vetline.app`). Cargalos en **Cloudflare → DNS → Records** con el proxy desactivado (**Solo DNS / nube gris**):
 
-| Tipo | Nombre (ejemplo) | Contenido | Proxy |
-|---|---|---|---|
-| `TXT` | `resend._domainkey.mail` | Clave pública DKIM que entrega Resend | Nube gris |
-| `MX` | `send.mail` | Servidor de retorno de rebotes que entrega Resend | Nube gris |
-| `TXT` | `send.mail` | `v=spf1 include:amazonses.com ~all` *(usar el valor exacto de Resend)* | Nube gris |
-| `TXT` | `_dmarc.mail` | `v=DMARC1; p=none; rua=mailto:dmarc@vetline.app; adkim=s; aspf=s` | Nube gris |
+| Tipo    | Nombre (ejemplo)           | Contenido                                                                  | Proxy     |
+| ------- | -------------------------- | -------------------------------------------------------------------------- | --------- |
+| `TXT` | `resend._domainkey.mail` | Clave pública DKIM que entrega Resend                                     | Nube gris |
+| `MX`  | `send.mail`              | Servidor de retorno de rebotes que entrega Resend                          | Nube gris |
+| `TXT` | `send.mail`              | `v=spf1 include:amazonses.com ~all` *(usar el valor exacto de Resend)* | Nube gris |
+| `TXT` | `_dmarc.mail`            | `v=DMARC1; p=none; rua=mailto:dmarc@vetline.app; adkim=s; aspf=s`        | Nube gris |
 
 > [!TIP]
 > Arrancá con `p=none` en DMARC durante las primeras 2 semanas para verificar que todos los correos pasen SPF y DKIM sin falsos positivos. Cuando confirmes que está todo alineado, subilo a `p=quarantine`.
@@ -81,6 +81,7 @@ Agregá las variables en [.env.prod.example](../../.env.prod.example) y en tu `.
 # Proveedor de correo: dummy (desactivado), console (logs), resend, ses
 EMAIL_PROVIDER=resend
 DEFAULT_FROM_EMAIL=VetLine <avisos@mail.vetline.app>
+EMAIL_REPLY_TO=soporte@vetline.app
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxx
 
 # Orígenes públicos para armar enlaces en los correos
@@ -140,16 +141,19 @@ else:
 Conviene construirlo en 3 ramas chicas y reversibles, probando cada una en producción antes de pasar a la siguiente:
 
 ### Etapa 1 · Base de correo + Invitaciones de alta de clínica
+
 - Agregar `django-anymail`, variables de entorno y módulo compartido de envío (p. ej. `backend/clinics/mail.py` o `backend/notifications/`).
 - Al crear una clínica sin `defer_invitation` o al ejecutar `invite` en [platform_api.py](../../backend/clinics/platform_api.py), disparar el correo de activación (`https://panel.vetline.app/activar#<token>`).
 - **Respaldo operativo:** conservar el botón **Copiar enlace** y mostrar en la ficha si el correo salió o falló, con opción de reenviar (invalidando el enlace anterior).
 - Pruebas unitarias usando `django.core.mail.outbox` (`locmem`) verificando contenido, vencimiento, no-envío ante rollback y manejo de fallo del proveedor.
 
 ### Etapa 2 · Recupero de contraseña e invitaciones de personal
+
 - Flujo «¿Olvidaste tu contraseña?» con token de un solo uso con vencimiento corto (p. ej. 1 hora), rate limit en el endpoint y respuesta neutra (sin filtrar si el correo existe).
 - Invitación opcional al crear usuarios en **Configuración → Usuarios** para que cada veterinario o recepcionista elija su propia clave en vez de compartirla manualmente.
 
 ### Etapa 3 · Recordatorios automáticos de turnos (Celery Beat)
+
 - Aprovechar el modelo `Reminder` ya existente en [appointments/models.py](../../backend/appointments/models.py) y el contenedor `celery-beat` activo en Hetzner.
 - Al agendar o reprogramar un turno de un tutor con correo cargado, programar un `Reminder(channel="email", scheduled_at=...)` (por ejemplo, 24 h antes) y cancelar los pendientes si el turno se cancela o cambia de horario.
 - Tarea periódica en Celery Beat cada 5–10 minutos que toma lotes de `Reminder` vencidos (`status="pending"`, `scheduled_at <= now`), bloquea con `select_for_update(skip_locked=True)`, envía el correo con enlace público de confirmación y actualiza `status`, `sent_at`, `attempts` y `provider_ref`.
@@ -160,25 +164,18 @@ Conviene construirlo en 3 ramas chicas y reversibles, probando cada una en produ
 ## 5. Paso 4 · Verificación antes y después de publicar
 
 ### En local (desarrollo)
+
 1. Usá `EMAIL_PROVIDER=console` en `.env.dev.local` para inspeccionar el asunto, destinatario y enlace directamente en `docker logs vektop-dev-celery_worker-1` sin enviar nada afuera.
 2. En tests automatizados, Django usa automáticamente `locmem.EmailBackend` (no depende de red ni gasta cuota).
 
 ### En el VPS de Hetzner (prueba real con Resend)
+
 1. Actualizá `.env.prod` con `EMAIL_PROVIDER=resend` y `RESEND_API_KEY=...`, y desplegá siguiendo [actualizar.md](actualizar.md).
 2. Probá un envío controlado hacia una casilla tuya de Gmail y otra de Outlook/Hotmail desde el contenedor `celery` (el que tiene red `outbound`):
 
 ```bash
 dc() { docker compose --env-file .env.prod -f docker-compose.prod.yml "$@"; }
-dc exec celery python manage.py shell -c '
-from django.core.mail import EmailMultiAlternatives
-msg = EmailMultiAlternatives(
-    subject="Prueba de correo VetLine",
-    body="Si recibiste este mensaje, Resend y mail.vetline.app están funcionando.",
-    to=["tu-casilla@gmail.com"],
-)
-msg.send()
-print("Estado:", getattr(msg, "anymail_status", None))
-'
+dc exec celery python manage.py test_email tu-casilla@gmail.com
 ```
 
 3. En Gmail, abrí el mensaje → menú de tres puntos → **Mostrar original** y comprobá:
@@ -188,6 +185,7 @@ print("Estado:", getattr(msg, "anymail_status", None))
 4. En el panel de Resend → **Emails**, verificá que aparezca como **Delivered**.
 
 ### Higiene para no caer en spam
+
 - Filtrá dominios ficticios o locales antes de enviar (por ejemplo `@sanroque.local`, `@vetline.test`, `@example.com`) para no disparar rebotes en clínicas de demostración.
 - Revisá una vez por semana la pestaña de **Bounces** en Resend: mantener la tasa de rebotes por debajo del 2% protege todo el dominio.
 
@@ -196,9 +194,11 @@ print("Estado:", getattr(msg, "anymail_status", None))
 ## 6. Paso 5 · Cuándo y cómo migrar a Amazon SES
 
 ### Cuándo conviene dar el salto
+
 - Cuando el volumen diario se acerque a **70–80 correos/día** (aprox. 3–4 clínicas activas enviando recordatorios diarios) y no quieras pagar USD 20/mes fijos de Resend Pro.
 
 ### Pasos de migración (sin tocar el código de negocio)
+
 1. En AWS Console → **Amazon SES** (región `sa-east-1` São Paulo o `us-east-1`):
    - Creá la identidad de dominio `mail.vetline.app` y cargá los 3 registros `CNAME` de DKIM + el `MX`/`TXT` de *Custom MAIL FROM* (`send-ses.mail.vetline.app`) en Cloudflare.
    - Solicitá **Request production access** (salir del sandbox), explicando que enviás solo correos transaccionales opt-in de VetLine (invitaciones, claves y recordatorios de turnos veterinarios) con manejo de rebotes. Suele aprobarse en 24–48 h.

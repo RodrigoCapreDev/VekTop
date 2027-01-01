@@ -19,7 +19,9 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import User
+from .mail import enqueue_email_task
 from .models import Branch, Clinic, Invitation, Operator, PlatformEvent
+from .tasks import send_clinic_invitation_email
 
 SALT = "vektop.platform.session.totp" if settings.PLATFORM_REQUIRE_TOTP else "vektop.platform.session"
 
@@ -108,11 +110,11 @@ class Registration(ClinicData):
 
 def issue(clinic, recipient):
     token = secrets.token_urlsafe(32)
-    Invitation.objects.update_or_create(clinic=clinic, defaults={
+    invitation, _ = Invitation.objects.update_or_create(clinic=clinic, defaults={
         "recipient": recipient, "digest": hashlib.sha256(token.encode()).hexdigest(),
         "expires": now() + timedelta(hours=48), "accepted": False,
     })
-    return token
+    return token, invitation
 
 
 def record(clinic, actor, action, reason=""):
@@ -177,13 +179,17 @@ class Directory(PlatformView):
                 if deferred:
                     Invitation.objects.create(clinic=clinic, recipient=admin, digest=secrets.token_hex(32))
                     token = None
+                    email_queued = False
                     record(clinic, request.operator.email, "Alta pendiente de migración")
                 else:
-                    token = issue(clinic, admin)
+                    token, invitation = issue(clinic, admin)
                     record(clinic, request.operator.email, "Alta e invitación")
+                    email_queued = enqueue_email_task(
+                        send_clinic_invitation_email, str(clinic.pk), str(invitation.pk), token
+                    )
         except IntegrityError:
             raise ValidationError("No se pudo crear la clínica. Revisá si el correo ya está registrado.")
-        return Response({"id": clinic.pk, "token": token}, status=201)
+        return Response({"id": clinic.pk, "token": token, "email_queued": email_queued}, status=201)
 
 
 class Detail(PlatformView):
@@ -212,7 +218,11 @@ class Detail(PlatformView):
             clinic.save()
             label = "Datos actualizados"
         elif action == "invite" and pending:
-            result["token"] = issue(clinic, pending.recipient)
+            token, invitation = issue(clinic, pending.recipient)
+            result["token"] = token
+            result["email_queued"] = enqueue_email_task(
+                send_clinic_invitation_email, str(clinic.pk), str(invitation.pk), token
+            )
             label = "Invitación renovada" if pending.expires else "Invitación generada"
         elif action in ("suspend", "resume") and not pending and clinic.active == (action == "suspend"):
             if clinic.active:

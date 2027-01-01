@@ -14,6 +14,7 @@ from accounts.models import AuditEvent, User, Veterinarian
 from clinics.models import Clinic
 from clinics.views import active_branch
 from .models import Appointment, Room, Shift
+from .reminders import sync_appointment_email_reminder
 from .serializers import (
     ALLOWED_APPOINTMENT_TRANSITIONS,
     AppointmentCreateSerializer,
@@ -448,6 +449,7 @@ class AppointmentViewSet(
             entity="Appointment",
             entity_id=appt.pk,
         )
+        sync_appointment_email_reminder(appt)
         appt = self.base_queryset().get(pk=appt.pk)
         return Response(AppointmentSerializer(appt).data, status=status.HTTP_201_CREATED)
 
@@ -565,5 +567,6 @@ class AppointmentViewSet(
             entity="Appointment",
             entity_id=appt.pk,
         )
+        sync_appointment_email_reminder(appt)
         appt = self.base_queryset().get(pk=appt.pk)
         return Response(AppointmentSerializer(appt).data)

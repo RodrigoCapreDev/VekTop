@@ -1,0 +1,445 @@
+import re
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth.hashers import make_password
+from django.core import mail
+from django.core.cache import cache
+from django.core.management import CommandError, call_command
+from django.test import override_settings
+from django.utils.timezone import now
+from rest_framework.test import APIClient, APITestCase
+
+from accounts.models import AuditEvent, User, Veterinarian
+from appointments.models import Appointment, Reminder, Room, Shift
+from appointments.reminders import make_confirmation_token
+from appointments.tasks import dispatch_due_reminders
+from clinics.mail import format_sender, is_blocked_recipient
+from clinics.models import Branch, Clinic, Operator, PlatformEvent
+from clinics.tasks import send_clinic_invitation_email
+from patients.models import Owner, Pet, Species
+from surgery.models import Surgery, SurgeryType
+
+
+class MailUtilityTests(APITestCase):
+    def test_blocked_recipient_and_sender_formatting(self):
+        for blocked in (
+            "",
+            "sin-arroba",
+            "lucia@example.com",
+            "ana@example.org",
+            "demo@example.invalid",
+            "admin@sanroque.example",
+            "test@vetline.test",
+            "caja@clinica.local",
+            "root@localhost",
+        ):
+            with self.subTest(blocked=blocked):
+                self.assertTrue(is_blocked_recipient(blocked))
+
+        for allowed in ("ana@clinicanorte.com.ar", "tutor@gmail.com", "recepcion@vetline.app"):
+            with self.subTest(allowed=allowed):
+                self.assertFalse(is_blocked_recipient(allowed))
+
+        with override_settings(DEFAULT_FROM_EMAIL="VetLine <avisos@mail.vetline.app>"):
+            self.assertEqual(format_sender(), "VetLine <avisos@mail.vetline.app>")
+            self.assertIn("avisos@mail.vetline.app", format_sender("Clínica San Roque · VetLine"))
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.dummy.EmailBackend", EMAIL_PROVIDER="dummy")
+    def test_command_rejects_dummy_backend(self):
+        with self.assertRaisesMessage(CommandError, "EMAIL_PROVIDER=dummy"):
+            call_command("test_email", "rodri@clinicanorte.com.ar")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_PROVIDER="resend")
+    def test_command_blocks_demo_domains_and_sends_to_real_address(self):
+        with self.assertRaisesMessage(CommandError, "dominio reservado"):
+            call_command("test_email", "lucia@example.com")
+        self.assertEqual(len(mail.outbox), 0)
+
+        call_command("test_email", "rodri@clinicanorte.com.ar")
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ["rodri@clinicanorte.com.ar"])
+        self.assertIn("Prueba de correo", sent.subject)
+        self.assertTrue(any(alt[1] == "text/html" for alt in sent.alternatives))
+
+
+@override_settings(
+    PLATFORM_REQUIRE_TOTP=False,
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_PROVIDER="resend",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FRONTEND_PANEL_URL="https://panel.vetline.app",
+)
+class ClinicInvitationMailTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.op = Operator.objects.create(
+            email="op@clinicanorte.com.ar",
+            password=make_password("operador-seguro-123"),
+            otp_secret="",
+        )
+        login = self.client.post(
+            "/api/platform/login/",
+            {"email": self.op.email, "password": "operador-seguro-123"},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.auth = {"HTTP_AUTHORIZATION": "Platform " + login.data["token"]}
+
+    def _payload(self, **overrides):
+        base = dict(
+            name="Veterinaria Norte",
+            email="ana@clinicanorte.com.ar",
+            full_name="Ana Gómez",
+            address="Av. Pellegrini 1200",
+            locality="Rosario",
+            phone="3415551234",
+            plan="Profesional",
+        )
+        base.update(overrides)
+        return base
+
+    def test_create_renew_superseded_and_demo_domain_blocking(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            created = self.client.post("/api/platform/clinics/", self._payload(), **self.auth)
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertTrue(created.data["email_queued"])
+        self.assertEqual(len(mail.outbox), 1)
+        first_token = created.data["token"]
+        self.assertEqual(mail.outbox[0].to, ["ana@clinicanorte.com.ar"])
+        self.assertIn(f"https://panel.vetline.app/activar#{first_token}", mail.outbox[0].body)
+        self.assertTrue(
+            PlatformEvent.objects.filter(
+                clinic_id=created.data["id"], action="Invitación enviada por correo"
+            ).exists()
+        )
+
+        # Deferred invitation sends no email.
+        with self.captureOnCommitCallbacks(execute=True):
+            deferred = self.client.post(
+                "/api/platform/clinics/",
+                self._payload(email="luego@clinicanorte.com.ar", defer_invitation=True),
+                **self.auth,
+            )
+        self.assertEqual(deferred.status_code, 201)
+        self.assertFalse(deferred.data["email_queued"])
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Renewing sends new link; old token is ignored if re-run.
+        clinic_url = f"/api/platform/clinics/{created.data['id']}/"
+        with self.captureOnCommitCallbacks(execute=True):
+            renewed = self.client.post(clinic_url, {"action": "invite"}, **self.auth)
+        self.assertEqual(renewed.status_code, 200)
+        self.assertTrue(renewed.data["email_queued"])
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn(renewed.data["token"], mail.outbox[1].body)
+
+        clinic = Clinic.objects.get(pk=created.data["id"])
+        skipped = send_clinic_invitation_email.apply(
+            args=(str(clinic.pk), str(clinic.invitation.pk), first_token)
+        ).result
+        self.assertEqual(skipped["skipped"], "superseded")
+        self.assertEqual(len(mail.outbox), 2)
+
+        # Demo/reserved domain is never emailed.
+        with self.captureOnCommitCallbacks(execute=True):
+            demo = self.client.post(
+                "/api/platform/clinics/",
+                self._payload(email="admin@sanroque.example"),
+                **self.auth,
+            )
+        self.assertEqual(demo.status_code, 201)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertTrue(
+            PlatformEvent.objects.filter(
+                clinic_id=demo.data["id"], action="Invitación no enviada"
+            ).exists()
+        )
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_PROVIDER="resend",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FRONTEND_PANEL_URL="https://panel.vetline.app",
+)
+class PasswordResetTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.clinic = Clinic.objects.create(name="Clínica Sur", active=True)
+        self.user = User.objects.create_user(
+            "dra.perez@clinicasur.com.ar",
+            "ClaveInicialSegura2027!",
+            clinic=self.clinic,
+            full_name="Dra. Laura Pérez",
+            role="veterinarian",
+        )
+        self.inactive_clinic = Clinic.objects.create(name="Suspendida", active=False)
+        self.suspended_user = User.objects.create_user(
+            "suspendida@clinicasur.com.ar",
+            "ClaveInicialSegura2027!",
+            clinic=self.inactive_clinic,
+            full_name="Suspendida",
+            role="admin",
+        )
+
+    def test_request_and_confirm_single_use_and_neutral_responses(self):
+        # Unknown email and suspended clinic return neutral 200 without sending mail.
+        for addr in ("nadie@clinicasur.com.ar", self.suspended_user.email):
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.post("/api/auth/password-reset/", {"email": addr})
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.data, {"sent": True})
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Active user receives email with /recuperar#uid.token.
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post("/api/auth/password-reset/", {"email": self.user.email})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r"https://panel\.vetline\.app/recuperar#([^\s]+)", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        code = match.group(1)
+
+        # Weak password rejected without consuming token.
+        weak = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"code": code, "password": "corta"},
+        )
+        self.assertEqual(weak.status_code, 400)
+
+        # Strong password resets and invalidates the token.
+        new_password = "NuevaClaveMuySegura2027!"
+        ok = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"code": code, "password": new_password},
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data, {"reset": True})
+
+        # Token cannot be reused.
+        reused = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"code": code, "password": "OtraClaveMuySegura2027!"},
+        )
+        self.assertEqual(reused.status_code, 400)
+
+        # Login works only with new password.
+        old_login = self.client.post(
+            "/api/auth/login/",
+            {"email": self.user.email, "password": "ClaveInicialSegura2027!"},
+        )
+        self.assertEqual(old_login.status_code, 401)
+        new_login = self.client.post(
+            "/api/auth/login/",
+            {"email": self.user.email, "password": new_password},
+        )
+        self.assertEqual(new_login.status_code, 200)
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                clinic=self.clinic, action="accounts.password_reset.confirm", entity_id=self.user.pk
+            ).exists()
+        )
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_PROVIDER="resend",
+    FRONTEND_PUBLIC_URL="https://vetline.app",
+)
+class AppointmentReminderAndPublicConfirmTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.clinic = Clinic.objects.create(name="Veterinaria Belgrano", active=True)
+        self.branch = Branch.objects.create(
+            clinic=self.clinic, name="Central", address="Cabildo 2100", phone="1144445555"
+        )
+        self.reception = User.objects.create_user(
+            "recep@belgrano.com.ar", clinic=self.clinic, full_name="Recepción", role="receptionist"
+        )
+        self.vet_user = User.objects.create_user(
+            "vet@belgrano.com.ar", clinic=self.clinic, full_name="Dr. Martín Díaz", role="veterinarian"
+        )
+        self.vet = Veterinarian.objects.create(
+            clinic=self.clinic, user=self.vet_user, license="MN-501", jurisdiction="CABA"
+        )
+        self.room = Room.objects.create(
+            clinic=self.clinic, branch=self.branch, name="Consultorio 1", kind="consultation"
+        )
+        self.surg_room = Room.objects.create(
+            clinic=self.clinic, branch=self.branch, name="Quirófano 1", kind="surgery"
+        )
+        target_day = (now() + timedelta(days=3)).date()
+        self.target_day = target_day
+        for offset in (0, 1):
+            d = target_day + timedelta(days=offset)
+            Shift.objects.create(
+                clinic=self.clinic,
+                veterinarian=self.vet,
+                room=self.surg_room,
+                weekday=d.isoweekday(),
+                start_local="08:00",
+                end_local="10:00",
+                slot_minutes=30,
+                valid_from=d - timedelta(days=7),
+            )
+            Shift.objects.create(
+                clinic=self.clinic,
+                veterinarian=self.vet,
+                room=self.room,
+                weekday=d.isoweekday(),
+                start_local="10:00",
+                end_local="20:00",
+                slot_minutes=30,
+                valid_from=d - timedelta(days=7),
+            )
+        self.species = Species.objects.create(clinic=self.clinic, name="Perro")
+        self.owner = Owner.objects.create(
+            clinic=self.clinic,
+            full_name="Carla Méndez",
+            phone="1155559999",
+            email="carla.mendez@gmail.com",
+        )
+        self.demo_owner = Owner.objects.create(
+            clinic=self.clinic,
+            full_name="Demo Tutor",
+            phone="1155550000",
+            email="demo@example.com",
+        )
+        self.pet = Pet.objects.create(
+            clinic=self.clinic, record_number="HC-10", owner=self.owner, name="Toby", species=self.species
+        )
+        self.demo_pet = Pet.objects.create(
+            clinic=self.clinic, record_number="HC-11", owner=self.demo_owner, name="Luna", species=self.species
+        )
+        self.client.force_authenticate(self.reception)
+
+    def test_schedule_reschedule_dispatch_retry_and_demo_skip(self):
+        # Demo owner email never schedules a reminder.
+        demo_res = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(self.demo_pet.pk),
+                "veterinarian_id": str(self.vet.pk),
+                "day": self.target_day.isoformat(),
+                "start_local": "10:00",
+                "end_local": "10:30",
+                "reason": "Control",
+            },
+            format="json",
+        )
+        self.assertEqual(demo_res.status_code, 201, demo_res.data)
+        self.assertEqual(Reminder.objects.count(), 0)
+
+        # Real owner schedules a pending email reminder.
+        res = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(self.pet.pk),
+                "veterinarian_id": str(self.vet.pk),
+                "day": self.target_day.isoformat(),
+                "start_local": "11:00",
+                "end_local": "11:30",
+                "reason": "Vacunación anual",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        appt_id = res.data["id"]
+        self.assertEqual(Reminder.objects.filter(status="pending").count(), 1)
+        old_token = make_confirmation_token(Appointment.objects.get(pk=appt_id))
+
+        # Rescheduling cancels old reminder and creates a fresh one for the new start time.
+        resched = self.client.patch(
+            f"/api/appointments/{appt_id}/",
+            {"start_local": "14:00", "end_local": "14:30"},
+            format="json",
+        )
+        self.assertEqual(resched.status_code, 200, resched.data)
+        self.assertEqual(Reminder.objects.filter(status="cancelled").count(), 1)
+        active = Reminder.objects.get(status="pending")
+
+        # Old token is invalidated by rescheduling.
+        anon = APIClient()
+        self.assertEqual(anon.get(f"/api/public/appointments/{old_token}/").status_code, 404)
+
+        # Simulate transient failures -> retry with backoff, then mark failed at 3rd attempt.
+        active.scheduled_at = now() - timedelta(minutes=1)
+        active.save(update_fields=["scheduled_at"])
+        with patch("appointments.tasks.send_transactional_email", side_effect=RuntimeError("timeout")):
+            r1 = dispatch_due_reminders()
+            self.assertEqual(r1["retry"], 1)
+            active.refresh_from_db()
+            self.assertEqual(active.status, "pending")
+            self.assertEqual(active.attempts, 1)
+
+            # Reset scheduled_at to test successful send on next attempt.
+            active.scheduled_at = now() - timedelta(minutes=1)
+            active.save(update_fields=["scheduled_at"])
+
+        sent_stats = dispatch_due_reminders()
+        self.assertEqual(sent_stats["sent"], 1)
+        active.refresh_from_db()
+        self.assertEqual(active.status, "sent")
+        self.assertIsNotNone(active.sent_at)
+        self.assertEqual(active.attempts, 2)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Toby", mail.outbox[0].subject)
+        self.assertIn("Veterinaria Belgrano", mail.outbox[0].from_email)
+        self.assertIn("https://vetline.app/confirmar/", mail.outbox[0].body)
+
+        # Idempotent re-run sends nothing.
+        self.assertEqual(dispatch_due_reminders()["sent"], 0)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_public_confirm_and_cancel_endpoint_and_surgery_cascade(self):
+        stype = SurgeryType.objects.create(clinic=self.clinic, code="EST", name="Esterilización")
+        created = self.client.post(
+            "/api/surgeries/",
+            {
+                "pet_id": str(self.pet.pk),
+                "surgery_type_id": str(stype.pk),
+                "veterinarian_id": str(self.vet.pk),
+                "room_id": str(self.surg_room.pk),
+                "day": self.target_day.isoformat(),
+                "start_local": "09:00",
+                "end_local": "10:00",
+                "instructions": "Ayuno de 12 horas.",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        surgery = Surgery.objects.get(pk=created.data["id"])
+        self.assertEqual(Reminder.objects.filter(appointment=surgery.appointment, status="pending").count(), 1)
+        token = make_confirmation_token(surgery.appointment)
+
+        # Public GET exposes safe details only (never owner phone or internal notes).
+        anon = APIClient()
+        detail = anon.get(f"/api/public/appointments/{token}/")
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data["pet_name"], "Toby")
+        self.assertTrue(detail.data["can_confirm"])
+        self.assertNotIn("owner_phone", detail.data)
+        self.assertNotIn("internal_notes", detail.data)
+
+        # Confirm twice (idempotent).
+        c1 = anon.post(f"/api/public/appointments/{token}/", {"action": "confirm"})
+        self.assertEqual(c1.status_code, 200)
+        self.assertEqual(c1.data["status"], "confirmed")
+        c2 = anon.post(f"/api/public/appointments/{token}/", {"action": "confirm"})
+        self.assertEqual(c2.status_code, 200)
+
+        # Cancel cascades to planned surgery and pending reminders.
+        cancelled = anon.post(f"/api/public/appointments/{token}/", {"action": "cancel"})
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertEqual(cancelled.data["status"], "cancelled")
+        surgery.refresh_from_db()
+        self.assertEqual(surgery.status, "cancelled")
+        self.assertEqual(
+            Reminder.objects.filter(appointment=surgery.appointment, status="cancelled").count(), 1
+        )
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                clinic=self.clinic, actor__isnull=True, action="appointments.public_cancel"
+            ).exists()
+        )

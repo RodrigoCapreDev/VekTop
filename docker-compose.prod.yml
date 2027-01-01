@@ -29,6 +29,15 @@ x-app: &app
     POSTGRES_PORT: "5432"
     POSTGRES_SSLMODE: disable
     REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    EMAIL_PROVIDER: ${EMAIL_PROVIDER:-dummy}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-VetLine <avisos@mail.vetline.app>}
+    EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-soporte@vetline.app}
+    RESEND_API_KEY: ${RESEND_API_KEY:-}
+    AWS_SES_REGION: ${AWS_SES_REGION:-sa-east-1}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL:-https://vetline.app}
+    FRONTEND_PANEL_URL: ${FRONTEND_PANEL_URL:-https://panel.vetline.app}
     STATIC_ROOT: /srv/static
     WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
   depends_on:
