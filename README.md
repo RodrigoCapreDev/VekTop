@@ -90,7 +90,11 @@ README.md
 
 El [diseño funcional ampliado](docs/modelo-de-datos/README.md) reúne el circuito de pacientes, agenda, historia clínica, quirófano, comandas, caja y proveedores. Incluye el [DER por módulos](docs/modelo-de-datos/DER.md) y el [modelo DBML editable](docs/modelo-de-datos/vetline.dbml). Es una propuesta en revisión.
 
-## Vercel Services
+## Cloudflare Pages y Hetzner
+
+[Guía de despliegue](docs/deploy/vetline.md). Pages compila `frontend` con `npm run build` y publica `dist`. Django, Celery y PostgreSQL siguen en el VPS.
+
+## Vercel Services (respaldo durante la transición)
 
 Importá el repositorio como un solo proyecto con raíz en el directorio que contiene vercel.json. Django recibe /api y /api/* con el prefijo intacto. Vite sirve el resto. Desde React usá rutas relativas al dominio como /api/turnos/. Mientras no haya endpoints, Django devuelve 404.
 

@@ -19,9 +19,32 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://api.vetline.app/api/clinic/
 
 Esperá un 401 sin sesión. Comprobá también que siga respondiendo el dominio anterior.
 
-## Web
+## Web en Cloudflare Pages
 
-En el proyecto de Vercel agregá `vetline.app` y configurá los registros DNS indicados para ese proyecto. Establecé `VITE_API_URL=https://api.vetline.app` en producción y volvé a desplegar el frontend. Verificá el acceso a la clínica, el panel de plataforma y la URL de las solicitudes en la pestaña Red. Conservá el dominio anterior hasta validar las invitaciones ya enviadas.
+1. En **Workers & Pages** elegí crear una aplicación de tipo **Pages** e importar un repositorio Git. Autorizá la integración con GitHub para `RodrigoCapreDev/VetLine`.
+2. Configurá la compilación según la tabla. Si el nombre sugerido está ocupado, elegí otro. Solo cambia el subdominio de prueba.
+3. Desplegá y probá la dirección asignada en `*.pages.dev`. Recargá directamente `/login` y `/plataforma`. Para probar autenticación desde esa dirección agregá solo ese origen exacto a CORS y CSRF en Django y recreá el backend.
+4. Cuando funcione la API por HTTPS, agregá `vetline.app` en **Custom domains** del proyecto Pages. Anotá cualquier registro previo antes de confirmar el cambio DNS propuesto. Conservá el registro de `api` hacia Hetzner.
+5. Verificá la portada, el acceso, una recarga de la agenda y el panel de plataforma. En Red, los pedidos a `/api/` deben salir hacia `https://api.vetline.app`. Mantené Vercel disponible durante la transición.
+
+| Campo | Valor |
+|---|---|
+| Proyecto sugerido | `vetline` |
+| Rama de producción | `main` |
+| Directorio raíz | `frontend` |
+| Comando de compilación | `npm run build` |
+| Directorio de salida | `dist` |
+| Variable pública de producción | `VITE_API_URL=https://api.vetline.app` |
+
+Pages define `CF_PAGES=1`. Vite usa la API de Hetzner por defecto en ese entorno. Para previews con un backend de pruebas, configurá su origen HTTPS en `VITE_API_URL` de Preview. No cargues secretos de Django o PostgreSQL en Pages. El enrutamiento SPA usa el fallback nativo a `index.html`. Evitá agregar un `404.html` en la raíz de `dist`.
+
+### Comprobar HTTPS y CORS sin credenciales
+
+~~~bash
+curl -sS -D - -o /dev/null -H 'Origin: https://vetline.app' https://api.vetline.app/api/clinic/
+~~~
+
+Esperá HTTP 401 con `Access-Control-Allow-Origin: https://vetline.app`. Si falla TLS, revisá el DNS de la API, el bloque de Caddy y `dc logs --tail 80 caddy`.
 
 El navegador separa el almacenamiento por origen. Al cambiar de dominio hay que iniciar sesión y ajustar las preferencias locales. En el mismo dominio, la app migra las claves al abrirse.
 

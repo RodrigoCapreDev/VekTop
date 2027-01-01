@@ -92,7 +92,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "${API_ORIGIN%/}/api/clinic/"
 
 Esperá una respuesta de Celery y un `401` de la API sin sesión. Si algo falla, revisá los registros con `dc logs --tail 80 backend celery celery-beat caddy`.
 
-El frontend se publica por separado. Verificá que Vercel haya desplegado el mismo commit y que el frontend use el dominio HTTPS de tu VPS como `VITE_API_URL` si debe consultar este VPS. Con la configuración raíz de Vercel, las solicitudes relativas a `/api` se dirigen al backend de Vercel.
+Verificá el commit en [Cloudflare Pages](vetline.md) y que el frontend consulte la API de Hetzner.
 
 ## 3. Opcional · Completar una clínica ficticia
 

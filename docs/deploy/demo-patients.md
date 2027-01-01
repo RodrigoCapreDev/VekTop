@@ -13,7 +13,7 @@ dc up -d --no-deps --wait backend
 dc exec backend python manage.py migrate --check
 ~~~
 
-Si hay migraciones pendientes, resolvé el despliegue del esquema antes de seguir. Usá una copia de respaldo reciente. No ejecutes estos comandos de carga durante el build de Vercel ni en el arranque.
+Si hay migraciones pendientes, resolvé el despliegue del esquema antes de seguir. Usá una copia de respaldo reciente. No ejecutes estos comandos de carga durante el build del frontend ni en el arranque.
 
 ## Previsualizar y confirmar
 
@@ -35,8 +35,8 @@ La primera ejecución agrega cuatro clientes y seis mascotas, dos de los cliente
 
 Una segunda vista previa debe mostrar cero altas. Las ediciones y los registros archivados se conservan. Si una ficha está ocupada por otro paciente, se cancela la transacción completa. Para retirarlos de los listados, archivá primero las mascotas y luego los clientes.
 
-## Verificar desde Vercel
+## Verificar desde Cloudflare Pages
 
-- En el entorno del frontend que publica la URL elegida, configurá VITE_API_URL=https://api.vetline.app sin barra final ni /api y volvé a desplegar el frontend. Si queda vacío, el navegador usa /api del dominio de Vercel, que el vercel.json raíz envía al servicio Django de Vercel.
+- En el entorno del frontend que publica la URL elegida, configurá VITE_API_URL=https://api.vetline.app sin barra final ni /api y volvé a desplegar el frontend.
 - En .env.prod del VPS incluí el origen HTTPS exacto del frontend en CORS_ALLOWED_ORIGINS y CSRF_TRUSTED_ORIGINS, conservando los otros orígenes válidos separados por coma. Por ejemplo, https://vetline.app si sigue siendo la URL publicada. DJANGO_ALLOWED_HOSTS debe incluir api.vetline.app. Si cambiaste .env.prod, recreá el backend con la configuración actualizada.
 - Iniciá sesión en la clínica elegida y buscá DEMO- en Pacientes. En Red del navegador verificá que GET https://api.vetline.app/api/patients/ responda 200 y que aparezcan las fichas. No pongas secretos ni credenciales de PostgreSQL en variables VITE_.

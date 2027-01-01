@@ -8,7 +8,7 @@ La rama de infraestructura incluye el backend y sus dependencias de Git. El desp
 
 1. Apuntá el registro A de api.vetline.app a la IPv4 del VPS. Si hay AAAA, verificá que la IPv6 llegue a la misma máquina. Permití TCP 80 y 443, UDP 443 para HTTP/3 y SSH solo desde redes de administración. No publiques 8000, 5432 ni 6379.
 2. Instalá Docker y el plugin Compose. Verificá que ningún otro proxy ocupe esos puertos. Caddy conserva certificados en caddy_data y gestiona la renovación.
-3. Confirmá que el dominio del frontend sea el indicado en CORS_ALLOWED_ORIGINS y CSRF_TRUSTED_ORIGINS. Si usás el dominio de Vercel, reemplazá el origen propuesto o agregalo separado por coma. Usá HTTPS sin barra final. DJANGO_ALLOWED_HOSTS solo lleva nombres de host.
+3. Confirmá que el dominio del frontend sea el indicado en CORS_ALLOWED_ORIGINS y CSRF_TRUSTED_ORIGINS. Si usás el dominio de prueba de Pages, reemplazá el origen propuesto o agregalo separado por coma. Usá HTTPS sin barra final. DJANGO_ALLOWED_HOSTS solo lleva nombres de host.
 4. Usá una copia limpia del commit revisado. En el VPS creá una sola vez el archivo privado.
 
 ~~~sh
@@ -36,7 +36,7 @@ curl -I https://api.vetline.app/static/rest_framework/css/bootstrap.min.css
 curl -i https://api.vetline.app/api/
 ~~~
 
-El archivo estático debe responder 200. La ra?z de la API responde 404. La configuraci?n privada en /api/clinic/ requiere un token y una base migrada. La verificación del backend controla el socket TCP. Validá además el certificado y la conectividad real a PostgreSQL y Redis antes de poner datos en uso. La demo de Vercel continúa usando su propia ruta /api. Cuando se integre React, apuntar explícitamente a https://api.vetline.app o cambiar el proxy del frontend.
+El archivo estático debe responder 200. La ra?z de la API responde 404. La configuraci?n privada en /api/clinic/ requiere un token y una base migrada. La verificación del backend controla el socket TCP. Validá además el certificado y la conectividad real a PostgreSQL y Redis antes de poner datos en uso. Seguí la [guía de Cloudflare Pages](vetline.md).
 
 ## Operación
 
