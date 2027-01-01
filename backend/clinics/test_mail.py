@@ -50,7 +50,11 @@ class MailUtilityTests(APITestCase):
         with self.assertRaisesMessage(CommandError, "EMAIL_PROVIDER=dummy"):
             call_command("test_email", "rodri@clinicanorte.com.ar")
 
-    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_PROVIDER="resend")
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        EMAIL_PROVIDER="resend",
+        EMAIL_REPLY_TO="",
+    )
     def test_command_blocks_demo_domains_and_sends_to_real_address(self):
         with self.assertRaisesMessage(CommandError, "dominio reservado"):
             call_command("test_email", "lucia@example.com")
@@ -60,6 +64,7 @@ class MailUtilityTests(APITestCase):
         self.assertEqual(len(mail.outbox), 1)
         sent = mail.outbox[0]
         self.assertEqual(sent.to, ["rodri@clinicanorte.com.ar"])
+        self.assertEqual(sent.reply_to, [])
         self.assertIn("Prueba de correo", sent.subject)
         self.assertTrue(any(alt[1] == "text/html" for alt in sent.alternatives))
 
@@ -443,3 +448,88 @@ class AppointmentReminderAndPublicConfirmTests(APITestCase):
                 clinic=self.clinic, actor__isnull=True, action="appointments.public_cancel"
             ).exists()
         )
+
+    def test_clinic_settings_toggle_disables_and_cancels_email_reminders(self):
+        admin = User.objects.create_user(
+            "admin@belgrano.com.ar", clinic=self.clinic, full_name="Admin", role="admin"
+        )
+        # Create a future appointment while notifications are enabled -> schedules reminder.
+        created = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(self.pet.pk),
+                "veterinarian_id": str(self.vet.pk),
+                "day": self.target_day.isoformat(),
+                "start_local": "15:00",
+                "end_local": "15:30",
+                "reason": "Control",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(Reminder.objects.filter(status="pending").count(), 1)
+
+        # Admin disables email notifications in Configuración -> cancels pending reminders.
+        self.client.force_authenticate(admin)
+        settings_before = self.client.get("/api/clinic/").data
+        self.assertTrue(settings_before["email_notifications_enabled"])
+        self.assertTrue(settings_before["email_service_configured"])
+
+        disabled = self.client.put(
+            "/api/clinic/",
+            {
+                "name": self.clinic.name,
+                "address": self.branch.address,
+                "phone": self.branch.phone,
+                "email_notifications_enabled": False,
+            },
+            format="json",
+        )
+        self.assertEqual(disabled.status_code, 200, disabled.data)
+        self.assertFalse(disabled.data["email_notifications_enabled"])
+        self.assertEqual(Reminder.objects.filter(status="pending").count(), 0)
+        self.assertEqual(Reminder.objects.filter(status="cancelled").count(), 1)
+
+        # New appointments while disabled do not schedule email reminders.
+        second = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(self.pet.pk),
+                "veterinarian_id": str(self.vet.pk),
+                "day": self.target_day.isoformat(),
+                "start_local": "16:00",
+                "end_local": "16:30",
+                "reason": "Vacuna",
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertEqual(Reminder.objects.filter(status="pending").count(), 0)
+
+        # Re-enabling allows future appointments to schedule reminders again.
+        enabled = self.client.put(
+            "/api/clinic/",
+            {
+                "name": self.clinic.name,
+                "address": self.branch.address,
+                "phone": self.branch.phone,
+                "email_notifications_enabled": True,
+            },
+            format="json",
+        )
+        self.assertEqual(enabled.status_code, 200)
+        self.assertTrue(enabled.data["email_notifications_enabled"])
+        third = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(self.pet.pk),
+                "veterinarian_id": str(self.vet.pk),
+                "day": self.target_day.isoformat(),
+                "start_local": "17:00",
+                "end_local": "17:30",
+                "reason": "Desparasitación",
+            },
+            format="json",
+        )
+        self.assertEqual(third.status_code, 201, third.data)
+        self.assertEqual(Reminder.objects.filter(status="pending").count(), 1)

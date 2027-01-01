@@ -36,6 +36,7 @@ def _process_one_reminder(reminder_id):
         owner_email = (appt.owner.email or "").strip()
         still_valid = (
             reminder.clinic.active
+            and reminder.clinic.email_notifications_enabled
             and appt.status in ("pending", "confirmed")
             and appt.starts_at > current
             and appt.starts_at == reminder.target_start

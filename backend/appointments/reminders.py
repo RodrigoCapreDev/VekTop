@@ -74,6 +74,7 @@ def sync_appointment_email_reminder(appointment):
     owner_email = (getattr(appointment.owner, "email", "") or "").strip()
     eligible = (
         appointment.clinic.active
+        and appointment.clinic.email_notifications_enabled
         and appointment.status in ("pending", "confirmed")
         and appointment.starts_at > current + MIN_ADVANCE_FOR_REMINDER
         and bool(owner_email)

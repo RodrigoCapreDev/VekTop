@@ -1,10 +1,13 @@
 from django.db import transaction
+from django.utils.timezone import now
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import AuditEvent, User, Veterinarian
+from appointments.models import Reminder
+from .mail import email_delivery_enabled
 from .models import Branch, Clinic
 
 
@@ -12,6 +15,7 @@ class SettingsInput(serializers.Serializer):
     name = serializers.CharField(max_length=160)
     address = serializers.CharField(max_length=255)
     phone = serializers.CharField(max_length=40)
+    email_notifications_enabled = serializers.BooleanField(required=False)
 
 
 def active_branch(user):
@@ -42,6 +46,8 @@ class ClinicSettingsView(APIView):
                 "name": branch.clinic.name,
                 "address": branch.address,
                 "phone": branch.phone,
+                "email_notifications_enabled": branch.clinic.email_notifications_enabled,
+                "email_service_configured": email_delivery_enabled(),
                 "user": request.user.full_name,
                 "user_id": str(request.user.pk),
                 "email": request.user.email,
@@ -63,7 +69,17 @@ class ClinicSettingsView(APIView):
         clinic = Clinic.objects.select_for_update().get(pk=user.clinic_id)
         branch = active_branch(user)
         clinic.name = values["name"]
-        clinic.save(update_fields=["name", "updated_at"])
+        clinic_fields = ["name", "updated_at"]
+        if "email_notifications_enabled" in values:
+            enabled = values["email_notifications_enabled"]
+            if clinic.email_notifications_enabled != enabled:
+                clinic.email_notifications_enabled = enabled
+                clinic_fields.append("email_notifications_enabled")
+                if not enabled:
+                    Reminder.objects.filter(
+                        clinic=clinic, channel="email", status="pending"
+                    ).update(status="cancelled", updated_at=now())
+        clinic.save(update_fields=clinic_fields)
         branch.address = values["address"]
         branch.phone = values["phone"]
         branch.save(update_fields=["address", "phone", "updated_at"])

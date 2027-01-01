@@ -16,7 +16,7 @@ x-python: &python
     CELERY_BROKER_URL: redis://redis:6379/0
     EMAIL_PROVIDER: ${EMAIL_PROVIDER:-dummy}
     DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-VetLine <avisos@mail.vetline.app>}
-    EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-soporte@vetline.app}
+    EMAIL_REPLY_TO: ${EMAIL_REPLY_TO:-}
     RESEND_API_KEY: ${RESEND_API_KEY:-}
     AWS_SES_REGION: ${AWS_SES_REGION:-sa-east-1}
     AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}

@@ -81,13 +81,17 @@ Agregá las variables en [.env.prod.example](../../.env.prod.example) y en tu `.
 # Proveedor de correo: dummy (desactivado), console (logs), resend, ses
 EMAIL_PROVIDER=resend
 DEFAULT_FROM_EMAIL=VetLine <avisos@mail.vetline.app>
-EMAIL_REPLY_TO=soporte@vetline.app
+# Opcional: dejar vacío si todavía no tenés casilla soporte@vetline.app
+EMAIL_REPLY_TO=
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxx
 
 # Orígenes públicos para armar enlaces en los correos
 FRONTEND_PUBLIC_URL=https://vetline.app
 FRONTEND_PANEL_URL=https://panel.vetline.app
 ```
+
+> [!TIP]
+> Para crear `soporte@vetline.app` gratis y sin servidor de correo propio, en **Cloudflare → Email → Email Routing** activá el servicio, creá la dirección `soporte@vetline.app` y apuntala a tu Gmail. Mientras tanto, dejá `EMAIL_REPLY_TO=` vacío (el servidor omite el encabezado `Reply-To`).
 
 > [!WARNING]
 > En [docker-compose.prod.yml](../../docker-compose.prod.yml), el bloque `x-app.environment` lista de forma explícita qué variables entran a los contenedores `backend`, `celery` y `celery-beat`. Acordate de reenviar allí todas las variables nuevas (`EMAIL_PROVIDER`, `DEFAULT_FROM_EMAIL`, `RESEND_API_KEY`, `FRONTEND_PUBLIC_URL`, `FRONTEND_PANEL_URL` y las futuras de `AWS_*`).
@@ -128,8 +132,9 @@ else:
 
 - **Despachar siempre después del commit:** usá `transaction.on_commit(lambda: tarea.delay(...))` para no mandar un correo si la transacción de base de datos se revierte.
 - **No guardar secretos ni tokens en logs ni en `AuditEvent`/`PlatformEvent`:** al pasar argumentos a Celery para una invitación, asegurate de que el enlace venza y sea de un solo uso (como ya hace [platform_api.py](../../backend/clinics/platform_api.py)) y no imprimas el token en logs.
+- **Control por clínica:** cada administrador puede activar o desactivar los recordatorios automáticos de turnos en **Configuración → Clínica → Notificaciones por correo** (`email_notifications_enabled`). Al desactivarlo se cancelan los recordatorios pendientes de esa clínica.
 - **Formato de remitente y respuestas:**
-  - Correos de plataforma (invitación de clínica, recupero de clave): `From: VetLine <avisos@mail.vetline.app>` y `Reply-To: soporte@vetline.app`.
+  - Correos de plataforma (invitación de clínica, recupero de clave): `From: VetLine <avisos@mail.vetline.app>` y `Reply-To` opcional (solo si configurás `EMAIL_REPLY_TO`).
   - Recordatorios a tutores: `From: Clínica San Roque · VetLine <avisos@mail.vetline.app>` y `Reply-To` opcional al correo de la clínica (para que si el cliente responde «¿puedo pasar a las 17?», le llegue a la clínica y no a una casilla sin atender).
 - **Texto plano + HTML simple:** mandá siempre `EmailMultiAlternatives` (texto plano limpio + HTML sobrio sin imágenes externas pesadas). Mejora la llegada a bandeja principal en Gmail y Outlook.
 - **Guardar `provider_ref`:** con `django-anymail`, tras `msg.send()`, el ID queda en `msg.anymail_status.message_id`, listo para guardarse en `Reminder.provider_ref`.

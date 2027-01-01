@@ -2,15 +2,24 @@ import React, { useEffect, useState } from "react"
 import { useOutletContext, useSearchParams } from "react-router-dom"
 import { settingsView } from "../components/layout/SectionNav"
 import UserDirectory from "../components/UserDirectory"
-import { Building2, Check, Stethoscope } from "lucide-react"
+import { Building2, Check, Mail, Stethoscope } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
 
 export function ClinicForm({ clinic, save, readOnly = false }) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState("")
+  const [notificationsEnabled, setNotificationsEnabled] = useState(
+    () => clinic.email_notifications_enabled !== false
+  )
+
+  useEffect(() => {
+    setNotificationsEnabled(clinic.email_notifications_enabled !== false)
+  }, [clinic.email_notifications_enabled])
+
   async function submit(e) {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget))
+    data.email_notifications_enabled = notificationsEnabled
     setBusy(true)
     try {
       await save(data)
@@ -27,6 +36,28 @@ export function ClinicForm({ clinic, save, readOnly = false }) {
     <label className="lg:col-span-2">Nombre<input className="field" name="name" required maxLength={160} readOnly={readOnly} defaultValue={clinic.name}/></label>
     <label>Dirección<input className="field" name="address" required maxLength={255} readOnly={readOnly} defaultValue={clinic.address}/></label>
     <label>Teléfono<input className="field" name="phone" type="tel" required maxLength={40} readOnly={readOnly} defaultValue={clinic.phone}/></label>
+    </div>
+    <div className="grid gap-3 border-t pt-5">
+      <h2 className="flex items-center gap-2 font-semibold"><Mail className="text-teal-700" size={18}/>Notificaciones por correo</h2>
+      <label className={`flex items-start gap-3 ${readOnly ? "text-slate-600" : "cursor-pointer"}`}>
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 shrink-0 rounded accent-teal-700"
+          checked={notificationsEnabled}
+          disabled={readOnly}
+          onChange={e => { setNotificationsEnabled(e.target.checked); setResult("") }}
+        />
+        <span className="min-w-0">
+          <span className="block font-medium text-slate-900">Enviar recordatorios automáticos de turnos por correo</span>
+          <span className="mt-0.5 block text-xs text-slate-600">
+            {!notificationsEnabled
+              ? "Desactivado: no se programan ni envían recordatorios automáticos por correo a los clientes."
+              : clinic.email_service_configured === false
+                ? "Activado para la clínica, pero el servidor tiene el envío desactivado (EMAIL_PROVIDER=dummy)."
+                : "Los turnos con correo de cliente válido reciben un recordatorio automático antes del horario."}
+          </span>
+        </span>
+      </label>
     </div>
     {readOnly ? <p className="text-slate-600">Solo administración puede editar estos datos.</p> :
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">

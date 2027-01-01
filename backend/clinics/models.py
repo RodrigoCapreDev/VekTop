@@ -17,6 +17,7 @@ class Clinic(Record):
     name = models.CharField(max_length=160)
     timezone = models.CharField(max_length=64, default="America/Argentina/Buenos_Aires")
     active = models.BooleanField(default=True)
+    email_notifications_enabled = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name
