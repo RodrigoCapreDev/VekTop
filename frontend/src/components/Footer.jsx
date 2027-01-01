@@ -7,7 +7,7 @@ export default function Footer({ open }) {
       <div className="max-w-7xl mx-auto px-4 sm:px-gutter-xl py-gutter-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-lg">
         <div className="flex flex-wrap items-center gap-gutter-md">
           <BrandLogo variant="horizontal" lazy className="h-8 w-auto" />
-          <span className="text-body-sm text-on-surface-variant">Vet Knowledge Top · Argentina</span>
+          <span className="text-body-sm text-on-surface-variant">Toda tu veterinaria conectada.</span>
         </div>
         <nav aria-label="Enlaces legales y de producto" className="flex flex-wrap items-center gap-gutter-lg text-label-md text-on-surface-variant">
           <a href="#funcionalidades" className="text-label-md text-on-surface-variant hover:text-on-surface">

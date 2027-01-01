@@ -98,16 +98,16 @@ class BillingApiTests(APITestCase):
         self.assertEqual(send().status_code, 403)
 
     def setUp(self):
-        self.clinic = Clinic.objects.create(name="Vektop Central")
+        self.clinic = Clinic.objects.create(name="VetLine Central")
         self.branch = Branch.objects.create(clinic=self.clinic, name="Sede Norte")
         self.admin = User.objects.create_user(
-            "admin@vektop.test", clinic=self.clinic, role="admin", full_name="Admin"
+            "admin@vetline.test", clinic=self.clinic, role="admin", full_name="Admin"
         )
         self.reception = User.objects.create_user(
-            "recep@vektop.test", clinic=self.clinic, role="receptionist", full_name="Recepción"
+            "recep@vetline.test", clinic=self.clinic, role="receptionist", full_name="Recepción"
         )
         self.vet_user = User.objects.create_user(
-            "vet@vektop.test", clinic=self.clinic, role="veterinarian", full_name="Dra. Ruiz"
+            "vet@vetline.test", clinic=self.clinic, role="veterinarian", full_name="Dra. Ruiz"
         )
         self.vet = Veterinarian.objects.create(
             clinic=self.clinic, user=self.vet_user, license="MN-101", specialty="Cirugía"
@@ -416,7 +416,7 @@ class BillingApiTests(APITestCase):
         # Tenant isolation
         other_clinic = Clinic.objects.create(name="Otra Clínica")
         other_admin = User.objects.create_user(
-            "other@vektop.test", clinic=other_clinic, role="admin", full_name="Other"
+            "other@vetline.test", clinic=other_clinic, role="admin", full_name="Other"
         )
         self.client.force_authenticate(other_admin)
         self.assertEqual(self.client.get("/api/orders/").data, [])

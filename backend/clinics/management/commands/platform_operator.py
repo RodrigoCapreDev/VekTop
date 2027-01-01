@@ -34,7 +34,7 @@ class Command(BaseCommand):
         secret = ""
         if settings.PLATFORM_REQUIRE_TOTP:
             secret = pyotp.random_base32()
-            self.stdout.write(f"Agregá Vektop ({email}) en tu autenticador con esta clave TOTP: {secret}")
+            self.stdout.write(f"Agregá VetLine ({email}) en tu autenticador con esta clave TOTP: {secret}")
             if not pyotp.TOTP(secret).verify(getpass("Código de seis dígitos: ").strip()):
                 raise CommandError("Código incorrecto.")
         Operator.objects.update_or_create(email=email, defaults={

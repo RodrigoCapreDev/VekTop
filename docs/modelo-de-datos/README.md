@@ -1,10 +1,10 @@
-# Vektop · Diseño funcional y modelo de datos
+# VetLine · Diseño funcional y modelo de datos
 
 **Versión 0.1 · Propuesta para validar con recepción, dirección veterinaria y administración.** Amplía el alcance del DER inicial. El frontend sigue usando datos de demostración. Este documento no implica que las funciones estén implementadas.
 
-- [Ver el DER en PDF](Vektop-DER.pdf)
+- [Ver el DER en PDF](VetLine-DER.pdf)
 - [Diagramas por módulo y diccionario de datos](DER.md)
-- [DER integral editable en DBML](vektop.dbml) para abrir en un visor compatible. Las restricciones temporales, de estado y de sumas se detallan aquí y deberán implementarse con migraciones y servicios transaccionales.
+- [DER integral editable en DBML](vetline.dbml) para abrir en un visor compatible. Las restricciones temporales, de estado y de sumas se detallan aquí y deberán implementarse con migraciones y servicios transaccionales.
 
 ## Lectura del circuito principal
 

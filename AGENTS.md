@@ -1,6 +1,6 @@
-# Vektop · Contexto de producto y desarrollo
+# VetLine · Contexto de producto y desarrollo
 
-Vektop es una aplicación para clínicas veterinarias argentinas. Recepción, veterinarios y caja la usan durante la atención. Priorizá que puedan identificar al paciente, entender el estado de la atención y avanzar con pocos clics.
+VetLine es una aplicación para clínicas veterinarias argentinas. Recepción, veterinarios y caja la usan durante la atención. Priorizá que puedan identificar al paciente, entender el estado de la atención y avanzar con pocos clics.
 
 Estas preferencias orientan las decisiones que el usuario deja abiertas. Si pide algo distinto, seguí el pedido actual.
 

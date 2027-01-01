@@ -1,4 +1,4 @@
-# Vektop — recursos para frontend
+# VetLine — recursos para frontend
 
 Paquete de marca preparado a partir de los dos logos proporcionados. Las formas del isotipo y el nombre se vectorizaron tomando como referencia la imagen para fondos claros; la leyenda se reconstruyó en curvas tipográficas para mejorar su nitidez. Los colores y degradados se ajustaron visualmente a cada referencia. No es el archivo maestro original de diseño; hay pequeñas diferencias en curvas y colores.
 
@@ -10,13 +10,13 @@ Paquete de marca preparado a partir de los dos logos proporcionados. Las formas 
 | logo-horizontal-light.svg / logo-horizontal-dark.svg | Encabezados, navbar, sidebar expandido |
 | isotipo-light.svg / isotipo-dark.svg | Sidebar colapsado, botones y avatar de marca |
 | Versiones PNG | Alternativa raster con fondo transparente |
-| logo-light.webp / logo-dark.webp | Alternativa WebP sin pérdida, con transparencia |
+| logo-light.webp / logo-dark.webp | Alternativa WebP, con transparencia |
 | favicon.svg, favicon.ico, favicon-32.png | Iconos de navegador |
 | apple-touch-icon.png | Acceso directo Apple (180 × 180) |
 | icon-192.png / icon-512.png | Iconos PWA (fondo sólido) |
 | vista-previa.png | Comparación sobre fondos claros y oscuros |
 
-Los SVG son vectores reales, sin imágenes raster incrustadas ni fuentes externas. El sufijo **light** identifica la variante para fondos claros; **dark**, la variante para fondos oscuros. Los logos e isotipos tienen fondo transparente.
+Los SVG son vectores reales, con tipografía local y sin descargas externas. El sufijo **light** identifica la variante para fondos claros; **dark**, la variante para fondos oscuros. Los logos e isotipos tienen fondo transparente.
 
 ## Integración recomendada
 
@@ -29,7 +29,7 @@ Los SVG son vectores reales, sin imágenes raster incrustadas ni fuentes externa
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="/brand/logo-horizontal-dark.svg">
-  <img src="/brand/logo-horizontal-light.svg" alt="Vektop — Gestión Veterinaria" width="220" height="74">
+  <img src="/brand/logo-horizontal-light.svg" alt="VetLine — Toda tu veterinaria conectada." width="220" height="74">
 </picture>
 ```
 
@@ -40,7 +40,7 @@ Para un selector de tema propio, actualizar el atributo `src` al cambiar de tema
   src={theme === "dark"
     ? "/brand/logo-horizontal-dark.svg"
     : "/brand/logo-horizontal-light.svg"}
-  alt="Vektop — Gestión Veterinaria"
+  alt="VetLine — Toda tu veterinaria conectada."
   style={{ width: 220, height: "auto", display: "block" }}
 />
 ```

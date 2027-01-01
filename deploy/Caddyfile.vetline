@@ -1,0 +1,12 @@
+api.vetline.app {
+	encode zstd gzip
+
+	handle /static/* {
+		root * /srv
+		file_server
+	}
+
+	handle {
+		reverse_proxy backend:8000
+	}
+}

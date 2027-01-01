@@ -1,6 +1,7 @@
 {
-  "name": "Vektop — Gestión Veterinaria",
-  "short_name": "Vektop",
+  "name": "VetLine",
+  "description": "Toda tu veterinaria conectada.",
+  "short_name": "VetLine",
   "lang": "es-AR",
   "start_url": "/",
   "display": "standalone",

@@ -4,7 +4,7 @@ import ClinicImports from "./ClinicImports"
 import { ArrowLeft, Building2, Check, ChevronRight, Copy, LogOut, Plus, Search, ShieldCheck, Users } from "lucide-react"
 
 const root = (import.meta.env.VITE_API_URL || "") + "/api/platform/"
-const key = "vektop.platform"
+const key = "vetline.platform"
 const statuses = ["Activa", "Pendiente", "Suspendida"]
 const colors = {
   Activa: "bg-teal-50 text-teal-800",
@@ -259,7 +259,7 @@ export default function PlatformPage({ activate }) {
   const warning = error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>
   if (!token) return <main className="grid min-h-dvh place-items-center bg-slate-100 p-4 text-sm text-slate-900">
     <PageSurface as="form" className="w-full max-w-md space-y-4" onSubmit={submit}>
-      <div className="flex items-center gap-2 font-semibold text-teal-800"><ShieldCheck/> Vektop</div>
+      <div className="flex items-center gap-2 font-semibold text-teal-800"><ShieldCheck/> VetLine</div>
       <h1 className={heading}>{done ? "Clínica activada" : activate ? "Activá tu cuenta" : "Administración general"}</h1>
       {done ? <a href="/login" className="primary">Ir al ingreso de la clínica</a> : <>
         {!activate && <label className="block">Correo del operador<input className="field" type="email" name="email" autoComplete="username" required/></label>}
@@ -277,7 +277,7 @@ export default function PlatformPage({ activate }) {
   return <div className="min-h-dvh bg-slate-100 text-sm text-slate-900">
     <header className="border-b bg-white">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4 sm:px-8">
-        <ShieldCheck className="text-teal-700"/><strong className="text-lg text-teal-900">Vektop</strong>
+        <ShieldCheck className="text-teal-700"/><strong className="text-lg text-teal-900">VetLine</strong>
         <span className="hidden border-l pl-3 sm:block">Administración general</span>
         <button disabled={busy} className="secondary ml-auto" onClick={() => run(async () => {
           try { await request("logout", {}) } finally { logout() }

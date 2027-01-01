@@ -1,6 +1,8 @@
-# Actualizar VekTop en el VPS
+# Actualizar VetLine en el VPS
 
 Para una instalación de Ubuntu que ya tiene `.env.prod`, PostgreSQL, Redis y Caddy funcionando. Para instalar desde cero seguí [la guía de Ubuntu](ubuntu.md).
+
+Para activar [vetline.app y la API de Hetzner](vetline.md), seguí la guía de cambio de dominio. Actualizar el código por sí solo conserva el dominio actual.
 
 ## Actualización con un comando
 

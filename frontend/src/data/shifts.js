@@ -2,7 +2,7 @@ import { localDay, vets } from "./mockData.js"
 
 export const weekdays = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"]
 export const rooms = ["Consultorio 1", "Consultorio 2", "Ecografía"]
-export const shiftKey = "vektop-weekly-shifts-v1"
+export const shiftKey = "vetline-weekly-shifts-v1"
 export const weekdayOf = day => (new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7
 export const minutes = time => Number(time.slice(0,2)) * 60 + Number(time.slice(3))
 export const clock = value => [Math.floor(value/60), value%60].map(n => String(n).padStart(2,"0")).join(":")

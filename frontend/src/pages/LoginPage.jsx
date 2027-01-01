@@ -40,6 +40,6 @@ export default function LoginPage({ login }) {
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <button className="primary" disabled={busy}>{busy ? "Ingresando…" : "Iniciar sesión"}</button>
     </PageSurface>
-    <footer className="text-center text-xs text-slate-600">Vektop · Vet Knowledge Top</footer>
+    <footer className="text-center text-xs text-slate-600">Toda tu veterinaria conectada.</footer>
   </main>
 }

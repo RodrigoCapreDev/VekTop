@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-const key = "vektop.refresh"
+const key = "vetline.refresh"
 const base = import.meta.env.VITE_API_URL || ""
 
 function apiUrl(path) {

@@ -1,4 +1,6 @@
-# Vektop · Vet Knowledge Top
+# VetLine — Toda tu veterinaria conectada.
+
+[Configuración de vetline.app y la API](docs/deploy/vetline.md)
 
 [Administración general y alta del primer operador](docs/administracion-clinicas.md)
 
@@ -86,7 +88,7 @@ README.md
 
 ## Modelo de datos
 
-El [diseño funcional ampliado](docs/modelo-de-datos/README.md) reúne el circuito de pacientes, agenda, historia clínica, quirófano, comandas, caja y proveedores. Incluye el [DER por módulos](docs/modelo-de-datos/DER.md) y el [modelo DBML editable](docs/modelo-de-datos/vektop.dbml). Es una propuesta en revisión.
+El [diseño funcional ampliado](docs/modelo-de-datos/README.md) reúne el circuito de pacientes, agenda, historia clínica, quirófano, comandas, caja y proveedores. Incluye el [DER por módulos](docs/modelo-de-datos/DER.md) y el [modelo DBML editable](docs/modelo-de-datos/vetline.dbml). Es una propuesta en revisión.
 
 ## Vercel Services
 

@@ -15,7 +15,7 @@ x-postgres: &postgres
 
 x-app: &app
   <<: *common
-  image: vektop-backend:production
+  image: vetline-backend:production
   environment:
     <<: *postgres
     DJANGO_ENV: production
@@ -116,7 +116,7 @@ services:
       - "443:443/udp"
     networks: [proxy]
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CADDY_CONFIG:-./Caddyfile}:/etc/caddy/Caddyfile:ro
       - staticfiles:/srv/static:ro
       - caddy_data:/data
       - caddy_config:/config

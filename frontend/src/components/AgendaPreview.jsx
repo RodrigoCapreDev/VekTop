@@ -8,7 +8,7 @@ export default function AgendaPreview({ onDemo }) {
   return <section aria-label="Vista previa de la agenda" className="w-full overflow-hidden rounded-xl border text-sm">
     <div className="flex items-center justify-between border-b bg-slate-50 px-4 py-2 text-xs text-slate-600">
       <span aria-hidden="true" className="tracking-widest text-slate-400">●●●</span>
-      app.vektop.com.ar/agenda<span className="hidden sm:block">{clinic.name}</span>
+      vetline.app/agenda<span className="hidden sm:block">{clinic.name}</span>
     </div>
     <div className="flex">
       <div className="hidden w-48 shrink-0 space-y-5 border-r bg-slate-50 p-4 lg:block">

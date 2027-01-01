@@ -7,10 +7,10 @@ export default function Hero({ onDemo }) {
     <section className="max-w-7xl mx-auto px-4 sm:px-gutter-xl pt-section pb-section flex flex-col items-center gap-gutter-xl">
       <div className="max-w-3xl text-center flex flex-col items-center gap-gutter-lg pt-gutter-lg">
         <h1 className="text-display-lg-mobile md:text-display-lg text-balance">
-          Gestión inteligente para clínicas veterinarias
+          Toda tu veterinaria conectada.
         </h1>
         <p className="text-body-lg text-on-surface-variant max-w-2xl text-pretty">
-          Ordená la agenda de tus profesionales sin choques horarios, automatizá recordatorios por WhatsApp 24 horas antes y supervisá todas tus sedes desde una única interfaz técnica.
+          Coordiná los turnos, consultá la historia de cada paciente y registrá los cobros. Todo tu equipo trabaja con la misma información.
         </p>
         <CtaSection onDemo={onDemo} />
       </div>

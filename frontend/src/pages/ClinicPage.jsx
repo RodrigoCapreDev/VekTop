@@ -21,7 +21,7 @@ export default function ClinicPage({ clinic }) {
       </>}
       <Link to="/" className="mx-auto inline-flex items-center justify-center gap-2 text-sm text-slate-600 hover:text-slate-900">
         <BrandLogo variant="mark" alt="" className="size-5" />
-        vía Vektop
+        vía VetLine
       </Link>
     </PageSurface>
   </main>

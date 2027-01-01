@@ -993,7 +993,7 @@ export default function OrderModal({
                           onClick={() => setReasonModal({
                             title: "Anular registro de factura fiscal",
                             summary: `${order.active_sales_invoice.kind} ${order.active_sales_invoice.point_of_sale}-${order.active_sales_invoice.number}`,
-                            description: "Anula el registro interno en VekTop para poder cargar la factura corregida.",
+                            description: "Anula el registro interno en VetLine para poder cargar la factura corregida.",
                             placeholder: "Ej. Número o CAE cargado con error.",
                             confirmLabel: "Anular registro",
                             icon: "warning",

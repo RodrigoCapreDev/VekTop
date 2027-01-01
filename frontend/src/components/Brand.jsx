@@ -5,19 +5,19 @@ const assets = {
     src: "/brand/logo-horizontal-light.svg",
     width: 742,
     height: 250,
-    alt: "Vektop — Gestión Veterinaria",
+    alt: "VetLine",
   },
   vertical: {
     src: "/brand/logo-light.svg",
     width: 490,
     height: 436,
-    alt: "Vektop — Gestión Veterinaria",
+    alt: "VetLine",
   },
   mark: {
     src: "/brand/isotipo-light.svg",
     width: 250,
     height: 250,
-    alt: "Vektop",
+    alt: "VetLine",
   },
 }
 

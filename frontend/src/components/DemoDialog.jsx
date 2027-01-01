@@ -17,6 +17,6 @@ export default function DemoDialog({ page, open, close }) {
       <button aria-label="Cerrar" onClick={close}><X size={20}/></button>
     </div>
     <p>{messages[page]}</p>
-    <button className="primary mt-5" onClick={() => open("Demo")}>Probar Vektop</button>
+    <button className="primary mt-5" onClick={() => open("Demo")}>Probar VetLine</button>
   </dialog>
 }

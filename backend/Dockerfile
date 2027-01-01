@@ -5,10 +5,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && pip check
 COPY . .
 RUN chmod -R a+rX /app \
-    && groupadd --gid 1000 vektop \
-    && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin vektop \
-    && install -d -o vektop -g vektop /srv/static /srv/beat
-ENV HOME=/home/vektop
+    && groupadd --gid 1000 vetline \
+    && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin vetline \
+    && install -d -o vetline -g vetline /srv/static /srv/beat
+ENV HOME=/home/vetline
 USER 1000:1000
 EXPOSE 8000
 CMD ["gunicorn", "config.wsgi:application", "--bind=0.0.0.0:8000", "--access-logfile=-", "--error-logfile=-"]

@@ -165,8 +165,8 @@ export default function BillingPage({
   const [closingSessionId, setClosingSessionId] = useState(null)
   const [viewingSessionId, setViewingSessionId] = useState(null)
 
-  const dailyCashKey = "vektop.activeDailyCash." + (account?.user_id || account?.user)
-  const periodicCashKey = "vektop.activePeriodicCash." + (account?.user_id || account?.user)
+  const dailyCashKey = "vetline.activeDailyCash." + (account?.user_id || account?.user)
+  const periodicCashKey = "vetline.activePeriodicCash." + (account?.user_id || account?.user)
   const [selectedDailyCash, selectDailyCash] = useState(() => sessionStorage.getItem(dailyCashKey))
   const [selectedPeriodicCash, selectPeriodicCash] = useState(() => sessionStorage.getItem(periodicCashKey))
   function setSelectedDaily(id) {

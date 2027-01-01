@@ -1,4 +1,4 @@
-// Vektop · Modelo lógico propuesto. No ejecutar como migración.
+// VetLine · Modelo lógico propuesto. No ejecutar como migración.
 
 Table Clinic {
   id uuid [pk]

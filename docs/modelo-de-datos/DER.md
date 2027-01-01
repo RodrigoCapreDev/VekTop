@@ -1,6 +1,6 @@
-# DER lógico de Vektop
+# DER lógico de VetLine
 
-[Reglas, procesos y pruebas](README.md) · [Modelo DBML completo](vektop.dbml)
+[Reglas, procesos y pruebas](README.md) · [Modelo DBML completo](vetline.dbml)
 
 Cada bloque representa un módulo. Las entidades externas se repiten para mostrar las dependencias. Cada fila pertenece a una clínica salvo Clinic. Para facilitar la lectura se omiten las líneas de clinic_id y de auditoría automática.
 
@@ -18,7 +18,7 @@ erDiagram
 
 | Entidad y responsabilidad | Atributos específicos |
 |---|---|
-| **Clinic** · Clínica que contrata Vektop | `name` varchar · `timezone` varchar · `active` boolean |
+| **Clinic** · Clínica que contrata VetLine | `name` varchar · `timezone` varchar · `active` boolean |
 | **Branch** · Sede física | `name` varchar · `address` varchar · `phone` varchar · `active` boolean |
 | **User** · Cuenta de acceso | `full_name` varchar · `email` varchar · `password` varchar · `role` varchar · `active` boolean |
 | **Veterinarian** · Perfil profesional del usuario | `user_id!` → User · `license` varchar · `jurisdiction` varchar · `active` boolean |

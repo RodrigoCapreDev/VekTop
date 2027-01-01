@@ -114,7 +114,7 @@ export default function ClinicImports({ clinic, request, run, busy, back }) {
     <fieldset disabled={busy} className="min-w-0 space-y-5 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><FileSpreadsheet className="text-teal-700" size={21}/>Tutores y pacientes</h2>
-        <button className="secondary" onClick={() => download("plantilla-vektop", header)}><Download size={16}/>Plantilla CSV</button>
+        <button className="secondary" onClick={() => download("plantilla-vetline", header)}><Download size={16}/>Plantilla CSV</button>
       </div>
       <div className="space-y-2 text-slate-600">
         <p>Usá una fila por paciente. Repetí el ID y los datos del tutor si tiene varias mascotas. Para cargar solo tutores, dejá vacíos los datos del paciente.</p>

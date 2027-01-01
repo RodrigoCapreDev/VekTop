@@ -1,4 +1,4 @@
-const key = id => "vektop.agenda." + id
+const key = id => "vetline.agenda." + id
 
 export function readAgendaPreferences(id) {
   try {

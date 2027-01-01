@@ -1,4 +1,4 @@
-# Backend de Vektop en Ubuntu
+# Backend de VetLine en Ubuntu
 
 Si el servidor ya está instalado, usá la [guía rápida de actualización y carga de la demo](actualizar.md).
 
@@ -6,7 +6,7 @@ La rama de infraestructura incluye el backend y sus dependencias de Git. El desp
 
 ## Antes de publicar
 
-1. Apuntá el registro A de api.vektop.ar a la IPv4 del VPS. Si hay AAAA, verificá que la IPv6 llegue a la misma máquina. Permití TCP 80 y 443, UDP 443 para HTTP/3 y SSH solo desde redes de administración. No publiques 8000, 5432 ni 6379.
+1. Apuntá el registro A de api.vetline.app a la IPv4 del VPS. Si hay AAAA, verificá que la IPv6 llegue a la misma máquina. Permití TCP 80 y 443, UDP 443 para HTTP/3 y SSH solo desde redes de administración. No publiques 8000, 5432 ni 6379.
 2. Instalá Docker y el plugin Compose. Verificá que ningún otro proxy ocupe esos puertos. Caddy conserva certificados en caddy_data y gestiona la renovación.
 3. Confirmá que el dominio del frontend sea el indicado en CORS_ALLOWED_ORIGINS y CSRF_TRUSTED_ORIGINS. Si usás el dominio de Vercel, reemplazá el origen propuesto o agregalo separado por coma. Usá HTTPS sin barra final. DJANGO_ALLOWED_HOSTS solo lleva nombres de host.
 4. Usá una copia limpia del commit revisado. En el VPS creá una sola vez el archivo privado.
@@ -32,11 +32,11 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend pyth
 docker compose --env-file .env.prod -f docker-compose.prod.yml ps
 docker compose --env-file .env.prod -f docker-compose.prod.yml logs --tail 60 backend celery celery-beat caddy
 docker compose --env-file .env.prod -f docker-compose.prod.yml exec celery celery -A config.celery:app inspect ping
-curl -I https://api.vektop.ar/static/rest_framework/css/bootstrap.min.css
-curl -i https://api.vektop.ar/api/
+curl -I https://api.vetline.app/static/rest_framework/css/bootstrap.min.css
+curl -i https://api.vetline.app/api/
 ~~~
 
-El archivo estático debe responder 200. La ra?z de la API responde 404. La configuraci?n privada en /api/clinic/ requiere un token y una base migrada. La verificación del backend controla el socket TCP. Validá además el certificado y la conectividad real a PostgreSQL y Redis antes de poner datos en uso. La demo de Vercel continúa usando su propia ruta /api. Cuando se integre React, apuntar explícitamente a https://api.vektop.ar o cambiar el proxy del frontend.
+El archivo estático debe responder 200. La ra?z de la API responde 404. La configuraci?n privada en /api/clinic/ requiere un token y una base migrada. La verificación del backend controla el socket TCP. Validá además el certificado y la conectividad real a PostgreSQL y Redis antes de poner datos en uso. La demo de Vercel continúa usando su propia ruta /api. Cuando se integre React, apuntar explícitamente a https://api.vetline.app o cambiar el proxy del frontend.
 
 ## Operación
 

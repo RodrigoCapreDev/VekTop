@@ -27,7 +27,7 @@ export default function HowItWorks() {
           </div>
           <div className="h-full p-gutter-xl rounded-md bg-surface-container-low border flex flex-col gap-gutter-sm">
             <span className="font-mono text-mono-sm text-primary">Paso 3</span>
-            <h3 className="text-title-md">Vektop confirma por vos</h3>
+            <h3 className="text-title-md">VetLine confirma por vos</h3>
             <p className="text-body-sm text-on-surface-variant text-pretty">
               El sistema envía el recordatorio 24 h antes y actualiza el estado del turno automáticamente.
             </p>
