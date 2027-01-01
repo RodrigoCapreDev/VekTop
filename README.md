@@ -8,6 +8,8 @@
 
 **[Comandos para actualizar el VPS y completar la demo](docs/deploy/actualizar.md)**
 
+[Guía de correo transaccional (Resend → Amazon SES)](docs/deploy/correo.md)
+
 Entorno local de recepción y agenda para clínicas veterinarias argentinas. Requiere Docker Desktop con contenedores Linux y Compose. Ejecutá desde la raíz.
 
 ## Inicio
