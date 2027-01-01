@@ -108,11 +108,13 @@ function Editor({ clinic, save, busy }) {
   </section>
 }
 
-function Invitation({ link }) {
+function Invitation({ link, emailed }) {
   const [copied, setCopied] = useState(false)
   return <section className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-4">
-    <p className="font-semibold">Invitación lista para compartir</p>
-    <p>Enviá este enlace únicamente al responsable. Dura 48 horas, se usa una vez y se oculta al salir de esta ficha.</p>
+    <p className="font-semibold">{emailed ? "Invitación enviada por correo" : "Invitación lista para compartir"}</p>
+    <p>{emailed
+      ? "También podés copiar el enlace de respaldo y compartirlo únicamente con el responsable. Dura 48 horas, se usa una vez y se oculta al salir de esta ficha."
+      : "Enviá este enlace únicamente al responsable. Dura 48 horas, se usa una vez y se oculta al salir de esta ficha."}</p>
     <div className="flex flex-wrap gap-2">
       <input readOnly value={link} aria-label="Enlace de activación" className="field flex-1" onFocus={e => e.target.select()}/>
       <button className="secondary" onClick={async e => {
@@ -170,7 +172,9 @@ export default function PlatformPage({ activate }) {
   const [clinic, setClinic] = useState(null)
   const [editing, setEditing] = useState(false)
   const [migrating, setMigrating] = useState(false)
-  const [link, setLink] = useState("")
+  const [inviteInfo, setInviteInfo] = useState(null)
+  const [activationPreview, setActivationPreview] = useState(null)
+  const [activatedKind, setActivatedKind] = useState("clinic")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [done, setDone] = useState(false)
@@ -183,7 +187,7 @@ export default function PlatformPage({ activate }) {
     setClinic(null)
     setRows(null)
     setEditing(false)
-    setLink("")
+    setInviteInfo(null)
     setError("")
   }
 
@@ -221,7 +225,7 @@ export default function PlatformPage({ activate }) {
         if (!id) setRows(await request("clinics"))
         setClinic(null)
       }
-      setLink("")
+      setInviteInfo(null)
       setEditing(id === "new")
     })
   }
@@ -230,10 +234,26 @@ export default function PlatformPage({ activate }) {
     if (token) open()
   }, [token])
 
+  useEffect(() => {
+    if (!activate) return
+    const raw = location.hash.slice(1)
+    if (!raw) return
+    let active = true
+    request("activate/preview", { token: raw })
+      .then(info => { if (active) setActivationPreview(info) })
+      .catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [activate])
+
   function save(data) {
     run(async () => {
       const result = await request(clinic ? "clinics/" + clinic.id : "clinics", data)
-      if (result.token) setLink(new URL(siteLink("panel", "/activar"), location.origin).href + "#" + result.token)
+      if (result.token) {
+        setInviteInfo({
+          link: new URL(siteLink("panel", "/activar"), location.origin).href + "#" + result.token,
+          emailed: Boolean(result.email_queued),
+        })
+      }
       setEditing(false)
       setClinic(await request("clinics/" + (clinic?.id || result.id)))
     })
@@ -245,8 +265,9 @@ export default function PlatformPage({ activate }) {
     run(async () => {
       if (activate) {
         if (values.password !== values.repeat) throw Error("Las contraseñas no coinciden.")
-        await request("activate", { password: values.password, token: location.hash.slice(1) })
+        const result = await request("activate", { password: values.password, token: location.hash.slice(1) })
         history.replaceState(null, "", location.pathname)
+        setActivatedKind(result.kind || "clinic")
         setDone(true)
       } else {
         const result = await request("login", values)
@@ -261,7 +282,22 @@ export default function PlatformPage({ activate }) {
   if (!token) return <main className="grid min-h-dvh place-items-center bg-slate-100 p-4 text-sm text-slate-900">
     <PageSurface as="form" className="w-full max-w-md space-y-4" onSubmit={submit}>
       <div className="flex items-center gap-2 font-semibold text-teal-800"><ShieldCheck/> VetLine</div>
-      <h1 className={heading}>{done ? "Clínica activada" : activate ? "Activá tu cuenta" : "Administración general"}</h1>
+      <h1 className={heading}>
+        {done
+          ? (activatedKind === "team" ? "Cuenta activada" : "Clínica activada")
+          : activate
+            ? (activationPreview?.kind === "team"
+                ? `Sumate a ${activationPreview.clinic_name}`
+                : activationPreview?.clinic_name
+                  ? `Activá ${activationPreview.clinic_name}`
+                  : "Activá tu cuenta")
+            : "Administración general"}
+      </h1>
+      {activate && !done && activationPreview && (
+        <p className={subtle}>
+          {activationPreview.full_name} · {activationPreview.role_label} ({activationPreview.email})
+        </p>
+      )}
       {done ? <a href={siteLink("panel", "/login")} className="primary">Ir al ingreso de la clínica</a> : <>
         {!activate && <label className="block">Correo del operador<input className="field" type="email" name="email" autoComplete="username" required/></label>}
         <label className="block">{activate ? "Nueva contraseña (mínimo 12 caracteres)" : "Contraseña"}
@@ -270,7 +306,9 @@ export default function PlatformPage({ activate }) {
         {activate ? <label className="block">Repetir contraseña<input className="field" type="password" name="repeat" autoComplete="new-password" required/></label>
           : requiresCode && <label className="block">Código del autenticador<input className="field" name="code" autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required/></label>}
         {warning}
-        <button className="primary w-full" disabled={busy}>{activate ? "Activar clínica" : "Ingresar"}</button>
+        <button className="primary w-full" disabled={busy}>
+          {activate ? (activationPreview?.kind === "team" ? "Activar mi cuenta" : "Activar clínica") : "Ingresar"}
+        </button>
       </>}
     </PageSurface>
   </main>
@@ -292,7 +330,7 @@ export default function PlatformPage({ activate }) {
         else open()
       }}><ArrowLeft size={16}/>{editing && clinic ? "Volver a la ficha" : "Clínicas"}</button>}
       {warning}
-      {link && !migrating && <Invitation key={link} link={link}/>}
+      {inviteInfo && !migrating && <Invitation key={inviteInfo.link} link={inviteInfo.link} emailed={inviteInfo.emailed}/>}
       {migrating ? <ClinicImports {...{clinic, request, run, busy}} back={() => run(async () => {
         setClinic(await request("clinics/" + clinic.id))
         setMigrating(false)

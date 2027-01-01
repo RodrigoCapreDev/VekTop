@@ -76,3 +76,13 @@ class AuditEvent(ClinicRecord):
     entity_id = models.UUIDField()
     occurred_at = models.DateTimeField(default=now)
     reason = models.TextField(blank=True)
+
+
+class UserInvitation(ClinicRecord):
+    user = models.OneToOneField(User, on_delete=models.PROTECT)
+    invited_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="sent_user_invitations"
+    )
+    digest = models.CharField(max_length=64, unique=True)
+    expires = models.DateTimeField()
+    accepted = models.BooleanField(default=False)

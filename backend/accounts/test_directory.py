@@ -23,7 +23,10 @@ class DirectoryTests(APITestCase):
         rows = self.client.get("/api/clinic/users/").json()
         self.assertEqual([row["full_name"] for row in rows], ["Ana", "Luis"])
         self.assertFalse(rows[1]["is_active"])
-        self.assertEqual(set(rows[0]), {"id", "full_name", "email", "role", "is_active"})
+        self.assertEqual(
+            set(rows[0]),
+            {"id", "full_name", "email", "role", "is_active", "invitation_status", "invitation_expires"},
+        )
         self.assertEqual(self.client.post("/api/clinic/users/", {}).status_code, 400)
         profile = self.client.get("/api/clinic/").json()
         self.assertEqual(profile["user_id"], rows[0]["id"])

@@ -116,6 +116,9 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 EMAIL_REPLY_TO = os.getenv("EMAIL_REPLY_TO", "").strip()
 FRONTEND_PUBLIC_URL = os.getenv("FRONTEND_PUBLIC_URL", "https://vetline.app").strip().rstrip("/")
 FRONTEND_PANEL_URL = os.getenv("FRONTEND_PANEL_URL", "https://panel.vetline.app").strip().rstrip("/")
+EMAIL_BRAND_LOGO_URL = os.getenv(
+    "EMAIL_BRAND_LOGO_URL", "https://vetline.app/brand/logo-horizontal-light.png"
+).strip()
 PASSWORD_RESET_TIMEOUT = max(300, int(os.getenv("PASSWORD_RESET_TIMEOUT", "3600")))
 REMINDER_LEAD_HOURS = max(1, int(os.getenv("REMINDER_LEAD_HOURS", "24")))
 

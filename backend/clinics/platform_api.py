@@ -6,7 +6,15 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import pyotp
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
+from django.contrib.auth.password_validation import (
+    CommonPasswordValidator,
+    MinimumLengthValidator,
+    NumericPasswordValidator,
+    UserAttributeSimilarityValidator,
+    validate_password,
+)
 from django.core import signing
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
@@ -18,7 +26,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from accounts.models import User
+from accounts.models import AuditEvent, User, UserInvitation
+from accounts.tasks import ROLE_LABELS
 from .mail import enqueue_email_task
 from .models import Branch, Clinic, Invitation, Operator, PlatformEvent
 from .tasks import send_clinic_invitation_email
@@ -236,6 +245,51 @@ class Detail(PlatformView):
         return Response(result)
 
 
+class ActivatePreview(PublicAccess):
+    def post(self, request):
+        token = str(request.data.get("token", "")).strip()
+        if not token:
+            raise ValidationError("La invitación venció o ya fue utilizada.")
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        clinic_inv = (
+            Invitation.objects.select_related("clinic", "recipient")
+            .filter(digest=digest, accepted=False, expires__gt=now(), clinic__active=False)
+            .first()
+        )
+        if clinic_inv and clinic_inv.recipient.clinic_id == clinic_inv.clinic_id:
+            return Response(
+                {
+                    "kind": "clinic",
+                    "clinic_name": clinic_inv.clinic.name,
+                    "full_name": clinic_inv.recipient.full_name,
+                    "email": clinic_inv.recipient.email,
+                    "role_label": ROLE_LABELS[User.Role.ADMIN],
+                }
+            )
+        team_inv = (
+            UserInvitation.objects.select_related("clinic", "user")
+            .filter(
+                digest=digest,
+                accepted=False,
+                expires__gt=now(),
+                clinic__active=True,
+                user__is_active=False,
+            )
+            .first()
+        )
+        if team_inv and team_inv.user.clinic_id == team_inv.clinic_id:
+            return Response(
+                {
+                    "kind": "team",
+                    "clinic_name": team_inv.clinic.name,
+                    "full_name": team_inv.user.full_name,
+                    "email": team_inv.user.email,
+                    "role_label": ROLE_LABELS.get(team_inv.user.role, team_inv.user.role),
+                }
+            )
+        raise ValidationError("La invitación venció o ya fue utilizada.")
+
+
 class Activate(PublicAccess):
     @transaction.atomic
     def post(self, request):
@@ -243,18 +297,62 @@ class Activate(PublicAccess):
             request.data.get("password"))
         digest = hashlib.sha256(str(request.data.get("token", "")).encode()).hexdigest()
         pk = Invitation.objects.filter(digest=digest).values_list("clinic_id", flat=True).first()
-        clinic = Clinic.objects.select_for_update().filter(pk=pk, active=False).first()
-        invitation = Invitation.objects.select_for_update().filter(
-            clinic=clinic, digest=digest, accepted=False, expires__gt=now()).first()
-        if not invitation or invitation.recipient.clinic_id != pk:
-            raise ValidationError("La invitación venció o ya fue utilizada.")
-        admin = invitation.recipient
-        admin.set_password(password)
-        admin.is_active = True
-        admin.save()
-        clinic.active = True
-        clinic.save()
-        invitation.accepted = True
-        invitation.save()
-        record(clinic, admin.email, "Activación")
-        return Response({"activated": True})
+        if pk:
+            clinic = Clinic.objects.select_for_update().filter(pk=pk, active=False).first()
+            invitation = Invitation.objects.select_for_update().filter(
+                clinic=clinic, digest=digest, accepted=False, expires__gt=now()).first()
+            if not invitation or invitation.recipient.clinic_id != pk:
+                raise ValidationError("La invitación venció o ya fue utilizada.")
+            admin = invitation.recipient
+            admin.set_password(password)
+            admin.is_active = True
+            admin.save()
+            clinic.active = True
+            clinic.save()
+            invitation.accepted = True
+            invitation.save()
+            record(clinic, admin.email, "Activación")
+            return Response({"activated": True, "kind": "clinic", "clinic_name": clinic.name})
+
+        team_pk = (
+            UserInvitation.objects.filter(digest=digest).values_list("clinic_id", flat=True).first()
+        )
+        if team_pk:
+            clinic = Clinic.objects.select_for_update().filter(pk=team_pk, active=True).first()
+            team_inv = (
+                UserInvitation.objects.select_for_update(of=("self",))
+                .select_related("user")
+                .filter(clinic=clinic, digest=digest, accepted=False, expires__gt=now())
+                .first()
+            )
+            if not team_inv or team_inv.user.clinic_id != team_pk or team_inv.user.is_active:
+                raise ValidationError("La invitación venció o ya fue utilizada.")
+            user = team_inv.user
+            try:
+                validate_password(
+                    password,
+                    user,
+                    password_validators=[
+                        MinimumLengthValidator(12),
+                        CommonPasswordValidator(),
+                        NumericPasswordValidator(),
+                        UserAttributeSimilarityValidator(user_attributes=("full_name", "email")),
+                    ],
+                )
+            except DjangoValidationError as exc:
+                raise ValidationError(list(exc.messages)) from exc
+            user.set_password(password)
+            user.is_active = True
+            user.save(update_fields=["password", "is_active", "updated_at"])
+            team_inv.accepted = True
+            team_inv.save(update_fields=["accepted", "updated_at"])
+            AuditEvent.objects.create(
+                clinic=clinic,
+                actor=user,
+                action="accounts.user.activate",
+                entity="User",
+                entity_id=user.pk,
+            )
+            return Response({"activated": True, "kind": "team", "clinic_name": clinic.name})
+
+        raise ValidationError("La invitación venció o ya fue utilizada.")

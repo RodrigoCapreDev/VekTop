@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from accounts.directory import ClinicUserDetail, ClinicUserList
+from accounts.directory import ClinicUserDetail, ClinicUserInvite, ClinicUserList
 from accounts.password_reset import PasswordResetConfirmView, PasswordResetRequestView
 from accounts.views import LoginView, VeterinarianViewSet
 from appointments.public_views import PublicAppointmentConfirmView
@@ -36,6 +36,7 @@ urlpatterns = [
     path("api/platform/login/", platform_api.OperatorLogin.as_view()),
     path("api/platform/logout/", platform_api.Logout.as_view()),
     path("api/platform/activate/", platform_api.Activate.as_view()),
+    path("api/platform/activate/preview/", platform_api.ActivatePreview.as_view()),
     path("api/platform/clinics/", platform_api.Directory.as_view()),
     path("api/platform/clinics/<uuid:pk>/", platform_api.Detail.as_view()),
     path("api/platform/clinics/<uuid:pk>/imports/", ClinicImports.as_view()),
@@ -55,6 +56,7 @@ urlpatterns = [
     ),
     path("api/home/", HomeView.as_view()),
     path("api/clinic/", ClinicSettingsView.as_view(), name="clinic-settings"),
+    path("api/clinic/users/<uuid:pk>/invite/", ClinicUserInvite.as_view(), name="clinic-user-invite"),
     path("api/clinic/users/<uuid:pk>/", ClinicUserDetail.as_view(), name="clinic-user"),
     path("api/clinic/users/", ClinicUserList.as_view(), name="clinic-users"),
     path("api/shifts/", ShiftScheduleView.as_view(), name="shifts"),

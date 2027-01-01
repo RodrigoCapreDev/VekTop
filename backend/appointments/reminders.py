@@ -115,41 +115,45 @@ def build_reminder_email(appointment):
     time_range = f"{local_start:%H:%M} a {local_end:%H:%M} h"
 
     branch = appointment.room.branch
-    lines = [
-        f"Paciente: {appointment.pet.name}",
-        f"Fecha: {day_label}",
-        f"Horario: {time_range}",
-        f"Profesional: {appointment.veterinarian.user.full_name}",
-        f"Lugar: {appointment.room.name}",
+    details = [
+        ("Paciente", appointment.pet.name),
+        ("Fecha", day_label),
+        ("Horario", time_range),
+        ("Profesional", appointment.veterinarian.user.full_name),
+        ("Lugar", appointment.room.name),
     ]
     if branch.address:
-        lines.append(f"Dirección: {branch.address}")
+        details.append(("Dirección", branch.address))
     if branch.phone:
-        lines.append(f"Teléfono de la clínica: {branch.phone}")
+        details.append(("Teléfono de la clínica", branch.phone))
     if appointment.reason:
-        lines.append(f"Motivo: {appointment.reason}")
+        details.append(("Motivo", appointment.reason))
 
     try:
         surgery = appointment.surgery
     except type(appointment).surgery.RelatedObjectDoesNotExist:
         surgery = None
     if surgery and surgery.instructions:
-        lines.append(f"Indicaciones preoperatorias: {surgery.instructions}")
+        details.append(("Indicaciones preoperatorias", surgery.instructions))
 
     confirm_url = f"{settings.FRONTEND_PUBLIC_URL}/confirmar/{make_confirmation_token(appointment)}"
     owner_name = appointment.owner.full_name
     subject = f"Recordatorio de turno para {appointment.pet.name} — {clinic.name}"
     text, html = render_email(
+        badge="Recordatorio de turno",
+        greeting=f"Hola {owner_name},",
         title=f"Recordatorio de turno para {appointment.pet.name}",
+        preheader=f"{appointment.pet.name} tiene turno el {day_label} a las {local_start:%H:%M} h en {clinic.name}.",
         intro=(
-            f"Hola {owner_name}, te recordamos el próximo turno en {clinic.name}. "
-            "Podés confirmarlo o avisar si necesitás cancelar desde el botón de abajo."
+            f"Te recordamos el próximo turno en {clinic.name}. "
+            "Podés confirmar tu asistencia o avisar si necesitás cancelar desde el botón de abajo."
         ),
-        lines=lines,
+        details=details,
         action_label="Confirmar o gestionar turno",
         action_url=confirm_url,
         footer=f"Enviado por {clinic.name} a través de VetLine.",
-        brand=f"{clinic.name} · VetLine",
+        brand="VetLine",
+        brand_subtitle=clinic.name,
     )
     return {
         "to": appointment.owner.email,

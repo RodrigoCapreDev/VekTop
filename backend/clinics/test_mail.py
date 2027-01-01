@@ -10,7 +10,8 @@ from django.test import override_settings
 from django.utils.timezone import now
 from rest_framework.test import APIClient, APITestCase
 
-from accounts.models import AuditEvent, User, Veterinarian
+from accounts.models import AuditEvent, User, UserInvitation, Veterinarian
+from accounts.tasks import send_team_invitation_email
 from appointments.models import Appointment, Reminder, Room, Shift
 from appointments.reminders import make_confirmation_token
 from appointments.tasks import dispatch_due_reminders
@@ -67,6 +68,17 @@ class MailUtilityTests(APITestCase):
         self.assertEqual(sent.reply_to, [])
         self.assertIn("Prueba de correo", sent.subject)
         self.assertTrue(any(alt[1] == "text/html" for alt in sent.alternatives))
+
+        for kind in ("clinic-invite", "team-invite", "reminder"):
+            with self.subTest(kind=kind):
+                call_command("test_email", "rodri@clinicanorte.com.ar", kind=kind)
+        self.assertEqual(len(mail.outbox), 4)
+        clinic_html = mail.outbox[1].alternatives[0][0]
+        team_html = mail.outbox[2].alternatives[0][0]
+        self.assertIn("logo-horizontal-light.png", clinic_html)
+        self.assertIn("Activar mi clínica", clinic_html)
+        self.assertIn("Sumate al equipo", team_html)
+        self.assertIn("Aceptar invitación y crear contraseña", team_html)
 
 
 @override_settings(
@@ -533,3 +545,128 @@ class AppointmentReminderAndPublicConfirmTests(APITestCase):
         )
         self.assertEqual(third.status_code, 201, third.data)
         self.assertEqual(Reminder.objects.filter(status="pending").count(), 1)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_PROVIDER="resend",
+    CELERY_TASK_ALWAYS_EAGER=True,
+    FRONTEND_PANEL_URL="https://panel.vetline.app",
+)
+class TeamInvitationMailTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.clinic = Clinic.objects.create(name="Veterinaria Norte", locality="Rosario", active=True)
+        self.branch = Branch.objects.create(
+            clinic=self.clinic, name="Central", address="Av. Pellegrini 1420", phone="3415551000"
+        )
+        self.admin = User.objects.create_user(
+            "lucia@clinicanorte.com.ar",
+            "ClaveAdminSegura2027!",
+            clinic=self.clinic,
+            full_name="Lucía Fernández",
+            role="admin",
+        )
+        self.client.force_authenticate(self.admin)
+
+    def test_invite_resend_preview_and_activate_team_member(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            invited = self.client.post(
+                "/api/clinic/users/",
+                {
+                    "full_name": "Dr. Martín Díaz",
+                    "email": "martin@clinicanorte.com.ar",
+                    "role": "veterinarian",
+                    "invite": True,
+                    "license": "MP-4821",
+                    "jurisdiction": "Santa Fe",
+                    "specialty": "Clínica médica",
+                },
+                format="json",
+            )
+        self.assertEqual(invited.status_code, 201, invited.data)
+        self.assertFalse(invited.data["is_active"])
+        self.assertEqual(invited.data["invitation_status"], "pending")
+        self.assertTrue(invited.data["email_queued"])
+        first_token = invited.data["invitation_token"]
+        self.assertTrue(first_token)
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ["martin@clinicanorte.com.ar"])
+        self.assertIn("Lucía Fernández", sent.subject)
+        self.assertIn("Veterinaria Norte", sent.subject)
+        self.assertIn("Clínica médica", sent.body)
+        self.assertIn("MP-4821", sent.body)
+        self.assertIn(f"https://panel.vetline.app/activar#{first_token}", sent.body)
+
+        user_id = invited.data["id"]
+        # Cannot manually activate before the user sets a password.
+        blocked = self.client.patch(
+            f"/api/clinic/users/{user_id}/", {"is_active": True}, format="json"
+        )
+        self.assertEqual(blocked.status_code, 400)
+
+        # Resending rotates token and supersedes the previous email task.
+        with self.captureOnCommitCallbacks(execute=True):
+            resent = self.client.post(f"/api/clinic/users/{user_id}/invite/", {}, format="json")
+        self.assertEqual(resent.status_code, 200, resent.data)
+        second_token = resent.data["invitation_token"]
+        self.assertNotEqual(second_token, first_token)
+        self.assertEqual(len(mail.outbox), 2)
+
+        inv = UserInvitation.objects.get(user_id=user_id)
+        skipped = send_team_invitation_email.apply(
+            args=(str(self.clinic.pk), str(inv.pk), first_token)
+        ).result
+        self.assertEqual(skipped["skipped"], "superseded")
+
+        # Preview works for the new token and rejects the superseded one.
+        anon = APIClient()
+        self.assertEqual(
+            anon.post("/api/platform/activate/preview/", {"token": first_token}, format="json").status_code,
+            400,
+        )
+        preview = anon.post("/api/platform/activate/preview/", {"token": second_token}, format="json")
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(preview.data["kind"], "team")
+        self.assertEqual(preview.data["clinic_name"], "Veterinaria Norte")
+        self.assertEqual(preview.data["role_label"], "Profesional")
+
+        # Weak password rejected; strong password activates account and allows login.
+        weak = anon.post(
+            "/api/platform/activate/",
+            {"token": second_token, "password": "martin@clinicanorte.com.ar"},
+            format="json",
+        )
+        self.assertEqual(weak.status_code, 400)
+
+        activated = anon.post(
+            "/api/platform/activate/",
+            {"token": second_token, "password": "ClaveVetMuySegura2027!"},
+            format="json",
+        )
+        self.assertEqual(activated.status_code, 200, activated.data)
+        self.assertEqual(activated.data["kind"], "team")
+        self.assertTrue(activated.data["activated"])
+
+        # Token is single-use.
+        self.assertEqual(
+            anon.post(
+                "/api/platform/activate/",
+                {"token": second_token, "password": "OtraClaveMuySegura2027!"},
+                format="json",
+            ).status_code,
+            400,
+        )
+
+        # User can now log in and shows as active without pending invitation.
+        login = anon.post(
+            "/api/auth/login/",
+            {"email": "martin@clinicanorte.com.ar", "password": "ClaveVetMuySegura2027!"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200, login.data)
+        rows = self.client.get("/api/clinic/users/").json()
+        martin = next(r for r in rows if r["id"] == user_id)
+        self.assertTrue(martin["is_active"])
+        self.assertIsNone(martin["invitation_status"])

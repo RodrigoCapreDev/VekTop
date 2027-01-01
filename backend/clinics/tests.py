@@ -13,7 +13,7 @@ class SchemaContractTests(SimpleTestCase):
         loader.graph.ensure_not_cyclic()
         state = loader.project_state().apps
         models = [m for m in apps.get_models() if issubclass(m, ClinicRecord)]
-        self.assertEqual(len(models), 37)
+        self.assertEqual(len(models), 38)
         expected = set()
         for model in models:
             meta = model._meta
@@ -29,4 +29,5 @@ class SchemaContractTests(SimpleTestCase):
         links.extend(import_module("billing.migrations.0005_cash_sessions").TENANT_LINKS)
         links.extend(import_module("billing.migrations.0009_caja_pozo").TENANT_LINKS)
         links.extend(import_module("billing.migrations.0010_cash_registers").TENANT_LINKS)
+        links.extend(import_module("accounts.migrations.0003_userinvitation").TENANT_LINKS)
         self.assertEqual(expected, set(links))
