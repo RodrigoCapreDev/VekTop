@@ -54,6 +54,25 @@ class ClinicalHistoryApiTests(APITestCase):
         )
         self.client.force_authenticate(self.vet_user)
 
+    def test_queue_day_filters_history_but_keeps_unfinished_encounters(self):
+        def add(day, hour, status):
+            opened = datetime(2026, 5, day, hour, tzinfo=ZoneInfo(self.clinic.timezone))
+            return Encounter.objects.create(
+                clinic=self.clinic, owner=self.owner, pet=self.pet, veterinarian=self.vet,
+                room=self.room, opened_at=opened, kind="consultation", status=status,
+                closed_at=opened if status == "closed" else None,
+            )
+        add(5, 23, "closed")
+        previous = add(5, 22, "open")
+        morning = add(6, 0, "closed")
+        evening = add(6, 23, "closed")
+        add(7, 0, "closed")
+        url = "/api/encounters/?kind=consultation"
+        rows = self.client.get(url + "&queue_day=2026-05-06")
+        self.assertEqual({r["id"] for r in rows.data}, {str(e.pk) for e in (previous, morning, evening)})
+        self.assertEqual(len(self.client.get(url).data), 5)
+        self.assertEqual(self.client.get(url + "&queue_day=bad").status_code, 400)
+
     def test_spontaneous_encounter_draft_sign_amend_and_permissions(self):
         # Receptionist cannot open encounters or record notes, CAN read.
         self.client.force_authenticate(self.reception)

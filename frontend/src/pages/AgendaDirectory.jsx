@@ -46,7 +46,6 @@ export default function AgendaDirectory({ account }) {
   }, [retry])
 
   useEffect(() => {
-    if (!resources) return
     let active = true
     const endDay = week ? shift(day, 6) : day
     const params = new URLSearchParams({ date_from: day, date_to: endDay })
@@ -59,13 +58,14 @@ export default function AgendaDirectory({ account }) {
       setLoadedRange({ day, week })
     }).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
-  }, [resources, day, week, refresh, mine, account.veterinarian_id])
+  }, [day, week, refresh, mine, account.veterinarian_id])
 
   // Cola en vivo de hoy para la barra rápida dentro de Mis turnos
   useEffect(() => {
-    if (!resources || !mine || !account.veterinarian_id) return undefined
+    if (!mine || !account.veterinarian_id) return undefined
     let active = true
     function loadWaiting() {
+      if (document.hidden) return
       const params = new URLSearchParams({
         date: localDay(),
         status: "waiting",
@@ -83,7 +83,7 @@ export default function AgendaDirectory({ account }) {
       active = false
       clearInterval(poll)
     }
-  }, [resources, mine, account.veterinarian_id, refresh])
+  }, [mine, account.veterinarian_id, refresh])
 
   async function saveAppointment({ id, create, patch }) {
     const row = id

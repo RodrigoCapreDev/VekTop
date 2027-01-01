@@ -3,27 +3,30 @@ import React from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom"
 import AppLayout from "./components/layout/AppLayout"
-import LandingPage from "./pages/LandingPage"
 import HomePage from "./pages/HomePage"
 import LoginPage from "./pages/LoginPage"
-import AgendaDirectory from "./pages/AgendaDirectory"
-import ConsultationPage from "./pages/ConsultationPage"
-import ConsultationsDirectory from "./pages/ConsultationsDirectory"
-import ConfirmPage from "./pages/ConfirmPage"
-import TvPage from "./pages/TvPage"
-import ClinicPage from "./pages/ClinicPage"
 import { AccountSettings } from "./components/AccountSettings"
-import ClinicSettings from "./pages/ClinicSettings"
-import PatientDirectory from "./pages/PatientDirectory"
-import ClientDirectory from "./pages/ClientDirectory"
-import ScheduleDirectory from "./pages/ScheduleDirectory"
-import SurgeryDirectory from "./pages/SurgeryDirectory"
-import BillingDirectory from "./pages/BillingDirectory"
-import CatalogPage from "./pages/CatalogPage"
 import { useSession } from "./useSession"
 import { clinic } from "./data/mockData"
 import { domainRedirect, siteFor } from "./domains"
 import "./style.css"
+
+import { loadSection } from "./sections"
+
+const AgendaDirectory = React.lazy(loadSection.AgendaDirectory)
+const ConsultationsDirectory = React.lazy(loadSection.ConsultationsDirectory)
+const BillingDirectory = React.lazy(loadSection.BillingDirectory)
+const PatientDirectory = React.lazy(loadSection.PatientDirectory)
+const ClientDirectory = React.lazy(loadSection.ClientDirectory)
+const SurgeryDirectory = React.lazy(loadSection.SurgeryDirectory)
+const ClinicSettings = React.lazy(loadSection.ClinicSettings)
+const ConsultationPage = React.lazy(loadSection.ConsultationPage)
+const CatalogPage = React.lazy(loadSection.CatalogPage)
+const ScheduleDirectory = React.lazy(loadSection.ScheduleDirectory)
+const TvPage = React.lazy(loadSection.TvPage)
+const ConfirmPage = React.lazy(loadSection.ConfirmPage)
+const ClinicPage = React.lazy(loadSection.ClinicPage)
+const LandingPage = React.lazy(loadSection.LandingPage)
 
 function App() {
   const { account, loading, login, logout, savePractice, updateProfile } = useSession()

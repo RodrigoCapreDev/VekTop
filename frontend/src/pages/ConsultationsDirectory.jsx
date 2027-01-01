@@ -12,6 +12,7 @@ export default function ConsultationsDirectory({ account }) {
   const [resources, setResources] = useState(null)
   const [appointments, setAppointments] = useState([])
   const [encounters, setEncounters] = useState([])
+  const [resourceError, setResourceError] = useState("")
   const [loadingQueue, setLoadingQueue] = useState(true)
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
@@ -39,7 +40,7 @@ export default function ConsultationsDirectory({ account }) {
         setResources({ vets, shifts, rooms, patients })
       })
       .catch(err => {
-        if (active) setError(err.message)
+        if (active) setResourceError(err.message)
       })
     return () => { active = false }
   }, [retry])
@@ -48,7 +49,7 @@ export default function ConsultationsDirectory({ account }) {
     if (showPending) setLoadingQueue(true)
     try {
       const apptParams = new URLSearchParams({ date: today })
-      const encParams = new URLSearchParams({ kind: "consultation" })
+      const encParams = new URLSearchParams({ kind: "consultation", queue_day: today })
       if (mine && account.veterinarian_id) {
         apptParams.set("veterinarian_id", account.veterinarian_id)
         encParams.set("veterinarian_id", account.veterinarian_id)
@@ -68,11 +69,10 @@ export default function ConsultationsDirectory({ account }) {
   }, [today, mine, account.veterinarian_id])
 
   useEffect(() => {
-    if (!resources) return undefined
     loadQueue(true)
-    const poll = setInterval(() => loadQueue(false), 15000)
+    const poll = setInterval(() => { if (!document.hidden) loadQueue(false) }, 15000)
     return () => clearInterval(poll)
-  }, [resources, loadQueue])
+  }, [retry, loadQueue])
 
   async function saveAppointment({ id, create, patch }) {
     const row = id
@@ -116,12 +116,12 @@ export default function ConsultationsDirectory({ account }) {
     navigate(`/consultas/${appt.patientId}/${created.id}`)
   }
 
-  if (error && !resources) {
+  if (resourceError && !resources) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
-        <span>{error}</span>
+        <span>{resourceError}</span>
         <button type="button" className="secondary" onClick={() => {
-          setError("")
+          setResourceError("")
           setRetry(n => n + 1)
         }}>Reintentar</button>
       </div>

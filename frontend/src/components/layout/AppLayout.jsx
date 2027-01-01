@@ -1,3 +1,4 @@
+import { preloadLink } from "../../sections"
 import React, { useLayoutEffect, useRef, useState } from "react"
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom"
 import AccountMenu from "./AccountMenu"
@@ -31,7 +32,8 @@ export default function AppLayout({ account, logout }) {
       onClick={() => { setCollapsed(false); setOpen(!window.matchMedia("(min-width: 64rem)").matches) }}><PanelLeft size={20} /></button>
   )
   return (
-    <div className="app-shell flex h-dvh flex-col" onKeyDown={e => e.key === "Escape" && setOpen(false)}>
+    <div className="app-shell flex h-dvh flex-col" onPointerOver={preloadLink} onFocus={preloadLink}
+      onKeyDown={e => e.key === "Escape" && setOpen(false)}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b bg-white px-3 pt-2 sm:px-5 lg:flex-nowrap lg:gap-x-4 lg:pt-0">
         <Link to="/inicio" onClick={() => setOpen(false)} aria-current={pathname === "/inicio" ? "page" : undefined}
           className="clinic-name group flex max-w-[35vw] shrink-0 items-center gap-2 rounded-md sm:max-w-52 lg:max-w-44 xl:max-w-56"
@@ -60,7 +62,11 @@ export default function AppLayout({ account, logout }) {
               close={() => { setOpen(false); setCollapsed(true) }} />
           </div>}
           <main className="flex min-w-0 flex-1 flex-col p-4 sm:px-5">
-            <Outlet context={{ mine, toggle: null }} />
+            <React.Suspense fallback={<div role="status" className="h-44 rounded-xl bg-slate-50 motion-safe:animate-pulse">
+              <span className="sr-only">Cargando sección</span>
+            </div>}>
+              <Outlet context={{ mine, toggle: null }} />
+            </React.Suspense>
           </main>
         </PageSurface>
       </div>

@@ -1,7 +1,9 @@
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -333,6 +335,11 @@ class EncounterViewSet(
             if kind not in ("consultation", "surgery"):
                 raise serializers.ValidationError("Tipo de atención inválido.")
             qs = qs.filter(kind=kind)
+
+        if "queue_day" in params:
+            day = serializers.DateField().run_validation(params["queue_day"])
+            start = datetime.combine(day, time.min, tzinfo=ZoneInfo(self.request.user.clinic.timezone))
+            qs = qs.filter(Q(status="open") | Q(opened_at__gte=start, opened_at__lt=start + timedelta(days=1)))
 
         enc_status = params.get("status")
         if enc_status:
