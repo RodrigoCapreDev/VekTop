@@ -300,8 +300,9 @@ export default function PlatformPage({ activate }) {
       )}
       {done ? <a href={siteLink("panel", "/login")} className="primary">Ir al ingreso de la clínica</a> : <>
         {!activate && <label className="block">Correo del operador<input className="field" type="email" name="email" autoComplete="username" required/></label>}
-        <label className="block">{activate ? "Nueva contraseña (mínimo 8 caracteres)" : "Contraseña"}
+        <label className="block">{activate ? "Nueva contraseña" : "Contraseña"}
           <input className="field" name="password" type="password" required minLength={activate ? 8 : 1} maxLength={128} autoComplete={activate ? "new-password" : "current-password"}/>
+          {activate && <span className="mt-1 block text-xs text-slate-600">Mínimo 8 caracteres, una mayúscula y un símbolo (ej. ! @ # . - _).</span>}
         </label>
         {activate ? <label className="block">Repetir contraseña<input className="field" type="password" name="repeat" autoComplete="new-password" required/></label>
           : requiresCode && <label className="block">Código del autenticador<input className="field" name="code" autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required/></label>}

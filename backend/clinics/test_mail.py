@@ -632,17 +632,19 @@ class TeamInvitationMailTests(APITestCase):
         self.assertEqual(preview.data["clinic_name"], "Veterinaria Norte")
         self.assertEqual(preview.data["role_label"], "Profesional")
 
-        # Too-short password rejected; practical 8-char password activates account and allows login.
-        weak = anon.post(
-            "/api/platform/activate/",
-            {"token": second_token, "password": "corta"},
-            format="json",
-        )
-        self.assertEqual(weak.status_code, 400)
+        # Rejects missing length, uppercase or symbol; accepts practical 8-char password with both.
+        for bad in ("corta", "martin.27", "Martin27"):
+            with self.subTest(bad_password=bad):
+                res = anon.post(
+                    "/api/platform/activate/",
+                    {"token": second_token, "password": bad},
+                    format="json",
+                )
+                self.assertEqual(res.status_code, 400)
 
         activated = anon.post(
             "/api/platform/activate/",
-            {"token": second_token, "password": "martin27"},
+            {"token": second_token, "password": "Martin.27"},
             format="json",
         )
         self.assertEqual(activated.status_code, 200, activated.data)
@@ -653,7 +655,7 @@ class TeamInvitationMailTests(APITestCase):
         self.assertEqual(
             anon.post(
                 "/api/platform/activate/",
-                {"token": second_token, "password": "otra1234"},
+                {"token": second_token, "password": "Otra.1234"},
                 format="json",
             ).status_code,
             400,
@@ -662,7 +664,7 @@ class TeamInvitationMailTests(APITestCase):
         # User can now log in and shows as active without pending invitation.
         login = anon.post(
             "/api/auth/login/",
-            {"email": "martin@clinicanorte.com.ar", "password": "martin27"},
+            {"email": "martin@clinicanorte.com.ar", "password": "Martin.27"},
             format="json",
         )
         self.assertEqual(login.status_code, 200, login.data)

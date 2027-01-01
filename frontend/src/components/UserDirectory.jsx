@@ -128,7 +128,7 @@ function UserDialog({ account, user, toggle, close, onSaved }) {
                 <label>Contraseña<input required type="password" name="password" autoComplete="new-password" minLength={8} maxLength={128} className="field"/></label>
                 <label>Repetir contraseña<input required type="password" name="confirm" autoComplete="new-password" className="field"/></label>
               </div>
-              <p className="text-xs text-slate-600">Mínimo 8 caracteres. La cuenta quedará activa de inmediato sin enviar correo.</p>
+              <p className="text-xs text-slate-600">Mínimo 8 caracteres, una mayúscula y un símbolo (ej. ! @ # . - _). La cuenta quedará activa de inmediato sin enviar correo.</p>
             </>}
           </div>}
         </fieldset>}

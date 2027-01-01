@@ -59,7 +59,7 @@ class PlatformTests(APITestCase):
         response = self.client.post(LIST, DATA, **self.auth)
         self.assertEqual(response.status_code, 201, response.data)
         self.url = LIST + str(response.data["id"]) + "/"
-        self.activation = dict(token=response.data["token"], password="test-password-123")
+        self.activation = dict(token=response.data["token"], password="Test-password-123")
 
     def test_access(self):
         self.assertEqual(self.client.get(LIST).status_code, 403)
