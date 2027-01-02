@@ -251,6 +251,10 @@ function Profile({
               <h1 className="break-words text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
                 {p.pet}
               </h1>
+              <button type="button" aria-label="Editar paciente" onClick={() => edit(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-sm font-medium text-teal-800 hover:border-teal-400 hover:bg-teal-100">
+                <Pencil size={15}/>Editar
+              </button>
               {isDeceased && (
                 <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
                   Fallecido · {shortDate(p.deceasedOn)}
@@ -292,9 +296,6 @@ function Profile({
             <div ref={panel} id={actionsId} popover="auto" onToggle={e => setActionsOpen(e.newState === "open")}
               onClick={e => { if (e.target.closest("button")) panel.current.hidePopover() }}
               className="fixed inset-auto m-0 overflow-y-auto rounded-xl border bg-white p-1.5 text-sm text-slate-900 shadow-lg">
-              <button type="button" className="flex w-full items-center gap-2 rounded-md p-2.5 hover:bg-slate-50" onClick={() => edit(true)}>
-                <Pencil size={15}/>Editar paciente
-              </button>
               {!isDeceased && markDeceased && (
                 <button type="button" disabled={saving} className="flex w-full items-center gap-2 rounded-md p-2.5 hover:bg-slate-50 text-slate-700"
                   onClick={() => setMarkingDeceased(true)}>
