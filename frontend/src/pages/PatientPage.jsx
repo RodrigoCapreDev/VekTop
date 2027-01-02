@@ -251,9 +251,9 @@ function Profile({
               <h1 className="break-words text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
                 {p.pet}
               </h1>
-              <button type="button" aria-label="Editar paciente" onClick={() => edit(true)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-sm font-medium text-teal-800 hover:border-teal-400 hover:bg-teal-100">
-                <Pencil size={15}/>Editar
+              <button type="button" aria-label="Editar paciente" title="Editar paciente" onClick={() => edit(true)}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-teal-700">
+                <Pencil size={17} aria-hidden="true"/>
               </button>
               {isDeceased && (
                 <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
