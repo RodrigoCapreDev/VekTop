@@ -1,8 +1,9 @@
+import FilterMenu from "../components/FilterMenu"
 import LoadingState from "../components/LoadingState"
 import CatalogImportPanel from "../components/catalog/CatalogImportPanel"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { Check, CheckCircle2, Filter, Package, Pencil, Percent, Plus, Search, Trash2, Upload, X } from "lucide-react"
+import { Check, CheckCircle2, Package, Pencil, Percent, Plus, Search, Trash2, Upload, X } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
 import {
   ars,
@@ -484,22 +485,27 @@ export default function CatalogPage({ account }) {
             </button>
           ))}
         </div>
-        <label className="relative block max-w-lg">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
-          <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-            aria-label="Buscar en catálogo" placeholder="Buscar por código, descripción o rubro…"
-            className="field mt-0 pl-9"/>
-        </label>
-        <div role="group" aria-label="Filtrar por rubro" className="flex flex-wrap items-center gap-1">
-          <Filter size={16} aria-hidden="true" className="mx-1 text-teal-700"/>
-          {[{ key: "all", label: "Todos los rubros" }, ...itemCategories].map(({ key, label }) => (
-            <button key={key} type="button" aria-pressed={categoryFilter === key}
-              onClick={() => selectCategory(categoryFilter === key ? "all" : key)}
-              className="rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100 aria-pressed:bg-teal-50 aria-pressed:font-medium aria-pressed:text-teal-900">
-              {label}
-              {key !== "all" && <span className="ml-1 text-xs tabular-nums text-slate-500">{categoryCounts[key] || 0}</span>}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-52 max-w-lg flex-1">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
+            <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+              aria-label="Buscar en catálogo" placeholder="Buscar por código, descripción o rubro…"
+              className="field mt-0 pl-9"/>
+          </label>
+          <FilterMenu title="Filtrar por rubro" active={categoryFilter !== "all"}
+            label={itemCategoryMap[categoryFilter]?.label || "Todos los rubros"}>
+            {close => <div className="p-1.5">
+              {[{ key: "all", label: "Todos los rubros" }, ...itemCategories].map(({ key, label }) => (
+                <button key={key} type="button" aria-pressed={categoryFilter === key}
+                  onClick={() => { selectCategory(key); close() }}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-slate-100 aria-pressed:bg-teal-50 aria-pressed:font-medium aria-pressed:text-teal-900">
+                  {label}
+                  <span className="ml-auto text-xs tabular-nums text-slate-500">{key === "all" ? items.length : categoryCounts[key] || 0}</span>
+                  {categoryFilter === key && <Check size={15} className="text-teal-700"/>}
+                </button>
+              ))}
+            </div>}
+          </FilterMenu>
         </div>
       </div>
 
