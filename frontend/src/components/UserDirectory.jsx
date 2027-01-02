@@ -7,7 +7,7 @@ import LoadingState from "./LoadingState"
 
 export const roles = { admin: "Administración", receptionist: "Recepción", veterinarian: "Profesional" }
 
-function InviteNotice({ invite, onDismiss }) {
+export function InviteNotice({ invite, onDismiss }) {
   const [copied, setCopied] = useState(false)
   return (
     <section className="mb-4 space-y-2 rounded-xl border border-teal-200 bg-teal-50/80 p-4 text-sm">

@@ -155,12 +155,78 @@ class SchedulingApiTests(APITestCase):
         self.assertEqual(
             self.client.get(f"/api/veterinarians/{self.other_vet.id}/").status_code, 404
         )
-        self.assertEqual(self.client.post("/api/veterinarians/", {}).status_code, 405)
+        self.assertEqual(self.client.post("/api/veterinarians/", {}).status_code, 403)
         self.assertEqual(APIClient().get("/api/veterinarians/").status_code, 401)
 
         self.client.force_authenticate(self.vet1_user)
         clinic_data = self.client.get("/api/clinic/").data
         self.assertEqual(clinic_data["veterinarian_id"], str(self.vet1.id))
+
+    def test_professional_schedule_before_and_after_invitation(self):
+        from unittest.mock import patch
+
+        url = "/api/veterinarians/"
+        profile = {"full_name": "Sol Díaz", "license": "M-998", "jurisdiction": "CABA"}
+        self.client.force_authenticate(self.reception)
+        self.assertEqual(self.client.post(url, profile).status_code, 403)
+        self.client.force_authenticate(self.admin)
+        count = User.objects.count()
+        result = self.client.post(url, profile)
+        self.assertEqual(result.status_code, 201, result.data)
+        vet = Veterinarian.objects.get(pk=result.data["id"])
+        self.assertIsNone(vet.user_id)
+        self.assertEqual(User.objects.count(), count)
+        self.assertEqual(self.client.post(url, profile).status_code, 400)
+        Shift.objects.create(
+            clinic=self.clinic, veterinarian=vet, room=self.room1, weekday=1,
+            start_local=time(8), end_local=time(13),
+            valid_from=timezone.now().astimezone(ZoneInfo(self.clinic.timezone)).date(),
+        )
+        self.client.force_authenticate(self.reception)
+        booking = self.client.post("/api/appointments/", {
+            "quick_pet": {"name": "Bono", "species": "Perro", "owner": {"full_name": "Diego", "phone": "1155509999"}},
+            "veterinarian_id": str(vet.pk), "day": self.next_weekday(1).isoformat(),
+            "start_local": "09:00", "end_local": "09:30", "reason": "Control",
+        }, format="json")
+        self.assertEqual(booking.status_code, 201, booking.data)
+        self.assertEqual(booking.data["veterinarian_name"], vet.full_name)
+        invite_url = f"{url}{vet.pk}/invite/"
+        data = {"email": "sol@example.org"}
+        self.assertEqual(self.client.post(invite_url, data).status_code, 403)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.post(f"{url}{self.other_vet.pk}/invite/", data).status_code, 404)
+        with patch("accounts.views.enqueue_email_task", return_value=False):
+            invited = self.client.post(invite_url, data)
+        self.assertEqual(invited.status_code, 200, invited.data)
+        self.assertEqual(self.client.post(invite_url, data).status_code, 400)
+        vet.refresh_from_db()
+        self.assertFalse(vet.user.is_active)
+        self.assertFalse(vet.user.has_usable_password())
+        self.assertEqual(self.client.get(f"{url}{vet.pk}/").data["access"], "invited")
+        activation = APIClient().post("/api/platform/activate/", {
+            "token": invited.data["invitation_token"], "password": "Test-only-4931",
+        })
+        self.assertEqual(activation.status_code, 200, activation.data)
+        self.assertEqual(self.client.get(f"{url}{vet.pk}/").data["access"], "active")
+        self.assertEqual(Appointment.objects.get(pk=booking.data["id"]).veterinarian_id, vet.pk)
+        self.assertTrue(Shift.objects.filter(veterinarian=vet).exists())
+
+    def test_invite_on_professional_creation(self):
+        from unittest.mock import patch
+
+        self.client.force_authenticate(self.admin)
+        data = {"full_name": "Luis", "license": "M-33", "jurisdiction": "CABA", "invite": True}
+        url = "/api/veterinarians/"
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 400)
+        data["email"] = self.admin.email
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 400)
+        self.assertFalse(Veterinarian.objects.filter(license="M-33").exists())
+        data["email"] = "luis@example.org"
+        with patch("accounts.views.enqueue_email_task", return_value=False):
+            result = self.client.post(url, data, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["access"], "invited")
+        self.assertIn("invitation_token", result.data)
 
     def test_rooms_crud_permissions_and_archive(self):
         self.client.force_authenticate(self.reception)

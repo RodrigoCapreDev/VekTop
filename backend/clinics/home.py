@@ -20,7 +20,7 @@ def patient_row(row, instant, zone):
         "patient_id": row.pet_id,
         "patient": row.pet.name,
         "owner": row.owner.full_name,
-        "professional": row.veterinarian.user.full_name,
+        "professional": row.veterinarian.full_name,
         "room": row.room.name,
         "time": instant.astimezone(zone).strftime("%H:%M"),
         "status": row.status,

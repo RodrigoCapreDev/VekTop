@@ -28,7 +28,7 @@ def _public_payload(appt):
         "branch_phone": branch.phone,
         "pet_name": appt.pet.name,
         "species": appt.pet.species.name,
-        "veterinarian_name": appt.veterinarian.user.full_name,
+        "veterinarian_name": appt.veterinarian.full_name,
         "room_name": appt.room.name,
         "day": local_start.date().isoformat(),
         "start_local": local_start.strftime("%H:%M"),

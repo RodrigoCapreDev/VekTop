@@ -95,7 +95,7 @@ class SurgeryTypeSerializer(serializers.ModelSerializer):
 
 class PreOpSerializer(serializers.ModelSerializer):
     veterinarian_id = serializers.UUIDField(read_only=True)
-    veterinarian_name = serializers.CharField(source="veterinarian.user.full_name", read_only=True)
+    veterinarian_name = serializers.CharField(source="veterinarian.full_name", read_only=True)
     veterinarian_specialty = serializers.CharField(source="veterinarian.specialty", read_only=True)
 
     class Meta:
@@ -291,7 +291,7 @@ class SurgerySerializer(serializers.ModelSerializer):
     owner_phone = serializers.CharField(source="appointment.owner.phone", read_only=True)
     veterinarian_id = serializers.UUIDField(source="appointment.veterinarian_id", read_only=True)
     veterinarian_name = serializers.CharField(
-        source="appointment.veterinarian.user.full_name", read_only=True
+        source="appointment.veterinarian.full_name", read_only=True
     )
     veterinarian_specialty = serializers.CharField(
         source="appointment.veterinarian.specialty", read_only=True

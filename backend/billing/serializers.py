@@ -381,7 +381,7 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         return pet.record_number if pet else ""
 
     def get_veterinarian_name(self, obj):
-        return obj.encounter.veterinarian.user.full_name if obj.encounter_id else ""
+        return obj.encounter.veterinarian.full_name if obj.encounter_id else ""
 
     def get_surgery_id(self, obj):
         surgery = order_surgery(obj)

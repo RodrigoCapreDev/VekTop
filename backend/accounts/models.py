@@ -57,7 +57,24 @@ class User(ClinicRecord, AbstractBaseUser, PermissionsMixin):
 
 
 class Veterinarian(ClinicRecord):
-    user = models.OneToOneField(User, on_delete=models.PROTECT, limit_choices_to={"role": "veterinarian"})
+    user = models.OneToOneField(
+        User, on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={"role": "veterinarian"}
+    )
+    schedule_name = models.CharField(max_length=160, blank=True)
+
+    @property
+    def full_name(self):
+        return self.user.full_name if self.user_id else self.schedule_name
+
+    @staticmethod
+    def schedulable(prefix=""):
+        return (
+            models.Q(**{prefix + "user__is_active": True})
+            | models.Q(**{prefix + "user__isnull": True})
+            | (models.Q(**{prefix + "user__userinvitation__accepted": False})
+               & ~models.Q(**{prefix + "schedule_name": ""}))
+        )
+
     license = models.CharField(max_length=64)
     jurisdiction = models.CharField(max_length=100)
     specialty = models.CharField(max_length=120, blank=True)
@@ -65,6 +82,10 @@ class Veterinarian(ClinicRecord):
 
     class Meta(ClinicRecord.Meta):
         constraints = ClinicRecord.Meta.constraints + [
+            models.CheckConstraint(
+                condition=models.Q(user__isnull=False) | ~models.Q(schedule_name=""),
+                name="vet_has_identity",
+            ),
             models.UniqueConstraint(fields=["clinic", "jurisdiction", "license"], name="vet_license_key"),
         ]
 

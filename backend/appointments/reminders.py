@@ -121,7 +121,7 @@ def build_reminder_email(appointment):
         ("Paciente", appointment.pet.name),
         ("Fecha", day_label),
         ("Horario", time_range),
-        ("Profesional", appointment.veterinarian.user.full_name),
+        ("Profesional", appointment.veterinarian.full_name),
         ("Lugar", appointment.room.name),
     ]
     if branch.address:

@@ -127,7 +127,7 @@ class EncounterSerializer(serializers.ModelSerializer):
     owner_id = serializers.UUIDField(read_only=True)
     owner_name = serializers.CharField(source="owner.full_name", read_only=True)
     veterinarian_id = serializers.UUIDField(read_only=True)
-    veterinarian_name = serializers.CharField(source="veterinarian.user.full_name", read_only=True)
+    veterinarian_name = serializers.CharField(source="veterinarian.full_name", read_only=True)
     veterinarian_specialty = serializers.CharField(source="veterinarian.specialty", read_only=True)
     room_id = serializers.UUIDField(read_only=True)
     room_name = serializers.CharField(source="room.name", read_only=True)
