@@ -25,7 +25,7 @@ Estas preferencias orientan las decisiones que el usuario deja abiertas. Si pide
 
 ### Criterios visuales
 
-- Para editar un dato o una ficha, preferí un lápiz visible junto al nombre, sin texto, borde ni fondo verde claro. Usá un tono neutro, un área cómoda para tocar, nombre accesible, ayuda al pasar el cursor y foco visible. Conservá el texto cuando el significado del ícono sea ambiguo.
+- Para editar un dato o una ficha, preferí un lápiz visible en el extremo derecho del encabezado de la ficha, separado del nombre y las alertas, sin texto, borde ni fondo propio. Usá un tono neutro, un área cómoda para tocar, nombre accesible, ayuda al pasar el cursor y foco visible. Conservá el texto cuando el significado del ícono sea ambiguo.
 - Dejá las acciones frecuentes a la vista y agrupá las delicadas en «Más acciones» con confirmación. En filtros, preferí el embudo con menú flotante que mantiene la tabla en su lugar. Permití desmarcar con otro clic y combinar opciones compatibles.
 
 La referencia es una web moderna con el orden de una ficha clínica. Tomá de la planilla la alineación, la densidad y el orden de lectura. Evitá la cuadrícula visible, los renglones y las franjas de color en cada campo.

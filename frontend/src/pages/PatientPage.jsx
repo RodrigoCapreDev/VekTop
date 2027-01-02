@@ -204,8 +204,6 @@ function Profile({
   }
 
   const carnetFields = [
-    ["Especie", p.species || "Sin dato", ""],
-    ["Raza", p.breed || "Sin dato", ""],
     ["Color", p.color || "Sin dato", ""],
     [
       isDeceased ? "Edad al fallecer" : "Edad",
@@ -221,78 +219,23 @@ function Profile({
   return <>
     {/* Header tipo carnet del paciente */}
     <header className="mb-6 shrink-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
-      <div className={"flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r px-5 py-2.5 text-xs " + (
-        isDeceased ? "from-slate-600 to-slate-700 text-slate-100" : "from-teal-700 to-teal-800 text-teal-50"
+      <div className={"flex items-center gap-2 bg-gradient-to-r pl-4 pr-1 text-xs text-white sm:pl-6 sm:pr-3 " + (
+        isDeceased ? "from-slate-600 to-slate-700" : "from-teal-700 to-teal-800"
       )}>
-        <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider">
-          <IdCard size={15}/>Carnet del paciente
+        <span className="inline-flex shrink-0 items-center gap-2 font-semibold uppercase tracking-wider">
+          <IdCard size={15}/><span>Carnet<span className="hidden sm:inline"> del paciente</span></span>
         </span>
-        <div className="flex items-center gap-2">
-          {isDeceased && (
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white">
-              Fallecido · {shortDate(p.deceasedOn)}
-            </span>
-          )}
-          <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono font-semibold text-white">
-            {p.record}
-          </span>
-        </div>
-      </div>
-
-      <div className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className={"relative grid size-16 shrink-0 place-items-center rounded-2xl border " + (
-            isDeceased ? "border-slate-200 bg-slate-100 text-slate-600" : "border-teal-100 bg-teal-50 text-teal-800"
-          )}>
-            <SpeciesIcon size={30}/>
-          </div>
-          <div className="min-w-0 flex-1 basis-56">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="break-words text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-                {p.pet}
-              </h1>
-              <button type="button" aria-label="Editar paciente" title="Editar paciente" onClick={() => edit(true)}
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-teal-700">
-                <Pencil size={17} aria-hidden="true"/>
-              </button>
-              {isDeceased && (
-                <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                  Fallecido · {shortDate(p.deceasedOn)}
-                </span>
-              )}
-              {p.alert && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
-                  <TriangleAlert size={14}/>{p.alert}
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 text-sm text-slate-600">
-              {[p.species, p.breed].filter(Boolean).join(" · ")}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {!isDeceased && mine && save && (
-              <button type="button" disabled={!vets.length || !rooms.length} className="primary disabled:opacity-50"
-                onClick={() => schedule({ _overbooking: true })}>
-                <Zap size={16}/>Sobreturno
-              </button>
-            )}
-            {!isDeceased && !mine && save && (
-              <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
-                onClick={() => schedule({})}>
-                <Plus size={16}/>Agendar turno
-              </button>
-            )}
-            {!isDeceased && ["admin", "receptionist"].includes(account.role) && (
-              <button type="button" className="secondary" disabled={saving} onClick={() => run(async () => {
-                const catalog = await api("items")
-                setCatalog(catalog)
-              })}>
-                <ReceiptText size={16}/>Nueva comanda
-              </button>
-            )}
-            <button ref={trigger} type="button" className="secondary" popoverTarget={actionsId}
-              aria-expanded={actionsOpen}><Ellipsis size={16}/>Más acciones</button>
+        <span className="mr-auto truncate rounded-full bg-white/15 px-2.5 py-0.5 font-mono font-semibold" title={p.record}>
+          {p.record}
+        </span>
+        <div className="flex shrink-0 items-center" role="group" aria-label="Acciones del carnet">
+          <button type="button" aria-label="Editar paciente" title="Editar paciente" onClick={() => edit(true)}
+            className="grid size-11 place-items-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-4">
+            <Pencil size={17} aria-hidden="true"/>
+          </button>
+          <button ref={trigger} type="button" aria-label="Más acciones" title="Más acciones" popoverTarget={actionsId}
+            className="grid size-11 place-items-center rounded-md hover:bg-white/15 aria-expanded:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-4"
+            aria-expanded={actionsOpen}><Ellipsis size={20}/></button>
             <div ref={panel} id={actionsId} popover="auto" onToggle={e => setActionsOpen(e.newState === "open")}
               onClick={e => { if (e.target.closest("button")) panel.current.hidePopover() }}
               className="fixed inset-auto m-0 overflow-y-auto rounded-xl border bg-white p-1.5 text-sm text-slate-900 shadow-lg">
@@ -320,6 +263,57 @@ function Profile({
                 }}><Archive size={15}/>Archivar paciente</button>
               )}
             </div>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className={"relative grid size-12 sm:size-16 shrink-0 place-items-center rounded-2xl border " + (
+            isDeceased ? "border-slate-200 bg-slate-100 text-slate-600" : "border-teal-100 bg-teal-50 text-teal-800"
+          )}>
+            <SpeciesIcon size={30}/>
+          </div>
+          <div className="min-w-0 flex-1 basis-40">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="min-w-0 wrap-anywhere text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                {p.pet}
+              </h1>
+              {isDeceased && (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                  Fallecido · {shortDate(p.deceasedOn)}
+                </span>
+              )}
+              {p.alert && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
+                  <TriangleAlert size={14}/>{p.alert}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 wrap-anywhere text-sm text-slate-600">
+              {[p.species, p.breed].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2! max-sm:[&>button]:text-xs! max-sm:[&>button]:gap-1! max-sm:[&>button]:min-h-11">
+            {!isDeceased && mine && save && (
+              <button type="button" disabled={!vets.length || !rooms.length} className="primary disabled:opacity-50"
+                onClick={() => schedule({ _overbooking: true })}>
+                <Zap size={16}/>Sobreturno
+              </button>
+            )}
+            {!isDeceased && !mine && save && (
+              <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
+                onClick={() => schedule({})}>
+                <Plus size={16}/>Agendar turno
+              </button>
+            )}
+            {!isDeceased && ["admin", "receptionist"].includes(account.role) && (
+              <button type="button" className="secondary" disabled={saving} onClick={() => run(async () => {
+                const catalog = await api("items")
+                setCatalog(catalog)
+              })}>
+                <ReceiptText size={16}/>Nueva comanda
+              </button>
+            )}
           </div>
         </div>
 
@@ -331,9 +325,9 @@ function Profile({
         {failure && <p role="alert" className="mt-3 text-sm text-red-700">{failure}</p>}
         {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-900">{message}</p>}
 
-        <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3 border-t pt-4 text-sm">
+        <dl className="mt-5 grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(115px,1fr))] gap-2 border-t pt-4 text-sm">
           {carnetFields.map(([label, value, sub]) => (
-            <div key={label} className="rounded-lg bg-slate-50 px-3 py-2">
+            <div key={label} className="min-w-0 wrap-anywhere rounded-lg bg-slate-50 px-3 py-2 max-sm:last:odd:col-span-2">
               <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</dt>
               <dd className="mt-0.5 font-semibold text-slate-900">
                 {value}
