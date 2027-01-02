@@ -188,7 +188,7 @@ class RoomSerializer(serializers.ModelSerializer):
 
 class ShiftSerializer(serializers.ModelSerializer):
     veterinarian_id = serializers.UUIDField(read_only=True)
-    veterinarian_name = serializers.CharField(source="veterinarian.user.full_name", read_only=True)
+    veterinarian_name = serializers.CharField(source="veterinarian.full_name", read_only=True)
     veterinarian_specialty = serializers.CharField(source="veterinarian.specialty", read_only=True)
     room_id = serializers.UUIDField(read_only=True)
     room_name = serializers.CharField(source="room.name", read_only=True)
@@ -246,7 +246,7 @@ class WeeklyScheduleInputSerializer(serializers.Serializer):
         vets = {
             vet.id: vet
             for vet in Veterinarian.objects.for_user(user)
-            .filter(active=True, user__is_active=True)
+            .filter(Veterinarian.schedulable(), active=True)
             .select_related("user")
         }
         rooms = {
@@ -272,7 +272,7 @@ class WeeklyScheduleInputSerializer(serializers.Serializer):
                     day = WEEKDAYS[entry["weekday"]]
                     if other["veterinarian_id"] == entry["veterinarian_id"]:
                         raise serializers.ValidationError(
-                            f"{day} · {vet.user.full_name} ya tiene asignada la franja "
+                            f"{day} · {vet.full_name} ya tiene asignada la franja "
                             f"{other['start_local']:%H:%M}–{other['end_local']:%H:%M}."
                         )
                     if other["room_id"] == entry["room_id"]:
@@ -294,7 +294,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     owner_name = serializers.CharField(source="owner.full_name", read_only=True)
     owner_phone = serializers.CharField(source="owner.phone", read_only=True)
     veterinarian_id = serializers.UUIDField(read_only=True)
-    veterinarian_name = serializers.CharField(source="veterinarian.user.full_name", read_only=True)
+    veterinarian_name = serializers.CharField(source="veterinarian.full_name", read_only=True)
     veterinarian_specialty = serializers.CharField(source="veterinarian.specialty", read_only=True)
     room_id = serializers.UUIDField(read_only=True)
     room_name = serializers.CharField(source="room.name", read_only=True)

@@ -254,7 +254,7 @@ class SurgeryViewSet(
 
         try:
             surgeon = Veterinarian.objects.for_user(request.user).select_related("user").get(
-                pk=data["veterinarian_id"], active=True, user__is_active=True
+                Veterinarian.schedulable(), pk=data["veterinarian_id"], active=True
             )
         except Veterinarian.DoesNotExist:
             raise serializers.ValidationError("El profesional seleccionado no está disponible.")

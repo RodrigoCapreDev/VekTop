@@ -154,10 +154,10 @@ class ShiftScheduleView(APIView):
         return (
             Shift.objects.for_user(user)
             .filter(
+                Veterinarian.schedulable("veterinarian__"),
                 room__branch=branch,
                 room__active=True,
                 veterinarian__active=True,
-                veterinarian__user__is_active=True,
                 valid_from__lte=today,
             )
             .filter(Q(valid_to__isnull=True) | Q(valid_to__gte=today))
@@ -387,7 +387,7 @@ class AppointmentViewSet(
 
         try:
             vet = Veterinarian.objects.for_user(request.user).select_related("user").get(
-                pk=data["veterinarian_id"], active=True, user__is_active=True
+                Veterinarian.schedulable(), pk=data["veterinarian_id"], active=True
             )
         except Veterinarian.DoesNotExist:
             raise serializers.ValidationError("El profesional seleccionado no está disponible.")
@@ -511,7 +511,7 @@ class AppointmentViewSet(
             if "veterinarian_id" in data:
                 try:
                     vet = Veterinarian.objects.for_user(request.user).select_related("user").get(
-                        pk=data["veterinarian_id"], active=True, user__is_active=True
+                        Veterinarian.schedulable(), pk=data["veterinarian_id"], active=True
                     )
                 except Veterinarian.DoesNotExist:
                     raise serializers.ValidationError(
