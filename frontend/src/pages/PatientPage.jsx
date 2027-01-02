@@ -204,6 +204,7 @@ function Profile({
   }
 
   const carnetFields = [
+    ["Raza", p.breed || "Sin dato", ""],
     ["Color", p.color || "Sin dato", ""],
     [
       isDeceased ? "Edad al fallecer" : "Edad",
@@ -290,7 +291,7 @@ function Profile({
               )}
             </div>
             <p className="mt-0.5 wrap-anywhere text-sm text-slate-600">
-              {[p.species, p.breed].filter(Boolean).join(" · ")}
+              {p.species}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2! max-sm:[&>button]:text-xs! max-sm:[&>button]:gap-1! max-sm:[&>button]:min-h-11">
@@ -325,7 +326,7 @@ function Profile({
         {failure && <p role="alert" className="mt-3 text-sm text-red-700">{failure}</p>}
         {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-900">{message}</p>}
 
-        <dl className="mt-5 grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(115px,1fr))] gap-2 border-t pt-4 text-sm">
+        <dl className="mt-5 grid grid-cols-2 sm:grid-cols-[1.4fr_1fr_1fr] xl:grid-cols-[1.5fr_repeat(5,minmax(0,1fr))] gap-2 border-t pt-4 text-sm">
           {carnetFields.map(([label, value, sub]) => (
             <div key={label} className="min-w-0 wrap-anywhere rounded-lg bg-slate-50 px-3 py-2 max-sm:last:odd:col-span-2">
               <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</dt>
