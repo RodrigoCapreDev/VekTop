@@ -1,15 +1,21 @@
 import unicodedata
+from datetime import date
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.db.models import CharField, Count, Exists, F, Func, OuterRef, Prefetch, Q, Value
 from django.db.models.functions import Coalesce
+from django.utils.timezone import now
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from accounts.models import AuditEvent
+from appointments.models import Appointment, Reminder
 from clinics.models import Clinic
+from surgery.models import Surgery
 from .models import Owner, Pet, Vaccination
 from .serializers import OwnerSerializer, PetSerializer
 
@@ -64,6 +70,8 @@ class DirectoryViewSet(viewsets.ModelViewSet):
             owner=record, active=True
         ).exists():
             raise serializers.ValidationError("El cliente todavía tiene pacientes activos.")
+        if isinstance(record, Pet) and record.deceased_on is not None:
+            raise serializers.ValidationError("Este paciente ya está registrado como fallecido.")
         record.active = False
         record.save(update_fields=["active", "updated_at"])
         return Response(status=204)
@@ -184,12 +192,104 @@ class PetViewSet(DirectoryViewSet):
         rows = Vaccination.objects.for_user(request.user).filter(pet=self.get_object()).order_by("-administered_on", "id")
         return Response(list(rows.values("id", "vaccine__name", "administered_on", "dose", "lot", "source", "next_due_on")))
 
-    def get_queryset(self):
-        qs = (
-            Pet.objects.for_user(self.request.user)
-            .filter(active=True)
-            .select_related("owner", "species", "breed")
+    @action(detail=True, methods=["post"], url_path="deceased")
+    @transaction.atomic
+    def mark_deceased(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        pet = self.get_object()
+        current = now()
+        clinic_today = current.astimezone(ZoneInfo(clinic.timezone)).date()
+        raw_date = request.data.get("deceased_on")
+        if raw_date in (None, ""):
+            deceased_on = clinic_today
+        else:
+            try:
+                deceased_on = date.fromisoformat(str(raw_date).strip())
+            except ValueError:
+                raise serializers.ValidationError({"deceased_on": "Ingresá una fecha válida."})
+        if deceased_on > clinic_today:
+            raise serializers.ValidationError({"deceased_on": "La fecha de fallecimiento no puede ser futura."})
+        if pet.birth_date and deceased_on < pet.birth_date:
+            raise serializers.ValidationError(
+                {"deceased_on": "La fecha de fallecimiento no puede ser anterior al nacimiento."}
+            )
+
+        pet.deceased_on = deceased_on
+        pet.active = False
+        pet.save(update_fields=["deceased_on", "active", "updated_at"])
+
+        future_appts = Appointment.objects.filter(
+            clinic=clinic,
+            pet=pet,
+            status__in=["pending", "confirmed"],
+            starts_at__gte=current,
         )
+        appt_ids = list(future_appts.values_list("pk", flat=True))
+        cancelled_appts = 0
+        if appt_ids:
+            cancelled_appts = Appointment.objects.filter(clinic=clinic, pk__in=appt_ids).update(
+                status="cancelled", updated_at=current
+            )
+            Surgery.objects.filter(
+                clinic=clinic, appointment_id__in=appt_ids, status="planned"
+            ).update(status="cancelled", updated_at=current)
+
+        cancelled_reminders = Reminder.objects.filter(
+            clinic=clinic, appointment__pet=pet, status="pending"
+        ).update(status="cancelled", updated_at=current)
+
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="patients.pet.mark_deceased",
+            entity="Pet",
+            entity_id=pet.pk,
+            reason=f"{deceased_on.isoformat()} · {cancelled_appts} turnos cancelados",
+        )
+        return Response(
+            {
+                **self.get_serializer(pet).data,
+                "cancelled_appointments": cancelled_appts,
+                "cancelled_reminders": cancelled_reminders,
+            }
+        )
+
+    @action(detail=True, methods=["post"], url_path="restore")
+    @transaction.atomic
+    def restore(self, request, pk=None):
+        clinic = Clinic.objects.select_for_update().get(pk=request.user.clinic_id)
+        pet = self.get_object()
+        if pet.deceased_on is None:
+            return Response(self.get_serializer(pet).data)
+        pet.deceased_on = None
+        pet.active = True
+        pet.save(update_fields=["deceased_on", "active", "updated_at"])
+        AuditEvent.objects.create(
+            clinic=clinic,
+            actor=request.user,
+            action="patients.pet.restore",
+            entity="Pet",
+            entity_id=pet.pk,
+        )
+        return Response(self.get_serializer(pet).data)
+
+    def get_queryset(self):
+        qs = Pet.objects.for_user(self.request.user).select_related("owner", "species", "breed")
+        if self.action != "list":
+            return qs.filter(Q(active=True) | Q(deceased_on__isnull=False))
+
+        status_param = (self.request.query_params.get("status") or "").strip().lower()
+        include_deceased = self.request.query_params.get("include_deceased") in ("1", "true")
+        if status_param == "deceased":
+            qs = qs.filter(deceased_on__isnull=False)
+            ordering = ("-deceased_on", "name", "id")
+        elif status_param == "all" or include_deceased:
+            qs = qs.filter(Q(active=True) | Q(deceased_on__isnull=False))
+            ordering = (F("deceased_on").asc(nulls_first=True), "name", "id")
+        else:
+            qs = qs.filter(active=True, deceased_on__isnull=True)
+            ordering = ("name", "id")
+
         owner_id = (self.request.query_params.get("owner_id") or "").strip()
         if owner_id:
             try:
@@ -225,4 +325,4 @@ class PetViewSet(DirectoryViewSet):
                     | Q(owner__document__icontains=raw_term)
                     | Q(_breed_fold__icontains=term)
                 )
-        return qs.order_by("name", "id")
+        return qs.order_by(*ordering)

@@ -63,6 +63,7 @@ class Pet(ClinicRecord):
     alert = models.CharField(max_length=255, blank=True)
     notes = models.TextField(blank=True)
     neutered = models.BooleanField(null=True, blank=True)
+    deceased_on = models.DateField(null=True, blank=True)
     active = models.BooleanField(default=True)
 
     class Meta(ClinicRecord.Meta):
@@ -75,6 +76,10 @@ class Pet(ClinicRecord):
                 fields=["clinic", "owner", "active"],
                 name="pet_clinic_owner_active_idx",
             ),
+            models.Index(
+                fields=["clinic", "deceased_on", "name", "id"],
+                name="pet_clinic_deceased_name_idx",
+            ),
         ]
         constraints = ClinicRecord.Meta.constraints + [
             models.CheckConstraint(
@@ -82,6 +87,10 @@ class Pet(ClinicRecord):
             ),
             models.CheckConstraint(
                 condition=models.Q(sex__in=["unknown", "male", "female"]), name="pet_sex_valid"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(deceased_on__isnull=True) | models.Q(active=False),
+                name="pet_deceased_inactive",
             ),
             models.UniqueConstraint(
                 fields=["clinic", "record_number"], name="pet_record_number_key"

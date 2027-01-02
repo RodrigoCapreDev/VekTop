@@ -1,7 +1,13 @@
+from datetime import date, timedelta
+
+from django.core.management import call_command
+from django.utils.timezone import now
 from rest_framework.test import APIClient, APITestCase
 
-from accounts.models import User
-from clinics.models import Clinic
+from accounts.models import User, Veterinarian
+from appointments.models import Appointment, Reminder, Room, Shift
+from clinics.models import Branch, Clinic
+from surgery.models import Surgery, SurgeryType
 from .models import Owner, Pet, Species
 
 
@@ -119,3 +125,176 @@ class DirectoryTests(APITestCase):
         by_pet = self.client.get("/api/clients/?q=michi&limit=5").data
         self.assertEqual(len(by_pet), 1)
         self.assertEqual(by_pet[0]["id"], str(owner1.pk))
+
+    def test_mark_deceased_cancels_future_appointments_reminders_and_blocks_new(self):
+        branch = Branch.objects.create(clinic=self.clinic, name="Central")
+        room = Room.objects.create(clinic=self.clinic, branch=branch, name="C1", kind="consultation")
+        surg_room = Room.objects.create(clinic=self.clinic, branch=branch, name="Q1", kind="surgery")
+        vet_user = User.objects.create_user(
+            "vet@a.test", clinic=self.clinic, role="veterinarian", full_name="Dra. Vet"
+        )
+        vet = Veterinarian.objects.create(
+            clinic=self.clinic, user=vet_user, license="MP-1", jurisdiction="CABA"
+        )
+        target_day = (now() + timedelta(days=3)).date()
+        Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=vet,
+            room=room,
+            weekday=target_day.isoweekday(),
+            start_local="09:00",
+            end_local="18:00",
+            slot_minutes=30,
+            valid_from=target_day - timedelta(days=7),
+        )
+        Shift.objects.create(
+            clinic=self.clinic,
+            veterinarian=vet,
+            room=surg_room,
+            weekday=target_day.isoweekday(),
+            start_local="08:00",
+            end_local="09:00",
+            slot_minutes=60,
+            valid_from=target_day - timedelta(days=7),
+        )
+        species = Species.objects.create(clinic=self.clinic, name="Perro")
+        owner = Owner.objects.create(
+            clinic=self.clinic,
+            full_name="Ana Tutora",
+            phone="1155551234",
+            email="ana@clinicanorte.com.ar",
+        )
+        pet = Pet.objects.create(
+            clinic=self.clinic,
+            owner=owner,
+            record_number="HC-50",
+            name="Rocco",
+            species=species,
+            birth_date=date(2015, 5, 10),
+        )
+        appt = Appointment.objects.create(
+            clinic=self.clinic,
+            pet=pet,
+            owner=owner,
+            veterinarian=vet,
+            room=surg_room,
+            starts_at=now() + timedelta(days=2),
+            ends_at=now() + timedelta(days=2, hours=1),
+            status="confirmed",
+            reason="Cirugía",
+            created_by=self.user,
+        )
+        stype = SurgeryType.objects.create(clinic=self.clinic, code="EST", name="Esterilización")
+        surgery = Surgery.objects.create(clinic=self.clinic, appointment=appt, surgery_type=stype)
+        reminder = Reminder.objects.create(
+            clinic=self.clinic,
+            appointment=appt,
+            channel="email",
+            scheduled_at=now() + timedelta(days=1),
+            target_start=appt.starts_at,
+            status="pending",
+        )
+
+        # Validation: cannot set deceased before birth_date or in the future.
+        self.assertEqual(
+            self.client.post(f"/api/patients/{pet.pk}/deceased/", {"deceased_on": "2010-01-01"}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(f"/api/patients/{pet.pk}/deceased/", {"deceased_on": "2999-01-01"}).status_code,
+            400,
+        )
+
+        # Mark deceased today -> cancels future appointment, planned surgery, and pending reminder.
+        today_str = now().date().isoformat()
+        res = self.client.post(f"/api/patients/{pet.pk}/deceased/", {"deceased_on": today_str})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["deceased_on"], today_str)
+        self.assertFalse(res.data["active"])
+        self.assertEqual(res.data["cancelled_appointments"], 1)
+        self.assertEqual(res.data["cancelled_reminders"], 1)
+
+        appt.refresh_from_db()
+        surgery.refresh_from_db()
+        reminder.refresh_from_db()
+        self.assertEqual(appt.status, "cancelled")
+        self.assertEqual(surgery.status, "cancelled")
+        self.assertEqual(reminder.status, "cancelled")
+
+        # Excluded from default active list, visible in status=deceased, include_deceased=1, and detail.
+        self.assertEqual(self.client.get("/api/patients/").data, [])
+        self.assertEqual(len(self.client.get("/api/patients/?status=deceased").data), 1)
+        self.assertEqual(
+            len(self.client.get(f"/api/patients/?owner_id={owner.pk}&include_deceased=1").data), 1
+        )
+        self.assertEqual(self.client.get(f"/api/patients/{pet.pk}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/patients/{pet.pk}/vaccinations/").status_code, 200)
+
+        # Blocks new appointments and surgeries with explicit deceased message.
+        bad_appt = self.client.post(
+            "/api/appointments/",
+            {
+                "pet_id": str(pet.pk),
+                "veterinarian_id": str(vet.pk),
+                "day": target_day.isoformat(),
+                "start_local": "10:00",
+                "end_local": "10:30",
+                "reason": "Control",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_appt.status_code, 400)
+        self.assertIn("fallecido", str(bad_appt.data).lower())
+
+        bad_surg = self.client.post(
+            "/api/surgeries/",
+            {
+                "pet_id": str(pet.pk),
+                "surgery_type_id": str(stype.pk),
+                "veterinarian_id": str(vet.pk),
+                "room_id": str(surg_room.pk),
+                "day": target_day.isoformat(),
+                "start_local": "08:00",
+                "end_local": "09:00",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_surg.status_code, 400)
+        self.assertIn("fallecido", str(bad_surg.data).lower())
+
+        # Restore returns pet to active roster.
+        restored = self.client.post(f"/api/patients/{pet.pk}/restore/", {})
+        self.assertEqual(restored.status_code, 200, restored.data)
+        self.assertIsNone(restored.data["deceased_on"])
+        self.assertTrue(restored.data["active"])
+        self.assertEqual(len(self.client.get("/api/patients/").data), 1)
+
+    def test_backfill_deceased_pets_command(self):
+        species = Species.objects.create(clinic=self.clinic, name="Canino")
+        owner = Owner.objects.create(clinic=self.clinic, full_name="Carlos", phone="")
+        pet = Pet.objects.create(
+            clinic=self.clinic,
+            owner=owner,
+            record_number="1003",
+            name="Toby",
+            species=species,
+            active=False,
+            notes="Fallecido: 14/08/2025\nÚltima visita (migración): 14/08/2025\nAlta anterior: 12/01/2015",
+        )
+
+        # Dry run makes no changes.
+        call_command("backfill_deceased_pets", "--dry-run", f"--clinic-id={self.clinic.pk}")
+        pet.refresh_from_db()
+        self.assertIsNone(pet.deceased_on)
+
+        # Real run extracts date, preserves remaining notes, and is idempotent.
+        call_command("backfill_deceased_pets", f"--clinic-id={self.clinic.pk}")
+        pet.refresh_from_db()
+        self.assertEqual(pet.deceased_on, date(2025, 8, 14))
+        self.assertFalse(pet.active)
+        self.assertNotIn("Fallecido:", pet.notes)
+        self.assertIn("Alta anterior: 12/01/2015", pet.notes)
+
+        call_command("backfill_deceased_pets", f"--clinic-id={self.clinic.pk}")
+        pet.refresh_from_db()
+        self.assertEqual(pet.deceased_on, date(2025, 8, 14))

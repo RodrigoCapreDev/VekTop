@@ -236,9 +236,13 @@ class SurgeryViewSet(
 
         try:
             pet = Pet.objects.for_user(request.user).select_related("owner", "species").get(
-                pk=data["pet_id"], active=True, owner__active=True
+                pk=data["pet_id"], owner__active=True
             )
         except Pet.DoesNotExist:
+            raise serializers.ValidationError("El paciente seleccionado no está disponible.")
+        if pet.deceased_on is not None:
+            raise serializers.ValidationError("No se puede programar una cirugía para un paciente fallecido.")
+        if not pet.active:
             raise serializers.ValidationError("El paciente seleccionado no está disponible.")
 
         try:

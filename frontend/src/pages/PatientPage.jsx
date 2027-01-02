@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useId, useRef, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
 import { Link, Navigate, useOutletContext, useParams, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
-  MessageCircle, Pencil, Plus, Syringe, TriangleAlert, User, Zap,
+  MessageCircle, Pencil, Plus, RotateCcw, Syringe, TriangleAlert, User, X, Zap,
 } from "lucide-react"
 import { formatDay, localDay, states } from "../data/mockData"
 import { shortDate, summary } from "../data/patients"
 import { isCatSpecies } from "../data/remoteSearch"
+import DateTimeField from "../components/DateTimeField"
 import PatientForm from "../components/PatientForm"
 import AppointmentModal from "../components/appointments/AppointmentModal"
 import WaitTimer, { OverbookingBadge } from "../components/appointments/WaitTimer"
@@ -39,9 +40,9 @@ function VaccinationHistory({ patientId }) {
   </section>
 }
 
-function ageLabel(birth) {
+function ageLabel(birth, refDate = localDay()) {
   if (!birth) return "Sin dato"
-  const date = localDay()
+  const date = refDate || localDay()
   const years = Number(date.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(date.slice(5) < birth.slice(5))
   if (years >= 1) return years === 1 ? "1 año" : years + " años"
   const months = (Number(date.slice(0, 4)) - Number(birth.slice(0, 4))) * 12 +
@@ -49,6 +50,83 @@ function ageLabel(birth) {
     Number(date.slice(8, 10) < birth.slice(8, 10))
   if (months <= 0) return "Menos de 1 mes"
   return months === 1 ? "1 mes" : months + " meses"
+}
+
+function DeceasedDialog({ pet, close, submit }) {
+  const ref = useRef(null)
+  const idPrefix = useId()
+  const [deceasedOn, setDeceasedOn] = useState(localDay)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  useEffect(() => { ref.current.showModal() }, [])
+
+  async function handleConfirm(e) {
+    e.preventDefault()
+    if (!deceasedOn) {
+      setError("Indicá la fecha de fallecimiento.")
+      return
+    }
+    setBusy(true)
+    setError("")
+    try {
+      await submit(deceasedOn)
+      ref.current.close()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
+      className="panel m-auto w-[min(94vw,460px)] backdrop:bg-slate-900/35">
+      <form className="grid gap-4 text-sm" onSubmit={handleConfirm}>
+        <div className="flex items-center justify-between">
+          <h2 id={idPrefix + "-title"} className="text-lg font-semibold text-slate-900">
+            Registrar fallecimiento
+          </h2>
+          <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            onClick={() => ref.current.close()}><X size={18}/></button>
+        </div>
+
+        <p className="text-slate-600">
+          Se registrará a <strong className="text-slate-900">{pet.pet}</strong> como fallecido. La historia clínica y las vacunas seguirán disponibles para consulta.
+        </p>
+
+        <div>
+          <label htmlFor={idPrefix + "-date"} className="block font-medium text-slate-700">
+            Fecha de fallecimiento
+          </label>
+          <DateTimeField
+            id={idPrefix + "-date"}
+            type="date"
+            required
+            max={localDay()}
+            min={pet.birth || undefined}
+            value={deceasedOn}
+            onChange={e => setDeceasedOn(e.target.value)}
+            className="field mt-1.5"
+          />
+        </div>
+
+        <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+          Los turnos futuros pendientes y sus recordatorios por correo se cancelarán automáticamente. No se podrán agendar nuevos turnos para este paciente.
+        </p>
+
+        {error && <p role="alert" className="text-red-700">{error}</p>}
+
+        <div className="flex justify-end gap-2 border-t pt-3">
+          <button type="button" className="secondary" disabled={busy} onClick={() => ref.current.close()}>
+            Cancelar
+          </button>
+          <button type="submit" disabled={busy} className="primary bg-slate-800! hover:bg-slate-900! disabled:opacity-50">
+            {busy ? "Guardando…" : "Confirmar fallecimiento"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
 }
 
 export default function PatientPage(props) {
@@ -87,13 +165,17 @@ function Profile({
   owners,
   closeEncounter,
   archive,
+  markDeceased,
+  restoreDeceased,
 }) {
   const [editing, edit] = useState(false)
+  const [markingDeceased, setMarkingDeceased] = useState(false)
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
   const [activeTab, setActiveTab] = useState("history")
   const [message, notify] = useState("")
 
+  const isDeceased = Boolean(p.deceasedOn)
   const { visits, upcoming } = summary(p, items)
   const others = patients.filter(a => a.id !== p.id && a.ownerId === p.ownerId)
   const dirty = notes !== (p.notes || "")
@@ -117,7 +199,12 @@ function Profile({
     ["Especie", p.species || "Sin dato", ""],
     ["Raza", p.breed || "Sin dato", ""],
     ["Color", p.color || "Sin dato", ""],
-    ["Edad", ageLabel(p.birth), p.birth ? shortDate(p.birth) : ""],
+    [
+      isDeceased ? "Edad al fallecer" : "Edad",
+      ageLabel(p.birth, isDeceased ? p.deceasedOn : localDay()),
+      p.birth ? shortDate(p.birth) : "",
+    ],
+    ...(isDeceased ? [["Fallecimiento", shortDate(p.deceasedOn), ""]] : []),
     ["Peso de ref.", p.weight ? Number(p.weight).toLocaleString("es-AR") + " kg" : "Sin dato", ""],
     ["Sexo", p.sex || "Sin dato", ""],
     ["Castración", p.neutered || "Sin dato", ""],
@@ -126,18 +213,29 @@ function Profile({
   return <>
     {/* Header tipo carnet del paciente */}
     <header className="mb-6 shrink-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-teal-700 to-teal-800 px-5 py-2.5 text-xs text-teal-50">
+      <div className={"flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r px-5 py-2.5 text-xs " + (
+        isDeceased ? "from-slate-600 to-slate-700 text-slate-100" : "from-teal-700 to-teal-800 text-teal-50"
+      )}>
         <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider">
           <IdCard size={15}/>Carnet del paciente
         </span>
-        <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono font-semibold text-white">
-          {p.record}
-        </span>
+        <div className="flex items-center gap-2">
+          {isDeceased && (
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white">
+              Fallecido · {shortDate(p.deceasedOn)}
+            </span>
+          )}
+          <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono font-semibold text-white">
+            {p.record}
+          </span>
+        </div>
       </div>
 
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="relative grid size-16 shrink-0 place-items-center rounded-2xl border border-teal-100 bg-teal-50 text-teal-800">
+          <div className={"relative grid size-16 shrink-0 place-items-center rounded-2xl border " + (
+            isDeceased ? "border-slate-200 bg-slate-100 text-slate-600" : "border-teal-100 bg-teal-50 text-teal-800"
+          )}>
             <SpeciesIcon size={30}/>
           </div>
           <div className="min-w-0 flex-1 basis-56">
@@ -145,6 +243,11 @@ function Profile({
               <h1 className="break-words text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
                 {p.pet}
               </h1>
+              {isDeceased && (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                  Fallecido · {shortDate(p.deceasedOn)}
+                </span>
+              )}
               {p.alert && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
                   <TriangleAlert size={14}/>{p.alert}
@@ -159,13 +262,13 @@ function Profile({
             <button type="button" className="secondary" onClick={() => edit(true)}>
               <Pencil size={15}/>Editar
             </button>
-            {mine && save && (
+            {!isDeceased && mine && save && (
               <button type="button" disabled={!vets.length || !rooms.length} className="primary disabled:opacity-50"
                 onClick={() => schedule({ _overbooking: true })}>
                 <Zap size={16}/>Sobreturno
               </button>
             )}
-            {!mine && save && (
+            {!isDeceased && !mine && save && (
               <button type="button" disabled={!vets.length} className="primary disabled:opacity-50"
                 onClick={() => schedule({})}>
                 <Plus size={16}/>Agendar turno
@@ -173,6 +276,13 @@ function Profile({
             )}
           </div>
         </div>
+
+        {isDeceased && (
+          <p className="mt-4 rounded-xl bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
+            Paciente fallecido el <strong>{shortDate(p.deceasedOn)}</strong>. Su historia clínica y carnet de vacunas siguen disponibles para consulta; los turnos nuevos y recordatorios quedan bloqueados.
+          </p>
+        )}
+        {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-900">{message}</p>}
 
         <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3 border-t pt-4 text-sm">
           {carnetFields.map(([label, value, sub]) => (
@@ -323,17 +433,50 @@ function Profile({
           </button>
         </section>
         {failure && <p role="alert" className="text-red-700">{failure}</p>}
-        {archive && (
-          <button type="button" disabled={saving} className="secondary text-red-700" onClick={() => {
-            if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el cliente.")) run(archive)
-          }}>Archivar paciente</button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {!isDeceased && markDeceased && (
+            <button type="button" disabled={saving} className="secondary text-slate-700"
+              onClick={() => setMarkingDeceased(true)}>
+              Registrar fallecimiento
+            </button>
+          )}
+          {isDeceased && restoreDeceased && (
+            <button type="button" disabled={saving} className="secondary text-slate-700" onClick={() => {
+              if (window.confirm(`¿Deshacer el registro de fallecimiento de ${p.pet} y devolverlo a pacientes activos?`)) {
+                run(async () => {
+                  await restoreDeceased()
+                  notify("Registro de fallecimiento deshecho. El paciente volvió a figurar activo.")
+                })
+              }
+            }}>
+              <RotateCcw size={14}/>Deshacer fallecimiento
+            </button>
+          )}
+          {!isDeceased && archive && (
+            <button type="button" disabled={saving} className="secondary text-red-700" onClick={() => {
+              if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el cliente.")) run(archive)
+            }}>Archivar paciente</button>
+          )}
+        </div>
       </aside>
     </div>
 
     {editing && (
       <PatientForm owners={owners} patient={p} close={() => edit(false)}
         submit={async values => { await update(values); edit(false) }}/>
+    )}
+    {markingDeceased && (
+      <DeceasedDialog
+        pet={p}
+        close={() => setMarkingDeceased(false)}
+        submit={async deceasedOn => {
+          const info = await markDeceased(deceasedOn)
+          const extra = info.cancelledAppointments
+            ? ` Se cancelaron ${info.cancelledAppointments} ${info.cancelledAppointments === 1 ? "turno futuro" : "turnos futuros"} y sus recordatorios.`
+            : ""
+          notify(`Fallecimiento registrado (${shortDate(deceasedOn)}).${extra}`)
+        }}
+      />
     )}
     {appointment && (
       <AppointmentModal

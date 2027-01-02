@@ -411,11 +411,16 @@ class AppointmentCreateSerializer(serializers.Serializer):
     def resolve_pet(self, clinic, user, data):
         if "pet_id" in data:
             try:
-                return Pet.objects.for_user(user).select_related("owner", "species").get(
-                    pk=data["pet_id"], active=True, owner__active=True
+                pet = Pet.objects.for_user(user).select_related("owner", "species").get(
+                    pk=data["pet_id"], owner__active=True
                 )
             except Pet.DoesNotExist:
                 raise serializers.ValidationError("El paciente seleccionado no está disponible.")
+            if pet.deceased_on is not None:
+                raise serializers.ValidationError("No se pueden agendar turnos para un paciente fallecido.")
+            if not pet.active:
+                raise serializers.ValidationError("El paciente seleccionado no está disponible.")
+            return pet
         pet_serializer = PetSerializer(
             data=self.initial_data.get("quick_pet"), context=self.context
         )

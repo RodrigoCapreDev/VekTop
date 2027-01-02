@@ -290,6 +290,7 @@ export default function ClinicalHistoryPanel({
   onCloseEncounter,
 }) {
   const canWrite = account?.role === "admin" || account?.role === "veterinarian"
+  const canCreateNew = canWrite && !patient.deceasedOn
   const [kindFilter, setKindFilter] = useState("all")
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
@@ -415,7 +416,7 @@ export default function ClinicalHistoryPanel({
             className="field mt-0 py-1.5 pl-8 text-xs"/>
         </div>
 
-        {canWrite && (
+        {canCreateNew && (
           <button type="button" disabled={!vets.length || !rooms.length}
             onClick={() => editVisit("nueva")}
             className="primary disabled:opacity-50">
@@ -439,7 +440,7 @@ export default function ClinicalHistoryPanel({
               ? "No encontramos evoluciones con ese filtro."
               : "Todavía no hay evoluciones en la historia clínica."}
           </p>
-          {canWrite && !encounters.length && (
+          {canCreateNew && !encounters.length && (
             <p className="mt-1 text-xs text-slate-600">
               Usá <strong>Nueva evolución</strong> para registrar la primera consulta con signos vitales, examen físico, diagnóstico y tratamiento.
             </p>

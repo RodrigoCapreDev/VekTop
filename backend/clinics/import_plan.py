@@ -288,6 +288,7 @@ class ImportPlan:
         defuncion_raw = data["defuncion"].strip()
         defuncion_norm = _norm(defuncion_raw)
         is_deceased = bool(defuncion_raw) and defuncion_norm not in EMPTY_PLACEHOLDERS and defuncion_norm not in BOOL_FALSE
+        deceased_on = parse_flexible_date(defuncion_raw) if is_deceased else None
         pet_active = not is_deceased
 
         pet_key = (owner.pk, data["paciente"].casefold(), pet_active)
@@ -295,7 +296,7 @@ class ImportPlan:
             raise ValueError("Ya hay un paciente con ese nombre para el mismo tutor.")
 
         notes_parts = []
-        if is_deceased:
+        if is_deceased and not deceased_on:
             notes_parts.append(f"Fallecido: {format_date_or_text(defuncion_raw)}")
         reproductor_val = _norm(data["reproductor"])
         if reproductor_val in BOOL_TRUE:
@@ -345,6 +346,7 @@ class ImportPlan:
                 birth_date=birth,
                 coat_color=coat_color,
                 neutered=neutered,
+                deceased_on=deceased_on,
                 notes="\n".join(notes_parts),
                 active=pet_active,
             )

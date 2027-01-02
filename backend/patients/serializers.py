@@ -64,9 +64,9 @@ class PetSerializer(serializers.ModelSerializer):
         fields = [
             "id", "record_number", "name", "owner", "owner_id", "species", "breed", "coat_color",
             "birth_date", "estimated_birth", "sex", "neutered", "reference_weight_kg",
-            "alert", "notes",
+            "alert", "notes", "deceased_on", "active",
         ]
-        read_only_fields = ["record_number"]
+        read_only_fields = ["record_number", "deceased_on", "active"]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

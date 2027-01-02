@@ -388,9 +388,13 @@ class EncounterViewSet(
                 pet = (
                     Pet.objects.for_user(request.user)
                     .select_related("owner")
-                    .get(pk=data["pet_id"], active=True, owner__active=True)
+                    .get(pk=data["pet_id"], owner__active=True)
                 )
             except Pet.DoesNotExist:
+                raise serializers.ValidationError("El paciente seleccionado no está disponible.")
+            if pet.deceased_on is not None:
+                raise serializers.ValidationError("No se puede abrir una nueva consulta para un paciente fallecido.")
+            if not pet.active:
                 raise serializers.ValidationError("El paciente seleccionado no está disponible.")
             owner = pet.owner
             vet = resolve_author(request, data.get("veterinarian_id"))

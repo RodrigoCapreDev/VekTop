@@ -37,6 +37,8 @@ def _process_one_reminder(reminder_id):
         still_valid = (
             reminder.clinic.active
             and reminder.clinic.email_notifications_enabled
+            and appt.pet.active
+            and appt.pet.deceased_on is None
             and appt.status in ("pending", "confirmed")
             and appt.starts_at > current
             and appt.starts_at == reminder.target_start

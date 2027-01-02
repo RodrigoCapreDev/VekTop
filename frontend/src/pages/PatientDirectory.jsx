@@ -17,7 +17,8 @@ function profile(row) {
     birth: row.birth_date || "", weight: row.reference_weight_kg || "",
     sex: { male: "Macho", female: "Hembra", unknown: "" }[row.sex],
     neutered: row.neutered === null ? "" : row.neutered ? "Sí" : "No",
-    notes: row.notes, alert: row.alert, visits: [],
+    notes: row.notes, alert: row.alert,
+    deceasedOn: row.deceased_on || "", active: row.active !== false, visits: [],
   }
 }
 
@@ -46,6 +47,7 @@ function PatientsListView() {
   const [search, setSearch] = useState(() => searchParams.get("q") || "")
   const [debounced, setDebounced] = useState(() => (searchParams.get("q") || "").trim())
   const [speciesFilter, setSpeciesFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("active")
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [fetching, setFetching] = useState(true)
@@ -76,6 +78,7 @@ function PatientsListView() {
     const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
     if (debounced) params.set("q", debounced)
     if (speciesFilter !== "all") params.set("species", speciesFilter)
+    if (statusFilter === "deceased") params.set("status", "deceased")
     api("patients?" + params)
       .then(res => {
         if (callId !== seq.current) return
@@ -94,7 +97,7 @@ function PatientsListView() {
       .finally(() => {
         if (callId === seq.current) setFetching(false)
       })
-  }, [page, debounced, speciesFilter, retry])
+  }, [page, debounced, speciesFilter, statusFilter, retry])
 
   if (error && !data) {
     return (
@@ -124,6 +127,8 @@ function PatientsListView() {
       }}
       speciesFilter={speciesFilter}
       onSpeciesChange={next => { setSpeciesFilter(next); setPage(1) }}
+      statusFilter={statusFilter}
+      onStatusChange={next => { setStatusFilter(next); setPage(1) }}
       onPageChange={setPage}
     />
   )
@@ -218,6 +223,28 @@ function PatientDetailView({ id, account }) {
     navigate("/pacientes", { replace: true })
   }
 
+  async function markDeceased(deceasedOn) {
+    const res = await api("patients/" + id + "/deceased", { deceased_on: deceasedOn })
+    const saved = profile(res)
+    const appts = await api("appointments?pet_id=" + id)
+    setState(current => current ? {
+      ...current,
+      patient: saved,
+      items: appts.map(normalizeAppointment),
+    } : current)
+    return {
+      cancelledAppointments: res.cancelled_appointments || 0,
+      cancelledReminders: res.cancelled_reminders || 0,
+    }
+  }
+
+  async function restoreDeceased() {
+    const res = await api("patients/" + id + "/restore", {})
+    const saved = profile(res)
+    setState(current => current ? { ...current, patient: saved } : current)
+    return saved
+  }
+
   if (error) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
@@ -244,6 +271,8 @@ function PatientDetailView({ id, account }) {
       save={saveAppointment}
       closeEncounter={closeEncounter}
       archive={archive}
+      markDeceased={markDeceased}
+      restoreDeceased={restoreDeceased}
     />
   )
 }

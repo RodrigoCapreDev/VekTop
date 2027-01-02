@@ -104,7 +104,7 @@ function ClientDetailView({ id, account }) {
     setError("")
     Promise.all([
       api("clients/" + id),
-      api("patients?owner_id=" + id + "&limit=100"),
+      api("patients?owner_id=" + id + "&include_deceased=1&limit=100"),
     ])
       .then(([client, patients]) => {
         if (active) setData({ client, patients })

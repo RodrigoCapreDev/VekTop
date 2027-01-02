@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from io import BytesIO
 
 from django.core import signing
@@ -171,7 +172,8 @@ class MigrationTests(TestCase):
         self.assertFalse(nina.neutered)
         self.assertIn("Reproductor: Sí", nina.notes)
         self.assertFalse(toby.active)
-        self.assertIn("Fallecido: 14/08/2025", toby.notes)
+        self.assertEqual(toby.deceased_on, date(2025, 8, 14))
+        self.assertNotIn("Fallecido:", toby.notes)
 
         # Verify & revert still work cleanly
         batch_id = applied.data["id"]

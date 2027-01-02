@@ -1,11 +1,12 @@
 import React, { useState } from "react"
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom"
 import {
-  ArrowLeft, ArrowRight, Cat, Dog, IdCard, Mail, MessageCircle,
+  ArrowLeft, ArrowRight, Cat, ChevronDown, Dog, IdCard, Mail, MessageCircle,
   Pencil, Plus, Receipt, ShoppingBag, TriangleAlert, User, Wallet,
 } from "lucide-react"
 import { ClientForm } from "./ClientsPage"
 import { isCatSpecies } from "../data/remoteSearch"
+import { shortDate } from "../data/patients"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
 import {
@@ -32,6 +33,7 @@ export default function ClientPage({
   const [editing, setEditing] = useState(false)
   const [creatingSale, setCreatingSale] = useState(false)
   const [selectedOrderId, setSelectedOrderId] = useState(null)
+  const [showDeceased, setShowDeceased] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
@@ -50,6 +52,9 @@ export default function ClientPage({
   }
 
   const clientPets = patients.filter(p => p.owner_id === client.id)
+  const activePets = clientPets.filter(p => !p.deceased_on)
+  const deceasedPets = clientPets.filter(p => Boolean(p.deceased_on))
+  const deceasedVisible = showDeceased || (!activePets.length && deceasedPets.length > 0)
   const salesTotal = orders
     .filter(o => o.status === "closed")
     .reduce((sum, o) => sum + Number(o.total), 0)
@@ -89,11 +94,11 @@ export default function ClientPage({
             <IdCard size={15}/>Ficha de cliente
           </span>
           <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-medium text-white">
-            {clientPets.length === 0
-              ? "Sin mascotas · Mostrador"
-              : clientPets.length === 1
+            {activePets.length === 0
+              ? (deceasedPets.length ? "Sin mascotas activas" : "Sin mascotas · Mostrador")
+              : activePets.length === 1
                 ? "1 mascota"
-                : `${clientPets.length} mascotas`}
+                : `${activePets.length} mascotas`}
           </span>
         </div>
 
@@ -165,16 +170,22 @@ export default function ClientPage({
             onClick={handleArchive}>Archivar cliente</button>
         </div>
 
-        {!clientPets.length ? (
+        {!activePets.length ? (
           <div className="rounded-xl border bg-slate-50 p-6 text-center text-sm text-slate-600">
-            <p className="font-medium text-slate-800">Este cliente todavía no tiene mascotas registradas.</p>
-            <p className="mt-1 text-xs text-slate-600">
-              Puede operar para compras de mostrador o farmacia, o podés vincularle su primera mascota cuando lo necesites.
+            <p className="font-medium text-slate-800">
+              {deceasedPets.length
+                ? "Este cliente no tiene mascotas activas actualmente."
+                : "Este cliente todavía no tiene mascotas registradas."}
             </p>
+            {!deceasedPets.length && (
+              <p className="mt-1 text-xs text-slate-600">
+                Puede operar para compras de mostrador o farmacia, o podés vincularle su primera mascota cuando lo necesites.
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            {clientPets.map(p => {
+            {activePets.map(p => {
               const Icon = isCatSpecies(p.species) ? Cat : Dog
               return (
                 <Link key={p.id} to={"/pacientes/" + p.id}
@@ -200,6 +211,53 @@ export default function ClientPage({
                 </Link>
               )
             })}
+          </div>
+        )}
+
+        {!!deceasedPets.length && (
+          <div className="space-y-3 pt-1">
+            {activePets.length > 0 ? (
+              <button type="button" onClick={() => setShowDeceased(v => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-teal-800">
+                <ChevronDown size={14} className={deceasedVisible ? "rotate-180 transition-transform" : "transition-transform"}/>
+                {deceasedVisible
+                  ? `Ocultar fallecidos (${deceasedPets.length})`
+                  : `Ver mascotas fallecidas (${deceasedPets.length})`}
+              </button>
+            ) : (
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Mascotas fallecidas ({deceasedPets.length})
+              </h3>
+            )}
+
+            {deceasedVisible && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {deceasedPets.map(p => {
+                  const Icon = isCatSpecies(p.species) ? Cat : Dog
+                  return (
+                    <Link key={p.id} to={"/pacientes/" + p.id}
+                      className="flex items-center gap-3.5 rounded-xl border bg-slate-50/70 p-4 transition hover:border-slate-300 hover:bg-slate-50">
+                      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-slate-200/70 text-slate-600">
+                        <Icon size={22}/>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate font-semibold text-slate-800">{p.name}</h3>
+                          <span className="text-xs text-slate-500">{p.record_number}</span>
+                          <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            Fallecido · {shortDate(p.deceased_on)}
+                          </span>
+                        </div>
+                        <p className="truncate text-xs text-slate-600">
+                          {[p.species, p.breed].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <ArrowRight size={16} className="shrink-0 text-slate-500"/>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
       </section>

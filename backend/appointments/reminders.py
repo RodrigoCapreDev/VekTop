@@ -75,6 +75,8 @@ def sync_appointment_email_reminder(appointment):
     eligible = (
         appointment.clinic.active
         and appointment.clinic.email_notifications_enabled
+        and appointment.pet.active
+        and appointment.pet.deceased_on is None
         and appointment.status in ("pending", "confirmed")
         and appointment.starts_at > current + MIN_ADVANCE_FOR_REMINDER
         and bool(owner_email)
