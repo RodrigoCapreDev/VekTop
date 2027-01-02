@@ -80,6 +80,55 @@ class MailUtilityTests(APITestCase):
         self.assertIn("Sumate al equipo", team_html)
         self.assertIn("Aceptar invitación y crear contraseña", team_html)
 
+    def test_celery_app_loaded_with_django_settings_broker(self):
+        import config
+        from config.celery import app as celery_app
+
+        self.assertIs(config.celery_app, celery_app)
+        self.assertIs(send_clinic_invitation_email.app, celery_app)
+        self.assertIs(send_team_invitation_email.app, celery_app)
+        self.assertEqual(send_clinic_invitation_email.app.main, "vetline")
+
+    @override_settings(
+        PLATFORM_REQUIRE_TOTP=False,
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        EMAIL_PROVIDER="resend",
+        CELERY_TASK_ALWAYS_EAGER=False,
+        CELERY_BROKER_URL="redis://:secret@redis:6379/0",
+    )
+    def test_broker_failure_does_not_500_invitation_endpoint(self):
+        cache.clear()
+        op = Operator.objects.create(
+            email="op-broker@clinicanorte.com.ar",
+            password=make_password("operador-seguro-123"),
+            otp_secret="",
+        )
+        login = self.client.post(
+            "/api/platform/login/",
+            {"email": op.email, "password": "operador-seguro-123"},
+        )
+        auth = {"HTTP_AUTHORIZATION": "Platform " + login.data["token"]}
+        with patch.object(
+            send_clinic_invitation_email, "delay", side_effect=RuntimeError("broker down")
+        ) as mocked_delay:
+            with self.assertLogs("clinics.mail", level="ERROR"):
+                with self.captureOnCommitCallbacks(execute=True):
+                    res = self.client.post(
+                        "/api/platform/clinics/",
+                        {
+                            "name": "Clínica Broker Test",
+                            "email": "dueno@clinicanorte.com.ar",
+                            "full_name": "Dueño",
+                            "address": "Calle 1",
+                            "locality": "Rosario",
+                            "phone": "3415550000",
+                        },
+                        **auth,
+                    )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["token"])
+        mocked_delay.assert_called_once()
+
 
 @override_settings(
     PLATFORM_REQUIRE_TOTP=False,

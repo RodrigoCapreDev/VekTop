@@ -1,9 +1,12 @@
 from email.utils import parseaddr
 from html import escape
+import logging
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
+
+logger = logging.getLogger(__name__)
 
 DUMMY_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 RESERVED_EXACT_DOMAINS = frozenset({"example.com", "example.net", "example.org", "localhost"})
@@ -45,12 +48,17 @@ def enqueue_email_task(task, *args, **kwargs):
         return False
 
     def _dispatch():
-        if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False) or not getattr(
-            settings, "CELERY_BROKER_URL", None
-        ):
-            task.apply(args=args, kwargs=kwargs)
-        else:
-            task.delay(*args, **kwargs)
+        try:
+            if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False) or not getattr(
+                settings, "CELERY_BROKER_URL", None
+            ):
+                task.apply(args=args, kwargs=kwargs)
+            else:
+                task.delay(*args, **kwargs)
+        except Exception:
+            logger.exception(
+                "No se pudo encolar el correo %s", getattr(task, "name", task)
+            )
 
     transaction.on_commit(_dispatch)
     return True
