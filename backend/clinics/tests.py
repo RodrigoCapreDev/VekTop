@@ -30,4 +30,5 @@ class SchemaContractTests(SimpleTestCase):
         links.extend(import_module("billing.migrations.0009_caja_pozo").TENANT_LINKS)
         links.extend(import_module("billing.migrations.0010_cash_registers").TENANT_LINKS)
         links.extend(import_module("accounts.migrations.0003_userinvitation").TENANT_LINKS)
+        links.extend(import_module("billing.migrations.0014_counter_pet_tenant").TENANT_LINKS)
         self.assertEqual(expected, set(links))
