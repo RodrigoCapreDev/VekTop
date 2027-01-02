@@ -11,7 +11,7 @@ const PAGE_SIZE = 50
 function ClientsListView() {
   const [search, setSearch] = useState("")
   const [debounced, setDebounced] = useState("")
-  const [petFilter, setPetFilter] = useState("all")
+  const [filters, setFilters] = useState({})
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [fetching, setFetching] = useState(true)
@@ -36,9 +36,7 @@ function ClientsListView() {
       include_pets: "1",
     })
     if (debounced) params.set("q", debounced)
-    if (petFilter === "with") params.set("has_pets", "1")
-    else if (petFilter === "without") params.set("has_pets", "0")
-
+    for (const [key, value] of Object.entries(filters)) params.set(key, value)
     api("clients?" + params)
       .then(res => {
         if (callId !== seq.current) return
@@ -57,7 +55,7 @@ function ClientsListView() {
       .finally(() => {
         if (callId === seq.current) setFetching(false)
       })
-  }, [page, debounced, petFilter, retry])
+  }, [page, debounced, filters, retry])
 
   if (error && !data) {
     return (
@@ -82,8 +80,8 @@ function ClientsListView() {
       error={error}
       search={search}
       onSearchChange={setSearch}
-      petFilter={petFilter}
-      onPetFilterChange={next => { setPetFilter(next); setPage(1) }}
+      filters={filters}
+      onFiltersChange={next => { setFilters(next); setPage(1) }}
       onPageChange={setPage}
     />
   )

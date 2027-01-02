@@ -148,6 +148,12 @@ class OwnerViewSet(DirectoryViewSet):
         if self.action != "list":
             qs = qs.annotate(active_pets_count=Count("pet", filter=Q(pet__active=True)))
 
+        email = self.request.query_params.get("has_email")
+        if email == "1":
+            qs = qs.exclude(email="")
+        elif email == "0":
+            qs = qs.filter(email="")
+
         has_pets = (self.request.query_params.get("has_pets") or "").strip().lower()
         if has_pets in ("1", "true", "yes"):
             qs = qs.filter(
@@ -296,6 +302,10 @@ class PetViewSet(DirectoryViewSet):
                 qs = qs.filter(owner_id=UUID(owner_id))
             except ValueError:
                 return qs.none()
+
+        sex = self.request.query_params.get("sex")
+        if sex in ("male", "female", "unknown"):
+            qs = qs.filter(sex=sex)
 
         species = (self.request.query_params.get("species") or "").strip().lower()
         if species in ("dog", "dogs", "perro", "perros", "canino", "caninos"):

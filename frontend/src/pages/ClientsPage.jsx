@@ -1,8 +1,9 @@
+import DirectoryFilters from "../components/DirectoryFilters"
 import ClientFields from "../components/ClientFields"
 import PaginationBar from "../components/PaginationBar"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
-import { ArrowRight, Check, MessageCircle, Plus, Search, User, X } from "lucide-react"
+import { ArrowRight, Check, MessageCircle, Plus, User, X } from "lucide-react"
 
 export function ClientForm({ client = {}, close, submit }) {
   const ref = useRef(null)
@@ -53,10 +54,9 @@ export function ClientForm({ client = {}, close, submit }) {
   )
 }
 
-const petFilterTabs = [
-  ["all", "Todos"],
-  ["with", "Con mascotas"],
-  ["without", "Sin mascotas"],
+const groups = [
+  ["has_pets", "Mascotas", { "": "Todos", "1": "Con mascotas", "0": "Sin mascotas" }],
+  ["has_email", "Correo", { "": "Todos", "1": "Con correo", "0": "Sin correo" }],
 ]
 
 export default function ClientsPage({
@@ -70,8 +70,8 @@ export default function ClientsPage({
   error = "",
   search = "",
   onSearchChange,
-  petFilter = "all",
-  onPetFilterChange,
+  filters = {},
+  onFiltersChange,
   onPageChange,
 }) {
   const { toggle } = useOutletContext()
@@ -92,38 +92,18 @@ export default function ClientsPage({
       {toggle}
       <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
       <span className="text-sm text-slate-600 tabular-nums">
-        {search.trim() || petFilter !== "all" ? `${countLabel} encontrados` : `${countLabel} registrados`}
+        {countLabel}
       </span>
     </div>
 
-    <div className="my-5 flex flex-wrap items-center gap-3">
-      <label className="relative w-full max-w-md">
-        <Search size={16} className="absolute left-3 top-3 text-slate-500"/>
-        <input
-          className="field mt-0 pl-9"
-          type="search"
-          placeholder="Buscar por nombre, teléfono, DNI o mascota…"
-          aria-label="Buscar cliente"
-          value={search}
-          onChange={e => onSearchChange?.(e.target.value)}
-        />
-      </label>
-      <div className="flex rounded-md bg-slate-100 p-1">
-        {petFilterTabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={petFilter === key}
-            className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-            onClick={() => onPetFilterChange?.(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <Link className="primary md:ml-auto" to="/clientes/nuevo">
+    <DirectoryFilters groups={groups} filters={filters} onChange={onFiltersChange}
+      search={search} onSearchChange={onSearchChange}
+      placeholder="Buscar por nombre, teléfono, DNI o mascota…"
+      label="Buscar cliente">
+      <Link className="primary ml-auto" to="/clientes/nuevo">
         <Plus size={16}/>Nuevo cliente
       </Link>
-    </div>
+    </DirectoryFilters>
 
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
 

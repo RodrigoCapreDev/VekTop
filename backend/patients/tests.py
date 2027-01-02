@@ -88,10 +88,10 @@ class DirectoryTests(APITestCase):
     def test_pagination_filters_and_no_n_plus_one(self):
         canino = Species.objects.create(clinic=self.clinic, name="Canino")
         felino = Species.objects.create(clinic=self.clinic, name="Felino")
-        owner1 = Owner.objects.create(clinic=self.clinic, full_name="Lucía Gómez", phone="1155551111")
+        owner1 = Owner.objects.create(clinic=self.clinic, full_name="Lucía Gómez", phone="1155551111", email="lucia@example.com")
         owner2 = Owner.objects.create(clinic=self.clinic, full_name="Carlos Díaz", phone="1155552222")
         owner3 = Owner.objects.create(clinic=self.clinic, full_name="Mostrador Solo", phone="1155553333")
-        Pet.objects.create(clinic=self.clinic, owner=owner1, record_number="1", name="Toby", species=canino)
+        Pet.objects.create(clinic=self.clinic, owner=owner1, record_number="1", name="Toby", species=canino, sex="male")
         Pet.objects.create(clinic=self.clinic, owner=owner1, record_number="2", name="Michi", species=felino)
         Pet.objects.create(clinic=self.clinic, owner=owner2, record_number="3", name="Rocco", species=canino)
         Pet.objects.create(clinic=self.clinic, owner=owner2, record_number="4", name="Nube", species=felino)
@@ -118,6 +118,11 @@ class DirectoryTests(APITestCase):
         self.assertEqual(clients_page.data["count"], 3)
         self.assertEqual(len(clients_page.data["results"]), 2)
         self.assertIn("pets", clients_page.data["results"][0])
+
+        self.assertEqual(self.client.get("/api/patients/?page=1&sex=male&species=dog").data["count"], 1)
+        self.assertEqual(self.client.get("/api/patients/?page=1&sex=male&species=cat").data["count"], 0)
+        self.assertEqual(self.client.get("/api/clients/?page=1&has_email=1").data["count"], 1)
+        self.assertEqual(self.client.get("/api/clients/?page=1&has_email=0&has_pets=1").data["count"], 1)
 
         # has_pets and pet-name search on clients.
         self.assertEqual(self.client.get("/api/clients/?page=1&has_pets=1").data["count"], 2)

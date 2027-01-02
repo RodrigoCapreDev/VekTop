@@ -1,19 +1,15 @@
+import DirectoryFilters from "../components/DirectoryFilters"
 import React from "react"
 import { Link, useOutletContext } from "react-router-dom"
-import { ArrowRight, ArrowUpRight, Cat, Dog, Plus, Search } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Cat, Dog, Plus } from "lucide-react"
 import { ageWeight, shortDate } from "../data/patients"
 import { isCatSpecies } from "../data/remoteSearch"
 import PaginationBar from "../components/PaginationBar"
 
-const speciesTabs = [
-  ["all", "Todos"],
-  ["dog", "Perros"],
-  ["cat", "Gatos"],
-]
-
-const statusTabs = [
-  ["active", "Activos"],
-  ["deceased", "Fallecidos"],
+const groups = [
+  ["species", "Especie", { "": "Todas", dog: "Perros", cat: "Gatos" }],
+  ["sex", "Sexo", { "": "Todos", female: "Hembra", male: "Macho", unknown: "Sin dato" }],
+  ["status", "Estado", { "": "Activos", deceased: "Fallecidos" }],
 ]
 
 export default function PatientsPage({
@@ -26,14 +22,12 @@ export default function PatientsPage({
   error = "",
   search = "",
   onSearchChange,
-  speciesFilter = "all",
-  onSpeciesChange,
-  statusFilter = "active",
-  onStatusChange,
+  filters = {},
+  onFiltersChange,
   onPageChange,
 }) {
   const { toggle } = useOutletContext()
-  const isDeceasedView = statusFilter === "deceased"
+  const isDeceasedView = filters.status === "deceased"
   const formattedCount = Number(totalCount || 0).toLocaleString("es-AR")
   const countLabel = isDeceasedView
     ? (totalCount === 1 ? "1 paciente fallecido" : `${formattedCount} pacientes fallecidos`)
@@ -44,53 +38,15 @@ export default function PatientsPage({
       {toggle}
       <h1 className="text-2xl font-semibold tracking-tight">Pacientes</h1>
       <span className="text-sm text-slate-600 tabular-nums">
-        {isDeceasedView
-          ? countLabel
-          : search.trim() || speciesFilter !== "all"
-            ? `${countLabel} encontradas`
-            : `${countLabel} registradas`}
+        {countLabel}
       </span>
     </div>
-    <div className="my-5 flex flex-wrap items-center gap-3">
-      <label className="relative w-full max-w-md">
-        <Search size={16} className="absolute left-3 top-3 text-slate-500"/>
-        <input
-          className="field mt-0 pl-9"
-          type="search"
-          placeholder="Buscar por mascota, tutor, teléfono, raza o ficha…"
-          aria-label="Buscar paciente"
-          value={search}
-          onChange={e => onSearchChange?.(e.target.value)}
-        />
-      </label>
-      <div className="flex rounded-md bg-slate-100 p-1">
-        {speciesTabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={speciesFilter === key}
-            className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-            onClick={() => onSpeciesChange?.(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {onStatusChange && (
-        <div className="flex rounded-md bg-slate-100 p-1">
-          {statusTabs.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={statusFilter === key}
-              className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-              onClick={() => onStatusChange(key)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <Link className="primary md:ml-auto" to="/pacientes/nuevo"><Plus size={16}/>Nuevo paciente</Link>
-    </div>
+    <DirectoryFilters groups={groups} filters={filters} onChange={onFiltersChange}
+      search={search} onSearchChange={onSearchChange}
+      placeholder="Buscar por mascota, tutor, teléfono, raza o ficha…"
+      label="Buscar paciente">
+      <Link className="primary ml-auto" to="/pacientes/nuevo"><Plus size={16}/>Nuevo paciente</Link>
+    </DirectoryFilters>
 
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
 

@@ -46,8 +46,7 @@ function PatientsListView() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState(() => searchParams.get("q") || "")
   const [debounced, setDebounced] = useState(() => (searchParams.get("q") || "").trim())
-  const [speciesFilter, setSpeciesFilter] = useState("all")
-  const [statusFilter, setStatusFilter] = useState("active")
+  const [filters, setFilters] = useState({})
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
   const [fetching, setFetching] = useState(true)
@@ -77,8 +76,7 @@ function PatientsListView() {
     setFetching(true)
     const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
     if (debounced) params.set("q", debounced)
-    if (speciesFilter !== "all") params.set("species", speciesFilter)
-    if (statusFilter === "deceased") params.set("status", "deceased")
+    for (const [key, value] of Object.entries(filters)) params.set(key, value)
     api("patients?" + params)
       .then(res => {
         if (callId !== seq.current) return
@@ -97,7 +95,7 @@ function PatientsListView() {
       .finally(() => {
         if (callId === seq.current) setFetching(false)
       })
-  }, [page, debounced, speciesFilter, statusFilter, retry])
+  }, [page, debounced, filters, retry])
 
   if (error && !data) {
     return (
@@ -125,10 +123,8 @@ function PatientsListView() {
         setSearch(value)
         if (searchParams.has("q")) setSearchParams({}, { replace: true })
       }}
-      speciesFilter={speciesFilter}
-      onSpeciesChange={next => { setSpeciesFilter(next); setPage(1) }}
-      statusFilter={statusFilter}
-      onStatusChange={next => { setStatusFilter(next); setPage(1) }}
+      filters={filters}
+      onFiltersChange={next => { setFilters(next); setPage(1) }}
       onPageChange={setPage}
     />
   )
