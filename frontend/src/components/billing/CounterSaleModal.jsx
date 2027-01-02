@@ -2,7 +2,7 @@ import SearchPicker from "../SearchPicker"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Check, Percent, ShoppingBag, Tag, Trash2, User, UserRoundX, Wallet, X } from "lucide-react"
 import {
-  ars, computeDiscountPreview, formatDiscountRule, itemKindLabels, roundMoney,
+  ars, computeDiscountPreview, formatDiscountRule, itemBadge, itemKindLabels, roundMoney,
 } from "../../data/billing"
 import PaymentSplitsEditor, {
   makePaymentRow, summarizePaymentRows,
@@ -107,6 +107,7 @@ export default function CounterSaleModal({
           item_id: found.id,
           code: found.code,
           kind: found.kind,
+          category: found.category,
           description: found.name,
           quantity: "1",
           unit_price: editableMoney(found.current_price),
@@ -116,12 +117,15 @@ export default function CounterSaleModal({
   }
 
   const catalogOptions = useMemo(
-    () => regularItems.map(it => ({
-      id: it.id,
-      title: it.name,
-      detail: `${itemKindLabels[it.kind]?.[0] || it.kind} · ${it.code} · ${ars(it.current_price)}`,
-      keywords: [it.code, itemKindLabels[it.kind]?.[0] || it.kind].filter(Boolean).join(" "),
-    })),
+    () => regularItems.map(it => {
+      const [badgeLabel] = itemBadge(it)
+      return {
+        id: it.id,
+        title: it.name,
+        detail: `${badgeLabel} · ${it.code} · ${ars(it.current_price)}`,
+        keywords: [it.code, badgeLabel, itemKindLabels[it.kind]?.[0] || it.kind].filter(Boolean).join(" "),
+      }
+    }),
     [regularItems]
   )
 
@@ -305,7 +309,7 @@ export default function CounterSaleModal({
                       <SearchPicker
                         id={idPrefix + "-add-item"}
                         label="Agregar producto o servicio"
-                        placeholder="Buscar producto o servicio por nombre o código para agregar…"
+                        placeholder="Buscar farmacia, alimento, vacuna, consulta o código…"
                         options={catalogOptions}
                         value=""
                         onChange={addItemFromPicker}
@@ -320,7 +324,7 @@ export default function CounterSaleModal({
                     <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                       <tr className="border-b">
                         <th scope="col" className="px-3 py-2">Ítem</th>
-                        <th scope="col" className="px-3 py-2">Tipo</th>
+                        <th scope="col" className="px-3 py-2">Rubro</th>
                         <th scope="col" className="px-3 py-2 text-right">Cant.</th>
                         <th scope="col" className="px-3 py-2 text-right">P. unit.</th>
                         <th scope="col" className="px-3 py-2 text-right">Subtotal</th>
@@ -330,7 +334,7 @@ export default function CounterSaleModal({
                     <tbody className="divide-y">
                       {lines.map((line, idx) => {
                         const sub = roundMoney(Number(line.quantity || 0) * Number(line.unit_price || 0))
-                        const [kLabel, kBadge] = itemKindLabels[line.kind] || [line.kind || "Ítem", "bg-slate-100 text-slate-700"]
+                        const [kLabel, kBadge] = itemBadge(line)
                         return (
                           <tr key={line.key || idx} className="hover:bg-slate-50/50">
                             <th scope="row" className="px-3 py-1.5 font-normal">

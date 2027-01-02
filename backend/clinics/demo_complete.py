@@ -192,13 +192,13 @@ def sample_followup(clinic, branch, actor, pet, now, report):
 def sample_billing(clinic, branch, actor, pet, now, report):
     today = now.date()
     examples = [
-        ("DEMO-CON", "Consulta general", "service", "consulta", 22000),
-        ("DEMO-INS", "Gasas", "supply", "paquete", 2500),
-        ("DEMO-PRO", "Collar", "product", "unidad", 8500),
+        ("DEMO-CON", "Consulta general", "service", "consultation", "consulta", 22000),
+        ("DEMO-INS", "Gasas", "supply", "medical_supply", "paquete", 2500),
+        ("DEMO-PRO", "Collar", "product", "pet_shop", "unidad", 8500),
     ]
-    for code, name, kind, unit, price in examples:
+    for code, name, kind, category, unit, price in examples:
         Item.objects.get_or_create(clinic=clinic, code=code, defaults=dict(
-            name=name, kind=kind, unit=unit, current_price=price,
+            name=name, kind=kind, category=category, unit=unit, current_price=price,
         ))
     visit_id = uuid5(clinic.pk, "demo-consulta")
     shift = Shift.objects.filter(

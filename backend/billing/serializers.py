@@ -91,6 +91,7 @@ class OrderLineSerializer(serializers.ModelSerializer):
     item_id = serializers.UUIDField(read_only=True)
     item_code = serializers.CharField(source="item.code", read_only=True)
     item_kind = serializers.CharField(source="item.kind", read_only=True)
+    item_category = serializers.CharField(source="item.category", read_only=True)
     item_unit = serializers.CharField(source="item.unit", read_only=True)
     is_discount = serializers.SerializerMethodField()
     added_by_name = serializers.CharField(source="added_by.full_name", read_only=True)
@@ -103,6 +104,7 @@ class OrderLineSerializer(serializers.ModelSerializer):
             "item_id",
             "item_code",
             "item_kind",
+            "item_category",
             "item_unit",
             "is_discount",
             "description",

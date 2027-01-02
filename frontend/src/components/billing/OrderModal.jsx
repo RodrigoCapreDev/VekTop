@@ -8,7 +8,7 @@ import {
 } from "lucide-react"
 import {
   ars, computeDiscountPreview, formatDateTime, formatDiscountRule,
-  itemKindLabels, orderKindLabels, orderStatusStyles, paymentStatusStyles,
+  itemBadge, itemKindLabels, orderKindLabels, orderStatusStyles, paymentStatusStyles,
   roundMoney,
 } from "../../data/billing"
 import PaymentSplitsEditor, {
@@ -432,7 +432,7 @@ export default function OrderModal({
                     <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                       <tr className="border-b">
                         <th scope="col" className="px-3 py-2.5">Ítem</th>
-                        <th scope="col" className="px-3 py-2.5">Tipo</th>
+                        <th scope="col" className="px-3 py-2.5">Rubro</th>
                         <th scope="col" className="px-3 py-2.5 text-right">Cant.</th>
                         <th scope="col" className="px-3 py-2.5 text-right">P. unit.</th>
                         <th scope="col" className="px-3 py-2.5 text-right">Subtotal</th>
@@ -442,7 +442,7 @@ export default function OrderModal({
                     <tbody className="divide-y">
                       {order.lines.map(l => {
                         const isDisc = Boolean(l.is_discount || Number(l.unit_price) < 0)
-                        const [kLabel, kBadge] = itemKindLabels[l.item_kind] || [l.item_kind, "bg-slate-100 text-slate-700"]
+                        const [kLabel, kBadge] = itemBadge(l)
                         return (
                           <tr key={l.id} className={isDisc ? "bg-emerald-50/50" : ""}>
                             <th scope="row" className="px-3 py-2.5 font-normal">
@@ -601,12 +601,16 @@ export default function OrderModal({
                         <SearchPicker
                           id={idPrefix + "-add-item"}
                           label="Artículo del catálogo"
-                          placeholder="Buscar consulta, medicamento, alimento, estudio…"
-                          options={regularItems.map(it => ({
-                            id: it.id,
-                            title: it.name,
-                            detail: `${itemKindLabels[it.kind]?.[0] || it.kind} · ${it.code} · ${ars(it.current_price)}`,
-                          }))}
+                          placeholder="Buscar consulta, farmacia, vacuna, alimento, estudio…"
+                          options={regularItems.map(it => {
+                            const [badgeLabel] = itemBadge(it)
+                            return {
+                              id: it.id,
+                              title: it.name,
+                              detail: `${badgeLabel} · ${it.code} · ${ars(it.current_price)}`,
+                              keywords: [it.code, badgeLabel, itemKindLabels[it.kind]?.[0] || it.kind].filter(Boolean).join(" "),
+                            }
+                          })}
                           value={itemId}
                           onChange={selectCatalogItem}
                         />

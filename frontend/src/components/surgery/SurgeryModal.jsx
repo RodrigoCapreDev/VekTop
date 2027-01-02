@@ -8,6 +8,7 @@ import {
   Stethoscope, TriangleAlert, Wallet, X,
 } from "lucide-react"
 import { formatDay } from "../../data/mockData"
+import { itemBadge } from "../../data/billing"
 
 const surgeryStates = {
   planned: ["Planificada", "bg-amber-100 text-amber-900"],
@@ -113,8 +114,10 @@ export default function SurgeryModal({
     }
   }
 
+  const regularItems = (items || []).filter(i => i.kind !== "discount")
+
   function selectCatalogItem(index, itemId) {
-    const found = items.find(i => i.id === itemId)
+    const found = regularItems.find(i => i.id === itemId)
     setEstLines(rows => rows.map((row, idx) => idx === index ? {
       ...row,
       item_id: itemId,
@@ -515,7 +518,11 @@ export default function SurgeryModal({
                         <select id={`${idPrefix}-cat-${idx}`} className="field py-1.5 text-xs" value={line.item_id}
                           onChange={e => selectCatalogItem(idx, e.target.value)}>
                           <option value="">Manual</option>
-                          {items.map(it => <option key={it.id} value={it.id}>{it.name} ({ars(it.current_price)})</option>)}
+                          {regularItems.map(it => (
+                            <option key={it.id} value={it.id}>
+                              {itemBadge(it)[0]} · {it.name} ({ars(it.current_price)})
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div>

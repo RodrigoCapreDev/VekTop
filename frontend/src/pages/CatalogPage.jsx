@@ -1,47 +1,118 @@
 import LoadingState from "../components/LoadingState"
-import React, { useEffect, useId, useRef, useState } from "react"
+import CatalogImportPanel from "../components/catalog/CatalogImportPanel"
+import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { Check, Package, Pencil, Percent, Plus, Search, Trash2, X } from "lucide-react"
+import { Check, CheckCircle2, Package, Pencil, Percent, Plus, Search, Trash2, Upload, X } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
-import { ars, discountScopeLabels, formatDiscountRule, itemKindLabels } from "../data/billing"
+import {
+  ars,
+  discountScopeLabels,
+  formatDiscountRule,
+  itemBadge,
+  itemCategories,
+  itemCategoryMap,
+  itemKindLabels,
+} from "../data/billing"
 
 const normalize = value =>
   (value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 
+const categoryGroups = [
+  "Servicios clínicos",
+  "Insumos y biológicos",
+  "Productos y farmacia",
+  "Bonificaciones y otros",
+]
+
 function ItemFormDialog({ item = {}, close, submit }) {
   const ref = useRef(null)
+  const nameRef = useRef(null)
   const idPrefix = useId()
-  const [kind, setKind] = useState(item.kind || "product")
+  const isEdit = Boolean(item.id)
+
+  const initialCategory = item.category || (item.kind === "discount" ? "discount" : "pharmacy")
+  const initialKind = item.kind || itemCategoryMap[initialCategory]?.kind || "product"
+  const initialUnit = item.unit || itemCategoryMap[initialCategory]?.unit || "unidad"
+
+  const [category, setCategory] = useState(initialCategory)
+  const [kind, setKind] = useState(initialKind)
+  const [code, setCode] = useState(item.code || "")
+  const [name, setName] = useState(item.name || "")
+  const [unit, setUnit] = useState(initialUnit)
+  const [unitTouched, setUnitTouched] = useState(isEdit)
+  const [price, setPrice] = useState(item.current_price ?? "")
+  const [discountPercent, setDiscountPercent] = useState(item.discount_percent ?? "10")
   const [discountMode, setDiscountMode] = useState(
-    item.id ? (item.discount_percent != null ? "percent" : "fixed") : "percent"
+    isEdit ? (item.discount_percent != null ? "percent" : "fixed") : "percent"
   )
   const [appliesToKind, setAppliesToKind] = useState(item.applies_to_kind || "")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [lastSaved, setLastSaved] = useState("")
   useEffect(() => { ref.current.showModal() }, [])
 
-  const isDiscount = kind === "discount"
+  const isDiscount = kind === "discount" || category === "discount"
+  const catMeta = itemCategoryMap[category] || itemCategoryMap.other
 
-  async function save(e) {
+  function handleCategoryChange(nextCategory) {
+    setCategory(nextCategory)
+    const meta = itemCategoryMap[nextCategory]
+    if (meta) {
+      if (nextCategory === "discount") {
+        setKind("discount")
+      } else if (nextCategory !== "other") {
+        setKind(meta.kind)
+      } else if (kind === "discount") {
+        setKind("product")
+      }
+      if (!unitTouched) {
+        setUnit(meta.unit)
+      }
+    }
+  }
+
+  function handleKindChange(nextKind) {
+    setKind(nextKind)
+    if (nextKind === "discount") {
+      setCategory("discount")
+    } else if (category === "discount") {
+      const fallback = nextKind === "service" ? "consultation" : nextKind === "supply" ? "medical_supply" : "pharmacy"
+      setCategory(fallback)
+      if (!unitTouched) setUnit(itemCategoryMap[fallback].unit)
+    }
+  }
+
+  async function save(e, keepOpen = false) {
     e.preventDefault()
-    const values = Object.fromEntries(new FormData(e.currentTarget))
+    const form = e.currentTarget.closest("form")
+    if (!form.reportValidity()) return
     setBusy(true)
     setError("")
     try {
       const payload = {
         id: item.id,
-        code: values.code.trim().toUpperCase(),
-        name: values.name.trim(),
-        kind,
-        unit: isDiscount ? "descuento" : values.unit.trim(),
+        code: code.trim().toUpperCase(),
+        name: name.trim(),
+        category: isDiscount ? "discount" : category,
+        kind: isDiscount ? "discount" : kind,
+        unit: isDiscount ? "descuento" : (unit.trim() || catMeta.unit),
         current_price: isDiscount
-          ? (discountMode === "fixed" ? values.current_price : "0.00")
-          : values.current_price,
-        discount_percent: isDiscount && discountMode === "percent" ? values.discount_percent : null,
+          ? (discountMode === "fixed" ? price : "0.00")
+          : price,
+        discount_percent: isDiscount && discountMode === "percent" ? discountPercent : null,
         applies_to_kind: isDiscount ? appliesToKind : "",
       }
-      await submit(payload)
-      ref.current.close()
+      const saved = await submit(payload)
+      if (keepOpen && !isEdit) {
+        setLastSaved(`${saved.code} · ${saved.name}`)
+        setCode("")
+        setName("")
+        setPrice("")
+        if (isDiscount && discountMode === "percent") setDiscountPercent("10")
+        requestAnimationFrame(() => nameRef.current?.focus())
+      } else {
+        ref.current.close()
+      }
     } catch (err) {
       setError(err.message)
     } finally {
@@ -51,41 +122,67 @@ function ItemFormDialog({ item = {}, close, submit }) {
 
   return (
     <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
-      className="panel m-auto w-[min(94vw,540px)] backdrop:bg-slate-900/35">
-      <form className="grid gap-4 text-sm" onSubmit={save}>
+      className="panel m-auto w-[min(94vw,580px)] backdrop:bg-slate-900/35">
+      <form className="grid gap-4 text-sm" onSubmit={e => save(e, false)}>
         <div className="flex items-center justify-between">
           <h1 id={idPrefix + "-title"} className="text-xl font-semibold">
-            {item.id ? "Editar ítem del catálogo" : "Nuevo ítem del catálogo"}
+            {isEdit ? "Editar ítem del catálogo" : "Nuevo ítem del catálogo"}
           </h1>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
             onClick={() => ref.current.close()}><X size={18}/></button>
         </div>
 
+        {lastSaved && (
+          <p role="status" className="flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-medium text-teal-900">
+            <CheckCircle2 size={15} className="shrink-0"/>
+            Guardado: <strong>{lastSaved}</strong>. Podés cargar el siguiente.
+          </p>
+        )}
+
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor={idPrefix + "-code"} className="block font-medium">Código</label>
-            <input id={idPrefix + "-code"} name="code" required autoFocus maxLength={60}
-              pattern=".*\S.*" defaultValue={item.code || ""} placeholder={isDiscount ? "DESC-PROD10" : "MED-PIP"}
-              className="field font-mono uppercase"/>
+            <label htmlFor={idPrefix + "-category"} className="block font-medium">Rubro</label>
+            <select id={idPrefix + "-category"} className="field" value={category}
+              onChange={e => handleCategoryChange(e.target.value)}>
+              {categoryGroups.map(group => (
+                <optgroup key={group} label={group}>
+                  {itemCategories.filter(c => c.group === group).map(c => (
+                    <option key={c.key} value={c.key}>{c.label}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
           <div>
-            <label htmlFor={idPrefix + "-kind"} className="block font-medium">Tipo</label>
-            <select id={idPrefix + "-kind"} name="kind" className="field" value={kind}
-              onChange={e => setKind(e.target.value)}>
-              <option value="service">Servicio (consulta, cirugía, estudio)</option>
-              <option value="supply">Insumo (vacuna, anestesia, descartable)</option>
-              <option value="product">Producto (farmacia, alimento, accesorio)</option>
-              <option value="discount">Descuento (porcentaje o bonificación)</option>
+            <label htmlFor={idPrefix + "-kind"} className="block font-medium">Tipo fiscal / descuento</label>
+            <select id={idPrefix + "-kind"} className="field" value={kind}
+              onChange={e => handleKindChange(e.target.value)}>
+              <option value="service">Servicio (prestación clínica)</option>
+              <option value="supply">Insumo (vacuna, descartable)</option>
+              <option value="product">Producto (farmacia, alimento, venta)</option>
+              <option value="discount">Descuento (bonificación)</option>
             </select>
           </div>
         </div>
 
-        <div>
-          <label htmlFor={idPrefix + "-name"} className="block font-medium">Descripción</label>
-          <input id={idPrefix + "-name"} name="name" required maxLength={180} pattern=".*\S.*"
-            defaultValue={item.name || ""}
-            placeholder={isDiscount ? "Ej. 10% OFF en Productos" : "Ej. Pipeta antiparasitaria externa"}
-            className="field"/>
+        <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+          <div>
+            <label htmlFor={idPrefix + "-name"} className="block font-medium">Descripción</label>
+            <input ref={nameRef} id={idPrefix + "-name"} name="name" required autoFocus maxLength={180}
+              pattern=".*\S.*" value={name} onChange={e => setName(e.target.value)}
+              placeholder={isDiscount ? "Ej. 10% OFF en Productos" : "Ej. Amoxicilina + Clavulánico 250mg"}
+              className="field"/>
+          </div>
+          <div>
+            <label htmlFor={idPrefix + "-code"} className="block font-medium">
+              Código {!isEdit && <span className="font-normal text-slate-500">(opcional)</span>}
+            </label>
+            <input id={idPrefix + "-code"} name="code" required={isEdit} maxLength={60}
+              pattern={isEdit ? ".*\\S.*" : undefined}
+              value={code} onChange={e => setCode(e.target.value)}
+              placeholder={isEdit ? `${catMeta.prefix}-001` : `Auto (${catMeta.prefix}-001)`}
+              className="field font-mono uppercase"/>
+          </div>
         </div>
 
         {isDiscount ? (
@@ -113,14 +210,15 @@ function ItemFormDialog({ item = {}, close, submit }) {
                 <div>
                   <label htmlFor={idPrefix + "-pct"} className="block font-medium">Porcentaje (% OFF)</label>
                   <input id={idPrefix + "-pct"} name="discount_percent" type="number" step="0.01" min="0.01" max="100"
-                    required defaultValue={item.discount_percent ?? "10"} placeholder="10"
+                    required value={discountPercent} onChange={e => setDiscountPercent(e.target.value)} placeholder="10"
                     className="field tabular-nums"/>
                 </div>
               ) : (
                 <div>
                   <label htmlFor={idPrefix + "-fixed"} className="block font-medium">Importe fijo a descontar (ARS)</label>
                   <input id={idPrefix + "-fixed"} name="current_price" type="number" step="0.01" min="0.01"
-                    required defaultValue={Number(item.current_price || 0) > 0 ? item.current_price : ""}
+                    required value={Number(price || 0) > 0 ? price : ""}
+                    onChange={e => setPrice(e.target.value)}
                     placeholder="5000" className="field tabular-nums"/>
                 </div>
               )}
@@ -145,13 +243,14 @@ function ItemFormDialog({ item = {}, close, submit }) {
             <div>
               <label htmlFor={idPrefix + "-unit"} className="block font-medium">Unidad</label>
               <input id={idPrefix + "-unit"} name="unit" required maxLength={60} pattern=".*\S.*"
-                defaultValue={item.unit || "unidad"} placeholder="unidad, dosis, consulta, bolsa"
+                value={unit} onChange={e => { setUnit(e.target.value); setUnitTouched(true) }}
+                placeholder="unidad, dosis, consulta, bolsa, estudio"
                 className="field"/>
             </div>
             <div>
               <label htmlFor={idPrefix + "-price"} className="block font-medium">Precio vigente (ARS)</label>
               <input id={idPrefix + "-price"} name="current_price" type="number" step="0.01" min="0" required
-                defaultValue={item.current_price ?? ""} placeholder="14500"
+                value={price} onChange={e => setPrice(e.target.value)} placeholder="14500"
                 className="field tabular-nums"/>
             </div>
           </div>
@@ -163,13 +262,54 @@ function ItemFormDialog({ item = {}, close, submit }) {
 
         {error && <p role="alert" className="text-red-700">{error}</p>}
 
-        <div className="flex justify-end gap-2 border-t pt-3">
+        <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
           <button type="button" className="secondary" onClick={() => ref.current.close()}>Cancelar</button>
+          {!isEdit && (
+            <button type="button" disabled={busy} onClick={e => save(e, true)}
+              className="secondary disabled:opacity-50">
+              <Plus size={15}/>Guardar y cargar otro
+            </button>
+          )}
           <button type="submit" disabled={busy} className="primary disabled:opacity-50">
             <Check size={16}/>{busy ? "Guardando…" : "Guardar ítem"}
           </button>
         </div>
       </form>
+    </dialog>
+  )
+}
+
+function CatalogImportDialog({ close, onImported }) {
+  const ref = useRef(null)
+  const idPrefix = useId()
+  useEffect(() => { ref.current.showModal() }, [])
+
+  return (
+    <dialog ref={ref} aria-labelledby={idPrefix + "-title"} onClose={close}
+      className="m-auto max-h-none w-[min(96vw,960px)] max-w-none overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-[3px]">
+      <div className="flex max-h-[92dvh] flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b px-5 py-4">
+          <div className="min-w-0">
+            <h1 id={idPrefix + "-title"} className="text-lg font-semibold tracking-tight">
+              Importar o actualizar catálogo
+            </h1>
+            <p className="text-xs text-slate-600">
+              Cargá planillas de farmacia, vacunas, alimentos, laboratorios o prestaciones y actualizá precios masivamente.
+            </p>
+          </div>
+          <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            onClick={() => ref.current.close()}><X size={18}/></button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          <CatalogImportPanel
+            onRequest={(_action, formData) => api("items/import", formData)}
+            onApplied={summary => {
+              onImported(summary)
+              ref.current.close()
+            }}
+          />
+        </div>
+      </div>
     </dialog>
   )
 }
@@ -181,10 +321,13 @@ export default function CatalogPage({ account }) {
   const [items, setItems] = useState(null)
   const [error, setError] = useState("")
   const [actionError, setActionError] = useState("")
+  const [importNotice, setImportNotice] = useState("")
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState("")
   const [kindFilter, setKindFilter] = useState("all")
+  const [categoryFilter, setCategoryFilter] = useState("all")
   const [editing, setEditing] = useState(null)
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -196,10 +339,20 @@ export default function CatalogPage({ account }) {
     return () => { active = false }
   }, [retry])
 
+  const categoryCounts = useMemo(() => {
+    const map = {}
+    for (const it of items || []) {
+      const key = it.category || "other"
+      map[key] = (map[key] || 0) + 1
+    }
+    return map
+  }, [items])
+
   async function saveItem(values) {
     const body = {
       code: values.code,
       name: values.name,
+      category: values.category,
       kind: values.kind,
       unit: values.unit,
       current_price: values.current_price,
@@ -240,9 +393,12 @@ export default function CatalogPage({ account }) {
 
   const filtered = items.filter(it => {
     if (kindFilter !== "all" && it.kind !== kindFilter) return false
+    if (categoryFilter !== "all" && (it.category || "other") !== categoryFilter) return false
     const q = normalize(search)
     if (!q) return true
-    return [it.code, it.name, it.unit, formatDiscountRule(it)].some(v => normalize(v).includes(q))
+    const [badgeLabel] = itemBadge(it)
+    const [kindLabel] = itemKindLabels[it.kind] || [""]
+    return [it.code, it.name, it.unit, badgeLabel, kindLabel, formatDiscountRule(it)].some(v => normalize(v).includes(q))
   })
 
   const counts = {
@@ -253,6 +409,26 @@ export default function CatalogPage({ account }) {
     discount: items.filter(i => i.kind === "discount").length,
   }
 
+  function selectKind(nextKind) {
+    setKindFilter(nextKind)
+    if (nextKind !== "all" && categoryFilter !== "all") {
+      const cat = itemCategoryMap[categoryFilter]
+      if (cat && cat.key !== "other" && cat.kind !== nextKind) {
+        setCategoryFilter("all")
+      }
+    }
+  }
+
+  function selectCategory(nextCat) {
+    setCategoryFilter(nextCat)
+    if (nextCat !== "all" && kindFilter !== "all") {
+      const cat = itemCategoryMap[nextCat]
+      if (cat && cat.key !== "other" && cat.kind !== kindFilter) {
+        setKindFilter("all")
+      }
+    }
+  }
+
   return (
     <div className="w-full shrink-0">
       <div className="flex flex-wrap items-center gap-3">
@@ -261,11 +437,15 @@ export default function CatalogPage({ account }) {
         <span className="text-sm text-slate-600">{items.length} ítems activos (ARS)</span>
         {isAdmin && (
           <div className="ml-auto flex flex-wrap gap-2">
+            <button type="button" className="secondary" onClick={() => { setImportNotice(""); setImporting(true) }}>
+              <Upload size={15}/>Importar CSV / Excel
+            </button>
             <button type="button" className="secondary border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-              onClick={() => setEditing({ kind: "discount" })}>
+              onClick={() => setEditing({ category: "discount", kind: "discount" })}>
               <Percent size={15}/>Nuevo descuento
             </button>
-            <button type="button" className="primary" onClick={() => setEditing({})}>
+            <button type="button" className="primary"
+              onClick={() => setEditing(categoryFilter !== "all" ? { category: categoryFilter } : {})}>
               <Plus size={16}/>Nuevo ítem
             </button>
           </div>
@@ -276,6 +456,16 @@ export default function CatalogPage({ account }) {
         <p className="mt-3 rounded-lg border bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
           Vista de consulta. Solo administración puede crear, editar precios o archivar ítems del catálogo.
         </p>
+      )}
+
+      {importNotice && (
+        <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-teal-50 px-4 py-2.5 text-sm text-teal-900">
+          <span className="flex items-center gap-2 font-medium">
+            <CheckCircle2 size={16} className="shrink-0"/>{importNotice}
+          </span>
+          <button type="button" aria-label="Ocultar aviso" className="rounded p-1 text-teal-800 hover:bg-teal-100"
+            onClick={() => setImportNotice("")}><X size={15}/></button>
+        </div>
       )}
 
       <div className="my-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -295,12 +485,22 @@ export default function CatalogPage({ account }) {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label className="relative w-full max-w-md">
+        <label className="relative w-full max-w-sm">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500"/>
           <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-            aria-label="Buscar en catálogo" placeholder="Buscar por código, nombre o descuento…"
+            aria-label="Buscar en catálogo" placeholder="Buscar por código, descripción o rubro…"
             className="field mt-0 pl-9"/>
         </label>
+        <select aria-label="Filtrar por rubro" value={categoryFilter}
+          onChange={e => selectCategory(e.target.value)}
+          className="field mt-0 w-full sm:w-52">
+          <option value="all">Todos los rubros ({items.length})</option>
+          {itemCategories.map(c => (
+            <option key={c.key} value={c.key}>
+              {c.label} ({categoryCounts[c.key] || 0})
+            </option>
+          ))}
+        </select>
         <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
           {[
             ["all", "Todos"],
@@ -310,7 +510,7 @@ export default function CatalogPage({ account }) {
             ["discount", "Descuentos"],
           ].map(([key, label]) => (
             <button key={key} type="button" aria-pressed={kindFilter === key}
-              onClick={() => setKindFilter(key)}
+              onClick={() => selectKind(key)}
               className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">
               {label}
             </button>
@@ -322,12 +522,12 @@ export default function CatalogPage({ account }) {
 
       <div tabIndex={0} role="region" aria-label="Tabla del catálogo de prestaciones y productos"
         className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[680px] border-collapse text-left text-sm">
           <thead className="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
             <tr className="border-b">
               <th scope="col" className="px-4 py-3">Código</th>
               <th scope="col" className="px-4 py-3">Descripción</th>
-              <th scope="col" className="px-4 py-3">Tipo</th>
+              <th scope="col" className="px-4 py-3">Rubro</th>
               <th scope="col" className="px-4 py-3">Unidad / Alcance</th>
               <th scope="col" className="px-4 py-3 text-right">Precio / Valor</th>
               {isAdmin && <th scope="col" className="px-4 py-3 text-right">Acciones</th>}
@@ -335,7 +535,8 @@ export default function CatalogPage({ account }) {
           </thead>
           <tbody className="divide-y">
             {filtered.map(it => {
-              const [kindLabel, kindBadge] = itemKindLabels[it.kind] || [it.kind, "bg-slate-100 text-slate-700"]
+              const [rubroLabel, rubroBadge] = itemBadge(it)
+              const [kindLabel] = itemKindLabels[it.kind] || [it.kind]
               const isDiscount = it.kind === "discount"
               return (
                 <tr key={it.id} className="hover:bg-slate-50/70">
@@ -343,9 +544,10 @@ export default function CatalogPage({ account }) {
                     {it.code}
                   </th>
                   <td className="px-4 py-3 font-medium text-slate-900">{it.name}</td>
-                  <td className="px-4 py-3">
-                    <span className={"inline-block rounded-full px-2.5 py-0.5 text-xs font-medium " + kindBadge}>
-                      {kindLabel}
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <span className={"inline-block rounded-full px-2.5 py-0.5 text-xs font-medium " + rubroBadge}
+                      title={`Tipo: ${kindLabel}`}>
+                      {rubroLabel}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-slate-600">
@@ -395,6 +597,18 @@ export default function CatalogPage({ account }) {
 
       {editing && (
         <ItemFormDialog item={editing} close={() => setEditing(null)} submit={saveItem}/>
+      )}
+      {importing && (
+        <CatalogImportDialog
+          close={() => setImporting(false)}
+          onImported={summary => {
+            setImportNotice(
+              `Catálogo actualizado: ${summary.created} ${summary.created === 1 ? "nuevo" : "nuevos"}` +
+              (summary.updated ? ` · ${summary.updated} ${summary.updated === 1 ? "actualizado" : "actualizados"}` : "")
+            )
+            setRetry(n => n + 1)
+          }}
+        />
       )}
     </div>
   )

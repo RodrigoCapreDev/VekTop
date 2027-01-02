@@ -7,6 +7,7 @@ from django.test import TestCase
 from openpyxl import Workbook
 from rest_framework.test import APIClient
 
+from catalog.models import Item
 from patients.models import Owner, Pet, Species
 from .import_file import FIELDS
 from .models import Clinic, ImportBatch, Operator
@@ -91,3 +92,130 @@ class MigrationTests(TestCase):
         self.assertEqual(self.send("apply", ROW, proof).status_code, 400)
         self.client.credentials()
         self.assertEqual(self.send().status_code, 403)
+
+    def test_legacy_16_column_csv_without_owner_id(self):
+        # Exact 16-column header exported from external veterinary software (Latin-1/cp1252 encoded)
+        legacy_header = (
+            'ID,Nombre,Especie,Raza,Sexo,"Fecha de Nacimiento",Color,Castrado,Reproductor,'
+            '"Fecha de Defunción","Próxima Vacuna","Última Visita","Nombre del Dueño",'
+            '"Teléfono del Dueño","Email del Dueño","Fecha de Alta"\n'
+        )
+        legacy_rows = (
+            '1001,Milo,Canino,Mestizo,Macho,15/04/2021,Marrón,Sí,No,,2027-06-01,2026-11-10,"María Gómez",11-5555-1234,maria@example.com,2021-05-01\n'
+            '1002,Nina,Felino,Siamés,H,2020-09-20,Crema,No,Sí,,,2026-10-05,"María Gómez",11-5555-1234,-,2021-05-01\n'
+            '1003,Toby,Canino,Caniche,M,2012-03-10,Blanco,Sí,No,2025-08-14,,2025-08-14,"Carlos Pérez",,no tiene,2015-01-12\n'
+        )
+        raw_bytes = (legacy_header + legacy_rows).encode("cp1252")
+        mapping = {
+            "ficha": "ID",
+            "paciente": "Nombre",
+            "especie": "Especie",
+            "raza": "Raza",
+            "sexo": "Sexo",
+            "nacimiento": "Fecha de Nacimiento",
+            "color": "Color",
+            "castrado": "Castrado",
+            "reproductor": "Reproductor",
+            "defuncion": "Fecha de Defunción",
+            "proxima_vacuna": "Próxima Vacuna",
+            "ultima_visita": "Última Visita",
+            "tutor": "Nombre del Dueño",
+            "telefono": "Teléfono del Dueño",
+            "email": "Email del Dueño",
+            "fecha_alta": "Fecha de Alta",
+        }
+        upload = lambda: SimpleUploadedFile("pacientes.csv", raw_bytes)
+        inspected = self.client.post(
+            self.url, {"action": "inspect", "file": upload()}, format="multipart"
+        )
+        self.assertEqual(inspected.status_code, 200, inspected.data)
+        self.assertEqual(inspected.data["rows"], 3)
+
+        preview = self.client.post(
+            self.url,
+            {"action": "preview", "file": upload(), "mapping": json.dumps(mapping)},
+            format="multipart",
+        )
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(preview.data["errors"], [])
+        self.assertEqual(preview.data["owners"], 2)
+        self.assertEqual(preview.data["pets"], 3)
+        self.assertEqual(preview.data["deceased"], 1)
+        self.assertTrue(preview.data["proof"])
+
+        applied = self.client.post(
+            self.url,
+            {
+                "action": "apply",
+                "file": upload(),
+                "mapping": json.dumps(mapping),
+                "proof": preview.data["proof"],
+            },
+            format="multipart",
+        )
+        self.assertEqual(applied.status_code, 201, applied.data)
+        self.assertEqual(Owner.objects.filter(clinic=self.clinic).count(), 2)
+        maria = Owner.objects.get(clinic=self.clinic, full_name="María Gómez")
+        carlos = Owner.objects.get(clinic=self.clinic, full_name="Carlos Pérez")
+        self.assertEqual(maria.pets_count if hasattr(maria, "pets_count") else Pet.objects.filter(owner=maria).count(), 2)
+        self.assertEqual(carlos.phone, "")
+        self.assertEqual(carlos.email, "")
+
+        milo = Pet.objects.get(clinic=self.clinic, record_number="1001")
+        nina = Pet.objects.get(clinic=self.clinic, record_number="1002")
+        toby = Pet.objects.get(clinic=self.clinic, record_number="1003")
+        self.assertEqual(milo.coat_color, "Marrón")
+        self.assertTrue(milo.neutered)
+        self.assertTrue(milo.active)
+        self.assertIn("Próxima vacuna (migración): 01/06/2027", milo.notes)
+        self.assertFalse(nina.neutered)
+        self.assertIn("Reproductor: Sí", nina.notes)
+        self.assertFalse(toby.active)
+        self.assertIn("Fallecido: 14/08/2025", toby.notes)
+
+        # Verify & revert still work cleanly
+        batch_id = applied.data["id"]
+        self.assertTrue(self.client.post(self.url, {"action": "verify", "batch": str(batch_id)}).data["matches"])
+        self.assertEqual(self.undo(batch_id).status_code, 200)
+        self.assertFalse(Pet.objects.exists() or Owner.objects.exists())
+
+    def test_platform_catalog_import_verify_and_revert(self):
+        csv_data = (
+            "codigo;nombre;rubro;unidad;precio\n"
+            ";Consulta clínica;Consultas;consulta;22.000\n"
+            ";Vacuna séxtuple;Vacunas;dosis;$ 24.500,50\n"
+            ";Alimento 15kg;Alimentos;bolsa;58000\n"
+        ).encode("utf-8")
+        mapping = json.dumps(
+            {"codigo": "codigo", "nombre": "nombre", "rubro": "rubro", "unidad": "unidad", "precio": "precio"}
+        )
+        upload = lambda: SimpleUploadedFile("catalogo.csv", csv_data)
+        preview = self.client.post(
+            self.url,
+            {"action": "preview", "dataset": "catalog", "file": upload(), "mapping": mapping},
+            format="multipart",
+        )
+        self.assertEqual(preview.status_code, 200, preview.data)
+        self.assertEqual(preview.data["created"], 3)
+        self.assertTrue(preview.data["proof"])
+
+        applied = self.client.post(
+            self.url,
+            {
+                "action": "apply",
+                "dataset": "catalog",
+                "file": upload(),
+                "mapping": mapping,
+                "proof": preview.data["proof"],
+            },
+            format="multipart",
+        )
+        self.assertEqual(applied.status_code, 201, applied.data)
+        self.assertEqual(applied.data["dataset"], "catalog")
+        self.assertEqual(applied.data["items"], 3)
+        self.assertEqual(Item.objects.filter(clinic=self.clinic).count(), 3)
+
+        batch_id = applied.data["id"]
+        self.assertTrue(self.client.post(self.url, {"action": "verify", "batch": str(batch_id)}).data["matches"])
+        self.assertEqual(self.undo(batch_id).status_code, 200)
+        self.assertEqual(Item.objects.filter(clinic=self.clinic).count(), 0)

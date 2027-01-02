@@ -185,6 +185,7 @@ class Command(BaseCommand):
                 defaults={
                     "name": name,
                     "kind": "service",
+                    "category": "surgery",
                     "unit": "procedimiento",
                     "current_price": price,
                 },
@@ -195,19 +196,22 @@ class Command(BaseCommand):
             defaults={
                 "name": "Anestesia inhalatoria y monitoreo",
                 "kind": "supply",
+                "category": "medical_supply",
                 "unit": "kit",
                 "current_price": Decimal("25000.00"),
             },
         )
         extra_items = {}
-        for code, name, kind, unit, price in [
-            ("CON-GEN", "Consulta clínica general", "service", "consulta", Decimal("22000.00")),
-            ("ECO-ABD", "Ecografía abdominal", "service", "estudio", Decimal("34000.00")),
-            ("VAC-ANT", "Vacuna antirrábica anual", "supply", "dosis", Decimal("18000.00")),
-            ("MED-PIP", "Pipeta antiparasitaria externa", "product", "unidad", Decimal("14500.00")),
-            ("MED-ANT", "Antiparasitario interno comprimidos", "product", "caja", Decimal("9800.00")),
-            ("MED-CLO", "Shampoo medicado clorhexidina 2 %", "product", "frasco", Decimal("16500.00")),
-            ("ALI-REN", "Alimento terapéutico renal 2 kg", "product", "bolsa", Decimal("32000.00")),
+        for code, name, kind, category, unit, price in [
+            ("CON-GEN", "Consulta clínica general", "service", "consultation", "consulta", Decimal("22000.00")),
+            ("MAN-CUR", "Curación y vendaje simple", "service", "procedure", "maniobra", Decimal("14000.00")),
+            ("LAB-HEM", "Hemograma completo", "service", "laboratory", "estudio", Decimal("24000.00")),
+            ("ECO-ABD", "Ecografía abdominal", "service", "laboratory", "estudio", Decimal("34000.00")),
+            ("VAC-ANT", "Vacuna antirrábica anual", "supply", "vaccine", "dosis", Decimal("18000.00")),
+            ("MED-PIP", "Pipeta antiparasitaria externa", "product", "pharmacy", "unidad", Decimal("14500.00")),
+            ("MED-ANT", "Antiparasitario interno comprimidos", "product", "pharmacy", "caja", Decimal("9800.00")),
+            ("MED-CLO", "Shampoo medicado clorhexidina 2 %", "product", "pharmacy", "frasco", Decimal("16500.00")),
+            ("ALI-REN", "Alimento terapéutico renal 2 kg", "product", "food", "bolsa", Decimal("32000.00")),
         ]:
             extra_items[code], _ = Item.objects.get_or_create(
                 clinic=clinic,
@@ -215,6 +219,7 @@ class Command(BaseCommand):
                 defaults={
                     "name": name,
                     "kind": kind,
+                    "category": category,
                     "unit": unit,
                     "current_price": price,
                 },
@@ -231,6 +236,7 @@ class Command(BaseCommand):
                 defaults={
                     "name": name,
                     "kind": "discount",
+                    "category": "discount",
                     "unit": "descuento",
                     "current_price": fixed_price,
                     "discount_percent": pct,

@@ -4,6 +4,64 @@ from clinics.models import ClinicRecord
 
 
 class Item(ClinicRecord):
+    CATEGORY_CHOICES = [
+        ("consultation", "Consultas"),
+        ("procedure", "Maniobras"),
+        ("surgery", "Cirugías"),
+        ("laboratory", "Laboratorio"),
+        ("vaccine", "Vacunas"),
+        ("medical_supply", "Insumos médicos"),
+        ("pharmacy", "Farmacia"),
+        ("food", "Alimentos"),
+        ("pet_shop", "Pet shop"),
+        ("discount", "Descuentos"),
+        ("other", "Otros"),
+    ]
+    CATEGORY_TO_KIND = {
+        "consultation": "service",
+        "procedure": "service",
+        "surgery": "service",
+        "laboratory": "service",
+        "vaccine": "supply",
+        "medical_supply": "supply",
+        "pharmacy": "product",
+        "food": "product",
+        "pet_shop": "product",
+        "discount": "discount",
+    }
+    KIND_DEFAULT_CATEGORY = {
+        "service": "consultation",
+        "supply": "medical_supply",
+        "product": "pharmacy",
+        "discount": "discount",
+    }
+    CATEGORY_DEFAULT_UNIT = {
+        "consultation": "consulta",
+        "procedure": "maniobra",
+        "surgery": "procedimiento",
+        "laboratory": "estudio",
+        "vaccine": "dosis",
+        "medical_supply": "unidad",
+        "pharmacy": "unidad",
+        "food": "bolsa",
+        "pet_shop": "unidad",
+        "discount": "descuento",
+        "other": "unidad",
+    }
+    CATEGORY_CODE_PREFIX = {
+        "consultation": "CONS",
+        "procedure": "MAN",
+        "surgery": "QX",
+        "laboratory": "LAB",
+        "vaccine": "VAC",
+        "medical_supply": "INS",
+        "pharmacy": "FARM",
+        "food": "ALIM",
+        "pet_shop": "PET",
+        "discount": "DESC",
+        "other": "ITEM",
+    }
+
     code = models.CharField(max_length=180)
     name = models.CharField(max_length=180)
     kind = models.CharField(
@@ -14,6 +72,11 @@ class Item(ClinicRecord):
             ("product", "Producto"),
             ("discount", "Descuento"),
         ],
+    )
+    category = models.CharField(
+        max_length=32,
+        choices=CATEGORY_CHOICES,
+        default="other",
     )
     unit = models.CharField(max_length=180)
     current_price = models.DecimalField(max_digits=16, decimal_places=2)
@@ -38,6 +101,24 @@ class Item(ClinicRecord):
             models.CheckConstraint(
                 condition=models.Q(kind__in=["service", "supply", "product", "discount"]),
                 name="item_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    category__in=[
+                        "consultation",
+                        "procedure",
+                        "surgery",
+                        "laboratory",
+                        "vaccine",
+                        "medical_supply",
+                        "pharmacy",
+                        "food",
+                        "pet_shop",
+                        "discount",
+                        "other",
+                    ]
+                ),
+                name="item_category_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(current_price__gte=0), name="item_current_price_range"

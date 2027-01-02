@@ -9,8 +9,24 @@ from zipfile import ZipFile
 from openpyxl import load_workbook
 from rest_framework.exceptions import ValidationError
 
-FIELDS = ("id_tutor", "tutor", "telefono", "email", "documento", "ficha",
-          "paciente", "especie", "raza", "sexo", "nacimiento")
+OWNER_FIELDS = ("id_tutor", "tutor", "telefono", "email", "documento")
+PET_FIELDS = (
+    "ficha",
+    "paciente",
+    "especie",
+    "raza",
+    "sexo",
+    "nacimiento",
+    "color",
+    "castrado",
+    "reproductor",
+    "defuncion",
+    "proxima_vacuna",
+    "ultima_visita",
+    "fecha_alta",
+    "notas",
+)
+FIELDS = OWNER_FIELDS + PET_FIELDS
 LIMIT = 10000
 
 
@@ -20,6 +36,26 @@ def text(value):
     if isinstance(value, date):
         return value.isoformat()
     return "" if value is None else str(value).strip()
+
+
+def decode_csv_bytes(raw_bytes):
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return raw_bytes.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise ValidationError("No se pudo leer la codificación del CSV. Guardalo en UTF-8.")
+
+
+def detect_delimiter(content):
+    first_lines = "\n".join(content.splitlines()[:5])
+    try:
+        return csv.Sniffer().sniff(first_lines, delimiters=",;\t").delimiter
+    except csv.Error:
+        first_line = content.splitlines()[0] if content.splitlines() else ""
+        counts = [(first_line.count(d), d) for d in (",", ";", "\t")]
+        best_count, best_delim = max(counts, key=lambda pair: pair[0])
+        return best_delim if best_count > 0 else ","
 
 
 def excel_rows(stream):
@@ -50,13 +86,13 @@ def read_file(upload):
     suffix = Path(upload.name).suffix.lower()
     try:
         if suffix == ".csv":
-            content = stream.getvalue().decode("utf-8-sig")
-            delimiter = csv.Sniffer().sniff(content.splitlines()[0], delimiters=",;\t").delimiter
+            content = decode_csv_bytes(stream.getvalue())
+            delimiter = detect_delimiter(content)
             source = csv.reader(io.StringIO(content, newline=""), delimiter=delimiter, strict=True)
         elif suffix == ".xlsx":
             source = excel_rows(stream)
         else:
-            raise ValidationError("Formato no admitido. Usá CSV en UTF-8 o Excel XLSX.")
+            raise ValidationError("Formato no admitido. Usá CSV o Excel XLSX.")
         rows = []
         for number, values in enumerate(source, 1):
             if number > LIMIT + 1 or len(values) > 50:
@@ -66,7 +102,12 @@ def read_file(upload):
                 raise ValidationError(f"Fila {number}: contiene caracteres no válidos.")
             if number == 1:
                 headers = values
-                if not headers or not all(headers) or len(set(headers)) != len(headers) or any(len(h) > 100 for h in headers):
+                if (
+                    not headers
+                    or not all(headers)
+                    or len(set(headers)) != len(headers)
+                    or any(len(h) > 100 for h in headers)
+                ):
                     raise ValidationError("Usá encabezados únicos, completos y de hasta 100 caracteres.")
             elif any(values):
                 if len(values) > len(headers):
@@ -90,8 +131,10 @@ def read_mapping(raw, headers):
         raise ValidationError("Hay columnas que no están en el archivo.")
     if len(set(mapping.values())) != len(mapping):
         raise ValidationError("Usá cada columna una sola vez.")
-    if not all(k in mapping for k in ("id_tutor", "tutor", "telefono")):
-        raise ValidationError("Asigná ID de tutor, tutor y teléfono.")
-    if any(k in mapping for k in FIELDS[5:]) and not all(k in mapping for k in ("ficha", "paciente", "especie")):
-        raise ValidationError("Para importar pacientes asigná ficha, paciente y especie.")
+    if "tutor" not in mapping:
+        raise ValidationError("Asigná al menos la columna del tutor / dueño.")
+    if "id_tutor" in mapping and "telefono" not in mapping:
+        raise ValidationError("Si usás ID de tutor, asigná también el teléfono.")
+    if any(k in mapping for k in PET_FIELDS) and not all(k in mapping for k in ("ficha", "paciente", "especie")):
+        raise ValidationError("Para importar pacientes asigná ficha/ID, paciente y especie.")
     return mapping

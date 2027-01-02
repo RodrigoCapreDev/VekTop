@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react"
 import { Check, Receipt, Stethoscope, Trash2 } from "lucide-react"
 import { shortDate } from "../../data/patients"
-import { ars, itemKindLabels, roundMoney } from "../../data/billing"
+import { ars, itemBadge, itemKindLabels, roundMoney } from "../../data/billing"
 import { authenticatedRequest as api } from "../../useSession"
 import { OverbookingBadge } from "../appointments/WaitTimer"
 import SearchPicker from "../SearchPicker"
@@ -43,12 +43,15 @@ export default function EvolutionForm({
     [catalogItems]
   )
   const catalogOptions = useMemo(
-    () => regularCatalog.map(it => ({
-      id: it.id,
-      title: it.name,
-      detail: `${itemKindLabels[it.kind]?.[0] || it.kind} · ${it.code} · ${ars(it.current_price)}`,
-      keywords: [it.code, itemKindLabels[it.kind]?.[0] || it.kind].filter(Boolean).join(" "),
-    })),
+    () => regularCatalog.map(it => {
+      const [badgeLabel] = itemBadge(it)
+      return {
+        id: it.id,
+        title: it.name,
+        detail: `${badgeLabel} · ${it.code} · ${ars(it.current_price)}`,
+        keywords: [it.code, badgeLabel, itemKindLabels[it.kind]?.[0] || it.kind].filter(Boolean).join(" "),
+      }
+    }),
     [regularCatalog]
   )
 
@@ -61,6 +64,7 @@ export default function EvolutionForm({
         item_id: l.item_id,
         item_code: l.item_code,
         item_kind: l.item_kind,
+        item_category: l.item_category,
         description: l.description,
         quantity: String(Number(l.quantity)),
         unit_price: String(l.unit_price),
@@ -79,6 +83,7 @@ export default function EvolutionForm({
           item_id: l.item_id,
           item_code: l.item_code,
           item_kind: l.item_kind,
+          item_category: l.item_category,
           description: l.description,
           quantity: String(Number(l.quantity)),
           unit_price: String(l.unit_price),
@@ -116,6 +121,7 @@ export default function EvolutionForm({
           item_id: found.id,
           item_code: found.code,
           item_kind: found.kind,
+          item_category: found.category,
           description: found.name,
           quantity: "1",
           unit_price: String(found.current_price),
@@ -348,7 +354,7 @@ export default function EvolutionForm({
                 <SearchPicker
                   id={idPrefix + "-comanda-picker"}
                   label="Agregar ítem a la comanda"
-                  placeholder="Buscar consulta, vacuna, medicamento o insumo para sumar a caja…"
+                  placeholder="Buscar consulta, vacuna, maniobra, laboratorio o medicamento…"
                   options={catalogOptions}
                   value=""
                   onChange={addComandaItem}
@@ -365,7 +371,7 @@ export default function EvolutionForm({
                   <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                     <tr className="border-b">
                       <th scope="col" className="px-3 py-2">Ítem</th>
-                      <th scope="col" className="px-3 py-2">Tipo</th>
+                      <th scope="col" className="px-3 py-2">Rubro</th>
                       <th scope="col" className="px-3 py-2 text-right">Cant.</th>
                       <th scope="col" className="px-3 py-2 text-right">P. ref.</th>
                       <th scope="col" className="px-3 py-2 text-right">Subtotal</th>
@@ -375,7 +381,7 @@ export default function EvolutionForm({
                   <tbody className="divide-y">
                     {comandaLines.map(line => {
                       const sub = roundMoney(Number(line.quantity || 0) * Number(line.unit_price || 0))
-                      const [kLabel, kBadge] = itemKindLabels[line.item_kind] || [line.item_kind || "Ítem", "bg-slate-100 text-slate-700"]
+                      const [kLabel, kBadge] = itemBadge(line)
                       return (
                         <tr key={line.key} className="hover:bg-slate-50/50">
                           <th scope="row" className="px-3 py-1.5 font-normal">

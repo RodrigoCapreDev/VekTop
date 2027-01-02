@@ -264,6 +264,7 @@ class EncounterSerializer(serializers.ModelSerializer):
                     "item_id": str(line.item_id),
                     "item_code": line.item.code,
                     "item_kind": line.item.kind,
+                    "item_category": line.item.category,
                     "description": line.description,
                     "quantity": f"{line.quantity:.3f}",
                     "unit_price": f"{line.unit_price:.2f}",

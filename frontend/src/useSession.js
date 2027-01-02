@@ -9,13 +9,14 @@ function apiUrl(path) {
 }
 
 async function request(path, body, token, method = body ? "POST" : "GET") {
+  const isForm = body instanceof FormData
   const response = await fetch(apiUrl(path), {
     method,
     headers: {
-      "Content-Type": "application/json",
+      ...(!isForm && { "Content-Type": "application/json" }),
       ...(token && { Authorization: "Bearer " + token }),
     },
-    body: body && JSON.stringify(body),
+    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   }).catch(() => { throw new Error("No pudimos conectar con la clínica.") })
   if (response.status === 204) return null
   if (response.status === 400 && response.headers.get("content-type")?.includes("application/json")) {

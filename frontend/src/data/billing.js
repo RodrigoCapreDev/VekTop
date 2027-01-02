@@ -39,6 +39,35 @@ export const itemKindLabels = {
   discount: ["Descuento", "bg-emerald-50 text-emerald-800"],
 }
 
+export const itemCategories = [
+  { key: "consultation", label: "Consultas", group: "Servicios clínicos", kind: "service", unit: "consulta", prefix: "CONS", badge: "bg-teal-50 text-teal-800" },
+  { key: "procedure", label: "Maniobras", group: "Servicios clínicos", kind: "service", unit: "maniobra", prefix: "MAN", badge: "bg-cyan-50 text-cyan-900" },
+  { key: "surgery", label: "Cirugías", group: "Servicios clínicos", kind: "service", unit: "procedimiento", prefix: "QX", badge: "bg-indigo-50 text-indigo-900" },
+  { key: "laboratory", label: "Laboratorio", group: "Servicios clínicos", kind: "service", unit: "estudio", prefix: "LAB", badge: "bg-violet-50 text-violet-900" },
+  { key: "vaccine", label: "Vacunas", group: "Insumos y biológicos", kind: "supply", unit: "dosis", prefix: "VAC", badge: "bg-sky-50 text-sky-900" },
+  { key: "medical_supply", label: "Insumos médicos", group: "Insumos y biológicos", kind: "supply", unit: "unidad", prefix: "INS", badge: "bg-blue-50 text-blue-900" },
+  { key: "pharmacy", label: "Farmacia", group: "Productos y farmacia", kind: "product", unit: "unidad", prefix: "FARM", badge: "bg-amber-50 text-amber-900" },
+  { key: "food", label: "Alimentos", group: "Productos y farmacia", kind: "product", unit: "bolsa", prefix: "ALIM", badge: "bg-orange-50 text-orange-900" },
+  { key: "pet_shop", label: "Pet shop", group: "Productos y farmacia", kind: "product", unit: "unidad", prefix: "PET", badge: "bg-rose-50 text-rose-900" },
+  { key: "discount", label: "Descuentos", group: "Bonificaciones y otros", kind: "discount", unit: "descuento", prefix: "DESC", badge: "bg-emerald-50 text-emerald-800" },
+  { key: "other", label: "Otros", group: "Bonificaciones y otros", kind: "product", unit: "unidad", prefix: "ITEM", badge: "bg-slate-100 text-slate-700" },
+]
+
+export const itemCategoryMap = Object.fromEntries(itemCategories.map(c => [c.key, c]))
+
+export const itemCategoryLabels = Object.fromEntries(
+  itemCategories.map(c => [c.key, [c.label, c.badge]])
+)
+
+export function itemBadge(item) {
+  const cat = item?.category || item?.item_category
+  if (cat && itemCategoryLabels[cat] && cat !== "other") {
+    return itemCategoryLabels[cat]
+  }
+  const kind = item?.kind || item?.item_kind
+  return itemKindLabels[kind] || itemCategoryLabels[cat] || [kind || "Ítem", "bg-slate-100 text-slate-700"]
+}
+
 export const discountScopeLabels = {
   "": "Toda la venta",
   service: "Servicios",
