@@ -1,3 +1,4 @@
+import ProfessionalFilter from "../components/ProfessionalFilter"
 import React, { useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
 import { ArrowRight, Clock3, List, Play, Plus, Stethoscope, TriangleAlert, X, Zap } from "lucide-react"
@@ -249,15 +250,8 @@ export default function AgendaPage({
           )}
         </div>
       ) : (
-        <select aria-label="Filtrar por veterinario" value={filter} className="field max-sm:basis-44 max-sm:grow sm:ml-auto sm:w-auto"
-          onChange={e => setFilter(e.target.value)}>
-          <option value="">Todos los profesionales ({vets.length})</option>
-          {vets.map(v => (
-            <option key={v.id} value={v.id}>
-              {v.full_name}{v.specialty ? " · " + v.specialty : ""}
-            </option>
-          ))}
-        </select>
+        <ProfessionalFilter label="Filtrar por veterinario" all={`Todos los profesionales (${vets.length})`} vets={vets}
+          value={filter} onChange={setFilter} className="max-sm:basis-44 max-sm:grow sm:ml-auto"/>
       )}
     </div>
 

@@ -1,3 +1,4 @@
+import ProfessionalFilter from "../components/ProfessionalFilter"
 import DateTimeField from "../components/DateTimeField"
 import SearchPicker from "../components/SearchPicker"
 import { searchPatients } from "../data/remoteSearch"
@@ -469,15 +470,8 @@ export default function SurgeryPage({
 
     <div className="my-4 flex flex-wrap items-center gap-2">
       <ScheduleNavigation day={day} setDay={setDay} week={week} setWeek={setWeek}/>
-      <select aria-label="Filtrar por cirujano" value={vetFilter} className="field sm:ml-auto sm:w-auto"
-        onChange={e => setVetFilter(e.target.value)}>
-        <option value="">Todos los cirujanos ({vets.length})</option>
-        {vets.map(v => (
-          <option key={v.id} value={v.id}>
-            {v.full_name}{v.specialty ? " · " + v.specialty : ""}
-          </option>
-        ))}
-      </select>
+      <ProfessionalFilter label="Filtrar por cirujano" all={`Todos los cirujanos (${vets.length})`} vets={vets}
+          value={vetFilter} onChange={setVetFilter} className="sm:ml-auto"/>
     </div>
 
     <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">

@@ -1,3 +1,4 @@
+import DirectoryFilters from "../components/DirectoryFilters"
 import React, { useEffect, useRef, useState } from "react"
 import { Copy, Mail, Pencil, Power, Send, UserPlus, Users, X } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
@@ -211,19 +212,12 @@ export default function UserDirectory({ account, onUpdate }) {
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Users size={20} className="text-teal-700"/>Usuarios de la clínica</h2>
       <button type="button" className="primary" onClick={() => setDialog({ user: {} })}><UserPlus size={16}/>Nuevo usuario</button>
     </header>
-    <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_auto_auto]">
-      <input type="search" className="field col-span-2 sm:col-span-1" aria-label="Buscar usuarios" placeholder="Nombre o correo" value={query} onChange={e => setQuery(e.target.value)}/>
-      <select className="field" aria-label="Rol" value={role} onChange={e => setRole(e.target.value)}>
-        <option value="">Roles</option>
-        {Object.entries(roles).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-      </select>
-      <select className="field" aria-label="Estado" value={status} onChange={e => setStatus(e.target.value)}>
-        <option value="">Estados</option>
-        <option value="true">Activos</option>
-        <option value="invited">Invitación pendiente</option>
-        <option value="false">Inactivos</option>
-      </select>
-    </div>
+    <DirectoryFilters label="Buscar usuarios" placeholder="Nombre o correo" search={query} onSearchChange={setQuery}
+      filters={{ role, status }} onChange={next => { setRole(next.role || ""); setStatus(next.status || "") }}
+      groups={[
+        ["role", "Rol", { "": "Todos los roles", ...roles }],
+        ["status", "Estado", { "": "Todos", true: "Activos", invited: "Invitación pendiente", false: "Inactivos" }],
+      ]}/>
     {inviteNotice && <InviteNotice invite={inviteNotice} onDismiss={() => setInviteNotice(null)}/>}
     {result && !inviteNotice && <p role="status" className="mb-3 break-words rounded-lg bg-teal-50 p-3 text-teal-900">{result}</p>}
     <p className="mb-2 text-xs text-slate-600">{visible.length ? visible.length + " de " + users.length + " usuarios" : "Sin coincidencias"}</p>

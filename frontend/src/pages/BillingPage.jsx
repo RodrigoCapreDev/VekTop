@@ -1,3 +1,4 @@
+import DirectoryFilters from "../components/DirectoryFilters"
 import CashTransferModal from "../components/billing/CashTransferModal"
 import CashRegisterSelector from "../components/billing/CashRegisterSelector"
 import CashRegistersModal from "../components/billing/CashRegistersModal"
@@ -5,7 +6,7 @@ import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
   AlertTriangle, ArrowLeftRight, ArrowUpFromLine, Lock, Receipt, RefreshCw, RotateCcw,
-  Search, ShoppingBag, SlidersHorizontal, Unlock, Wallet, X,
+  ShoppingBag, SlidersHorizontal, Unlock, Wallet, X,
 } from "lucide-react"
 import { localDay } from "../data/mockData"
 import { shortDate } from "../data/patients"
@@ -128,15 +129,18 @@ export default function BillingPage({
   const tab = validViews.has(normalizedView) ? normalizedView : "caja"
   const cashSubTab = searchParams.get("tipo") === "otras" ? "other" : "daily"
   const [search, setSearch] = useState("")
-  const [stateFilter, setStateFilter] = useState("all")
-  const [kindFilter, setKindFilter] = useState("all")
-  const [payFilter, setPayFilter] = useState("all")
+  const [filters, setFilters] = useState({})
+  const { state: stateFilter = "all", kind: kindFilter = "all", payment: payFilter = "all" } = filters
+  const groups = orderSections[tab]
+    ? [["kind", "Origen", { "": "Todos los orígenes", counter: "Mostrador", consultation: "Consultas", surgery: "Cirugías" }]]
+    : [["payment", "Movimiento", { "": "Todos", payment: "Cobros", deposit: "Señas", available: "Con disponible" }]]
+  if (orderSections[tab] && tab !== "void") {
+    groups.unshift(["state", "Estado", { "": "Todas", balance: "Con saldo", paid: "Saldadas", no_charge: "Sin cargo" }])
+  }
 
   useEffect(() => {
     setSearch("")
-    setStateFilter("all")
-    setKindFilter("all")
-    setPayFilter("all")
+    setFilters({})
   }, [tab])
 
   const [selectedOrderId, setSelectedOrderId] = useState(null)
@@ -565,57 +569,9 @@ export default function BillingPage({
         </div>
       </div>}
 
-      {/* Filtros comunes */}
-      {tab !== "caja" && <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label className="relative w-full max-w-sm">
-          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500"/>
-          <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-            aria-label="Buscar en caja"
-            placeholder={orderSections[tab] ? "Buscar cliente, mascota, ítem o comprobante…" : "Buscar cliente, medio o referencia…"}
-            className="field mt-0 pl-9"/>
-        </label>
-
-        {orderSections[tab] ? (
-          <>
-            {tab !== "void" && <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
-              {[
-                ["all", "Todas"],
-                ["balance", "Con saldo"],
-                ["paid", "Saldadas"],
-                ["no_charge", "Sin cargo"],
-              ].map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={stateFilter === key}
-                  onClick={() => setStateFilter(key)}
-                  className="rounded px-2.5 py-1 text-xs font-medium aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">
-                  {label}
-                </button>
-              ))}
-            </div>}
-            <select aria-label="Filtrar por origen" value={kindFilter} onChange={e => setKindFilter(e.target.value)}
-              className="field w-auto text-xs">
-              <option value="all">Todos los orígenes</option>
-              <option value="counter">Mostrador</option>
-              <option value="consultation">Consultas</option>
-              <option value="surgery">Cirugías</option>
-            </select>
-          </>
-        ) : (
-          <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
-            {[
-              ["all", "Todos"],
-              ["payment", "Cobros"],
-              ["deposit", "Señas"],
-              ["available", "Con disponible"],
-            ].map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={payFilter === key}
-                onClick={() => setPayFilter(key)}
-                className="rounded px-2.5 py-1 text-xs font-medium aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>}
+      {tab !== "caja" && <DirectoryFilters key={tab} groups={groups} filters={filters} onChange={setFilters}
+        search={search} onSearchChange={setSearch} label="Buscar en caja"
+        placeholder={orderSections[tab] ? "Buscar cliente, mascota, ítem o comprobante…" : "Buscar cliente, medio o referencia…"}/>}
 
       {/* PANEL 1: COMANDAS / VENTAS / ANULADAS */}
       {orderSections[tab] && (

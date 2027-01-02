@@ -2,7 +2,7 @@ import LoadingState from "../components/LoadingState"
 import CatalogImportPanel from "../components/catalog/CatalogImportPanel"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useOutletContext } from "react-router-dom"
-import { Check, CheckCircle2, Package, Pencil, Percent, Plus, Search, Trash2, Upload, X } from "lucide-react"
+import { Check, CheckCircle2, Filter, Package, Pencil, Percent, Plus, Search, Trash2, Upload, X } from "lucide-react"
 import { authenticatedRequest as api } from "../useSession"
 import {
   ars,
@@ -468,51 +468,36 @@ export default function CatalogPage({ account }) {
         </div>
       )}
 
-      <div className="my-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          ["Total", counts.all, "bg-teal-700"],
-          ["Servicios", counts.service, "bg-teal-500"],
-          ["Insumos", counts.supply, "bg-sky-500"],
-          ["Productos", counts.product, "bg-amber-400"],
-          ["Descuentos", counts.discount, "bg-emerald-600"],
-        ].map(([label, value, dot]) => (
-          <div key={label} className="flex items-center gap-2 rounded-xl border bg-white px-3.5 py-2.5 text-xs text-slate-600">
-            <span className={"size-2 rounded-full " + dot}/>
-            <span>{label}</span>
-            <strong className="ml-auto text-lg text-slate-900">{value}</strong>
-          </div>
-        ))}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label className="relative w-full max-w-sm">
-          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-slate-500"/>
+      <div className="my-4 space-y-3">
+        <div role="group" aria-label="Tipo de ítem" className="flex flex-wrap gap-1.5">
+          {[
+            ["all", "Todos"], ["service", "Servicios"], ["supply", "Insumos"],
+            ["product", "Productos"], ["discount", "Descuentos"],
+          ].map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={kindFilter === key}
+              onClick={() => {
+                selectKind(key)
+                if (key === "all") selectCategory("all")
+              }}
+              className="flex grow items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-900">
+              {label}<span className="text-xs tabular-nums text-teal-800">{counts[key]}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative block max-w-lg">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
           <input type="search" value={search} onChange={e => setSearch(e.target.value)}
             aria-label="Buscar en catálogo" placeholder="Buscar por código, descripción o rubro…"
             className="field mt-0 pl-9"/>
         </label>
-        <select aria-label="Filtrar por rubro" value={categoryFilter}
-          onChange={e => selectCategory(e.target.value)}
-          className="field mt-0 w-full sm:w-52">
-          <option value="all">Todos los rubros ({items.length})</option>
-          {itemCategories.map(c => (
-            <option key={c.key} value={c.key}>
-              {c.label} ({categoryCounts[c.key] || 0})
-            </option>
-          ))}
-        </select>
-        <div className="flex flex-wrap rounded-md bg-slate-100 p-1">
-          {[
-            ["all", "Todos"],
-            ["service", "Servicios"],
-            ["supply", "Insumos"],
-            ["product", "Productos"],
-            ["discount", "Descuentos"],
-          ].map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={kindFilter === key}
-              onClick={() => selectKind(key)}
-              className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm">
+        <div role="group" aria-label="Filtrar por rubro" className="flex flex-wrap items-center gap-1">
+          <Filter size={16} aria-hidden="true" className="mx-1 text-teal-700"/>
+          {[{ key: "all", label: "Todos los rubros" }, ...itemCategories].map(({ key, label }) => (
+            <button key={key} type="button" aria-pressed={categoryFilter === key}
+              onClick={() => selectCategory(categoryFilter === key ? "all" : key)}
+              className="rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100 aria-pressed:bg-teal-50 aria-pressed:font-medium aria-pressed:text-teal-900">
               {label}
+              {key !== "all" && <span className="ml-1 text-xs tabular-nums text-slate-500">{categoryCounts[key] || 0}</span>}
             </button>
           ))}
         </div>

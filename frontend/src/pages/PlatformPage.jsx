@@ -1,8 +1,9 @@
+import DirectoryFilters from "../components/DirectoryFilters"
 import { siteLink } from "../domains"
 import React, { useEffect, useState } from "react"
 import PageSurface from "../components/layout/PageSurface"
 import ClinicImports from "./ClinicImports"
-import { ArrowLeft, Building2, Check, ChevronRight, Copy, LogOut, Plus, Search, ShieldCheck, Users } from "lucide-react"
+import { ArrowLeft, Building2, Check, ChevronRight, Copy, LogOut, Plus, ShieldCheck, Users } from "lucide-react"
 
 const root = (import.meta.env.VITE_API_URL || "") + "/api/platform/"
 const key = "vetline.platform"
@@ -48,15 +49,11 @@ function Directory({ rows, open }) {
         </div>)}
     </div>
     <section className="overflow-hidden rounded-xl border">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <label className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
-          <Search size={18} className="shrink-0 text-slate-500"/>
-          <input type="search" className="field mt-0!" aria-label="Buscar clínica" placeholder="Clínica, localidad o responsable" value={query} onChange={e => search(e.target.value)}/>
-        </label>
-        <div className="flex flex-wrap gap-1">
-          {["", ...statuses].map(s => <button key={s} aria-pressed={s === filter} onClick={() => select(s)}
-            className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50 aria-pressed:bg-teal-50 aria-pressed:font-medium aria-pressed:text-teal-900">{s || "Todas"}</button>)}
-        </div>
+      <div className="px-4">
+        <DirectoryFilters label="Buscar clínica" placeholder="Clínica, localidad o responsable"
+          search={query} onSearchChange={search} filters={{ status: filter }}
+          onChange={next => select(next.status || "")}
+          groups={[["status", "Estado", { "": "Todas", ...Object.fromEntries(statuses.map(s => [s, s])) }]]}/>
       </div>
       <div className="hidden grid-cols-[1.4fr_1.3fr_1fr_1fr_1fr_20px] gap-3 border-t bg-slate-50 px-5 py-2.5 text-xs font-medium text-slate-600 md:grid">
         <span>Clínica</span><span>Responsable</span><span>Plan</span><span>Estado</span><span>Alta</span>

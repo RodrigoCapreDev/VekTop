@@ -1,3 +1,4 @@
+import ProfessionalFilter from "../components/ProfessionalFilter"
 import React, { useMemo, useState } from "react"
 import { Link, useOutletContext, useSearchParams } from "react-router-dom"
 import {
@@ -152,18 +153,8 @@ export default function ConsultationsPage({
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {!mine && (
-            <select
-              aria-label="Filtrar consultas por profesional"
-              value={vetFilter}
-              onChange={e => setVetFilter(e.target.value)}
-              className="field w-auto">
-              <option value="">Todos los profesionales</option>
-              {vets.map(v => (
-                <option key={v.id} value={v.id}>
-                  {v.full_name}{v.specialty ? " · " + v.specialty : ""}
-                </option>
-              ))}
-            </select>
+            <ProfessionalFilter label="Filtrar consultas por profesional" all="Todos los profesionales" vets={vets}
+          value={vetFilter} onChange={setVetFilter} className=""/>
           )}
           <button
             type="button"
