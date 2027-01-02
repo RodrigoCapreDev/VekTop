@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Cat, Dog, Search, TriangleAlert, User, X } from "lucide-react"
 import { authenticatedRequest as api } from "../../useSession"
+import { isCatSpecies } from "../../data/remoteSearch"
 
 export default function GlobalSearch() {
   const navigate = useNavigate()
@@ -49,10 +50,10 @@ export default function GlobalSearch() {
     setLoading(true)
     const timer = setTimeout(() => {
       const qs = encodeURIComponent(trimmed)
-      Promise.all([api("patients?q=" + qs), api("clients?q=" + qs)])
+      Promise.all([api("patients?limit=6&q=" + qs), api("clients?limit=4&q=" + qs)])
         .then(([pets, owners]) => {
           if (active) {
-            setResults({ pets: pets.slice(0, 6), owners: owners.slice(0, 4) })
+            setResults({ pets, owners })
             setActiveIndex(0)
           }
         })
@@ -176,7 +177,7 @@ export default function GlobalSearch() {
                 Mascotas
               </p>
               {results.pets.map((p, idx) => {
-                const Icon = p.species === "Gato" ? Cat : Dog
+                const Icon = isCatSpecies(p.species) ? Cat : Dog
                 const selected = idx === activeIndex
                 return (
                   <button

@@ -28,3 +28,7 @@ htmlcov/
 staticfiles/
 .DS_Store
 Thumbs.db
+
+# Archivos locales de migración (datos reales de clientes/pacientes)
+migracion-pacientes/
+pacientes_*.csv

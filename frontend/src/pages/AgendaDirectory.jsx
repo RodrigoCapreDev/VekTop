@@ -32,18 +32,9 @@ export default function AgendaDirectory({ account }) {
       api("veterinarians"),
       api("shifts"),
       api("rooms"),
-      api("patients"),
-    ]).then(([vets, shifts, rooms, rows]) => {
+    ]).then(([vets, shifts, rooms]) => {
       if (!active) return
-      const patients = rows.map(row => ({
-        id: row.id,
-        pet: row.name,
-        phone: row.owner.phone,
-        record: row.record_number,
-        owner: row.owner.full_name,
-        species: row.species,
-      }))
-      setResources({ vets, shifts, rooms, patients })
+      setResources({ vets, shifts, rooms, patients: [] })
     }).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [retry])

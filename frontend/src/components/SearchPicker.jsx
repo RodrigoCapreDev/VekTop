@@ -4,20 +4,76 @@ import { Check, Search, X } from "lucide-react"
 
 const normalize = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\s()+.-]/g, "")
 
-export default function SearchPicker({ options, value, onChange, label, placeholder, id, name, requireQuery = false }) {
+export default function SearchPicker({
+  options = [],
+  onSearch = null,
+  onSelectOption = null,
+  selectedOption = null,
+  value,
+  onChange,
+  label,
+  placeholder,
+  id,
+  name,
+  requireQuery = false,
+}) {
   const list = useId()
   const control = useRef(null)
   const input = useRef(null)
   const listbox = useRef(null)
+  const seq = useRef(0)
+
   const [query, setQuery] = useState("")
   const [editing, setEditing] = useState(false)
   const [index, setIndex] = useState(0)
-  const selected = options.find(o => o.id === value)
+  const [remote, setRemote] = useState({ query: "", items: [], loading: false })
+  const [remembered, setRemembered] = useState(null)
+
+  const selected =
+    options.find(o => o.id === value) ||
+    remote.items.find(o => o.id === value) ||
+    (selectedOption?.id === value ? selectedOption : null) ||
+    (remembered?.id === value ? remembered : null)
+
   const showSelected = Boolean(selected && !editing)
+  const trimmed = query.trim()
   const term = normalize(query)
   const open = editing && (!requireQuery || term.length > 0)
-  const matches = open ? options.filter(o => normalize([o.title, o.detail, o.keywords].join(" ")).includes(term)) : []
-  const active = Math.min(index, matches.length - 1)
+
+  useEffect(() => {
+    if (!onSearch || !editing) return
+    if (!trimmed) {
+      seq.current += 1
+      setRemote({ query: "", items: [], loading: false })
+      return
+    }
+    const callId = ++seq.current
+    setRemote(prev => ({ ...prev, query: trimmed, loading: true }))
+    const timer = setTimeout(() => {
+      Promise.resolve(onSearch(trimmed))
+        .then(items => {
+          if (callId === seq.current) {
+            setRemote({ query: trimmed, items: Array.isArray(items) ? items : [], loading: false })
+            setIndex(0)
+          }
+        })
+        .catch(() => {
+          if (callId === seq.current) {
+            setRemote({ query: trimmed, items: [], loading: false })
+          }
+        })
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [onSearch, editing, trimmed])
+
+  const isRemoteLoading = Boolean(onSearch && trimmed && (remote.loading || remote.query !== trimmed))
+  const matches = !open
+    ? []
+    : onSearch && trimmed
+      ? (isRemoteLoading ? [] : remote.items)
+      : options.filter(o => normalize([o.title, o.detail, o.keywords].join(" ")).includes(term))
+
+  const active = Math.min(index, Math.max(0, matches.length - 1))
 
   useEffect(() => {
     if (editing) input.current?.focus()
@@ -26,13 +82,15 @@ export default function SearchPicker({ options, value, onChange, label, placehol
   useFloatingPicker(open, control, listbox)
 
   useEffect(() => {
-    if (open) document.getElementById(list + active)?.scrollIntoView({ block: "nearest" })
-  }, [active, open, list])
+    if (open && matches.length) document.getElementById(list + active)?.scrollIntoView({ block: "nearest" })
+  }, [active, open, list, matches.length])
 
   function choose(option) {
+    setRemembered(option)
     setQuery("")
     setEditing(false)
     setIndex(0)
+    onSelectOption?.(option)
     onChange(option.id)
   }
 
@@ -75,6 +133,8 @@ export default function SearchPicker({ options, value, onChange, label, placehol
             onKeyDown={e => {
               if (e.key === "Backspace" || e.key === "Delete") {
                 e.preventDefault()
+                setRemembered(null)
+                onSelectOption?.(null)
                 onChange("")
                 setEditing(true)
               } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -101,7 +161,7 @@ export default function SearchPicker({ options, value, onChange, label, placehol
             aria-expanded={open}
             aria-controls={list}
             aria-autocomplete="list"
-            aria-activedescendant={open && active >= 0 ? list + active : undefined}
+            aria-activedescendant={open && matches.length ? list + active : undefined}
             className="field h-10 truncate pl-9 pr-9"
             placeholder={placeholder}
             value={query}
@@ -118,7 +178,7 @@ export default function SearchPicker({ options, value, onChange, label, placehol
             type="button"
             aria-label={"Quitar " + label}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 hover:bg-slate-100"
-            onClick={() => { onChange(""); setQuery(""); setEditing(true) }}>
+            onClick={() => { setRemembered(null); onSelectOption?.(null); onChange(""); setQuery(""); setEditing(true) }}>
             <X size={15}/>
           </button>
         )}
@@ -132,7 +192,10 @@ export default function SearchPicker({ options, value, onChange, label, placehol
         aria-label={label}
         onMouseDown={e => e.preventDefault()}
         className="fixed inset-auto m-0 overflow-y-auto overscroll-contain rounded-xl border bg-white p-1 text-slate-800 shadow-lg">
-        {open && matches.map((o, i) => (
+        {open && isRemoteLoading && (
+          <p className="p-3 text-sm text-slate-500">Buscando…</p>
+        )}
+        {open && !isRemoteLoading && matches.map((o, i) => (
           <div
             id={list + i}
             role="option"
@@ -147,7 +210,7 @@ export default function SearchPicker({ options, value, onChange, label, placehol
             {value === o.id && <Check size={16} className="shrink-0"/>}
           </div>
         ))}
-        {open && !matches.length && (
+        {open && !isRemoteLoading && !matches.length && (
           <p className="p-3 text-sm text-slate-600">Sin coincidencias. Probá con otro dato.</p>
         )}
       </div>

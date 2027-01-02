@@ -10,24 +10,48 @@ from clinics.models import Clinic
 from .models import Breed, Owner, Pet, Species
 
 
-class OwnerSerializer(serializers.ModelSerializer):
+class PetOwnerSerializer(serializers.ModelSerializer):
     phone = serializers.RegexField(r"[0-9]", max_length=180, error_messages={
         "invalid": "Ingresá un teléfono válido."
     })
-    pets_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Owner
-        fields = ["id", "full_name", "phone", "email", "document", "pets_count"]
+        fields = ["id", "full_name", "phone", "email", "document"]
+
+
+class OwnerSerializer(PetOwnerSerializer):
+    pets_count = serializers.SerializerMethodField()
+    pets = serializers.SerializerMethodField()
+
+    class Meta(PetOwnerSerializer.Meta):
+        fields = ["id", "full_name", "phone", "email", "document", "pets_count", "pets"]
 
     def get_pets_count(self, obj):
+        if hasattr(obj, "prefetched_active_pets"):
+            return len(obj.prefetched_active_pets)
         if hasattr(obj, "active_pets_count"):
             return obj.active_pets_count
         return obj.pet_set.filter(active=True).count()
 
+    def get_pets(self, obj):
+        if not self.context.get("include_pets"):
+            return None
+        if hasattr(obj, "prefetched_active_pets"):
+            rows = obj.prefetched_active_pets
+        else:
+            rows = obj.pet_set.filter(active=True).select_related("species").order_by("name", "id")
+        return [{"id": str(p.id), "name": p.name, "species": p.species.name} for p in rows]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context.get("include_pets"):
+            data.pop("pets", None)
+        return data
+
 
 class PetSerializer(serializers.ModelSerializer):
-    owner = OwnerSerializer(required=False)
+    owner = PetOwnerSerializer(required=False)
     owner_id = serializers.UUIDField(required=False)
     species = serializers.CharField(max_length=180)
     breed = serializers.CharField(max_length=180, required=False, allow_blank=True)

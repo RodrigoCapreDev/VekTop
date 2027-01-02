@@ -78,3 +78,44 @@ class DirectoryTests(APITestCase):
         for data in [self.data, dict(self.data, birth_date="2999-01-01"), dict(self.data, reference_weight_kg=-1)]:
             self.assertEqual(self.client.post("/api/patients/", data, format="json").status_code, 400)
         self.assertFalse(Owner.objects.filter(clinic=self.clinic).exists())
+
+    def test_pagination_filters_and_no_n_plus_one(self):
+        canino = Species.objects.create(clinic=self.clinic, name="Canino")
+        felino = Species.objects.create(clinic=self.clinic, name="Felino")
+        owner1 = Owner.objects.create(clinic=self.clinic, full_name="Lucía Gómez", phone="1155551111")
+        owner2 = Owner.objects.create(clinic=self.clinic, full_name="Carlos Díaz", phone="1155552222")
+        owner3 = Owner.objects.create(clinic=self.clinic, full_name="Mostrador Solo", phone="1155553333")
+        Pet.objects.create(clinic=self.clinic, owner=owner1, record_number="1", name="Toby", species=canino)
+        Pet.objects.create(clinic=self.clinic, owner=owner1, record_number="2", name="Michi", species=felino)
+        Pet.objects.create(clinic=self.clinic, owner=owner2, record_number="3", name="Rocco", species=canino)
+        Pet.objects.create(clinic=self.clinic, owner=owner2, record_number="4", name="Nube", species=felino)
+
+        # Constant query count for patients list (no N+1 per pet owner).
+        with self.assertNumQueries(2):
+            paged = self.client.get("/api/patients/?page=1&page_size=2")
+        self.assertEqual(paged.status_code, 200)
+        self.assertEqual(paged.data["count"], 4)
+        self.assertEqual(paged.data["total_pages"], 2)
+        self.assertEqual(len(paged.data["results"]), 2)
+
+        # Species filter maps Canino -> dog and Felino -> cat; multi-term q matches pet + owner.
+        self.assertEqual(self.client.get("/api/patients/?page=1&species=dog").data["count"], 2)
+        self.assertEqual(self.client.get("/api/patients/?page=1&species=cat").data["count"], 2)
+        self.assertEqual(len(self.client.get("/api/patients/?limit=2").data), 2)
+        self.assertEqual(len(self.client.get(f"/api/patients/?owner_id={owner1.pk}").data), 2)
+        self.assertEqual(len(self.client.get("/api/patients/?q=toby gomez&limit=5").data), 1)
+
+        # Paginated clients with include_pets=1 prefetches only the current page's pets.
+        with self.assertNumQueries(4):
+            clients_page = self.client.get("/api/clients/?page=1&page_size=2&include_pets=1")
+        self.assertEqual(clients_page.status_code, 200)
+        self.assertEqual(clients_page.data["count"], 3)
+        self.assertEqual(len(clients_page.data["results"]), 2)
+        self.assertIn("pets", clients_page.data["results"][0])
+
+        # has_pets and pet-name search on clients.
+        self.assertEqual(self.client.get("/api/clients/?page=1&has_pets=1").data["count"], 2)
+        self.assertEqual(self.client.get("/api/clients/?page=1&has_pets=0").data["count"], 1)
+        by_pet = self.client.get("/api/clients/?q=michi&limit=5").data
+        self.assertEqual(len(by_pet), 1)
+        self.assertEqual(by_pet[0]["id"], str(owner1.pk))

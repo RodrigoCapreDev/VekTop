@@ -1,37 +1,122 @@
 import LoadingState from "../components/LoadingState"
 import NewClientPage from "./NewClientPage"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { authenticatedRequest as api } from "../useSession"
 import ClientsPage from "./ClientsPage"
 import ClientPage from "./ClientPage"
 
-const byName = (a, b) => a.full_name.localeCompare(b.full_name, "es")
+const PAGE_SIZE = 50
 
-export default function ClientDirectory({ account }) {
-  const { id } = useParams()
+function ClientsListView() {
+  const [search, setSearch] = useState("")
+  const [debounced, setDebounced] = useState("")
+  const [petFilter, setPetFilter] = useState("all")
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [fetching, setFetching] = useState(true)
+  const [error, setError] = useState("")
+  const [retry, setRetry] = useState(0)
+  const seq = useRef(0)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebounced(search.trim())
+      setPage(1)
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
+    const callId = ++seq.current
+    setFetching(true)
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(PAGE_SIZE),
+      include_pets: "1",
+    })
+    if (debounced) params.set("q", debounced)
+    if (petFilter === "with") params.set("has_pets", "1")
+    else if (petFilter === "without") params.set("has_pets", "0")
+
+    api("clients?" + params)
+      .then(res => {
+        if (callId !== seq.current) return
+        setData({
+          clients: res.results,
+          totalCount: res.count,
+          page: res.page,
+          totalPages: res.total_pages,
+          pageSize: res.page_size,
+        })
+        setError("")
+      })
+      .catch(err => {
+        if (callId === seq.current) setError(err.message)
+      })
+      .finally(() => {
+        if (callId === seq.current) setFetching(false)
+      })
+  }, [page, debounced, petFilter, retry])
+
+  if (error && !data) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+        <span>{error}</span>
+        <button type="button" className="secondary" onClick={() => { setError(""); setRetry(n => n + 1) }}>
+          Reintentar
+        </button>
+      </div>
+    )
+  }
+  if (!data) return <LoadingState layout="list">Cargando clientes…</LoadingState>
+
+  return (
+    <ClientsPage
+      clients={data.clients}
+      totalCount={data.totalCount}
+      page={data.page}
+      totalPages={data.totalPages}
+      pageSize={data.pageSize}
+      loading={fetching}
+      error={error}
+      search={search}
+      onSearchChange={setSearch}
+      petFilter={petFilter}
+      onPetFilterChange={next => { setPetFilter(next); setPage(1) }}
+      onPageChange={setPage}
+    />
+  )
+}
+
+function ClientDetailView({ id, account }) {
   const navigate = useNavigate()
+  const canBill = account?.role === "admin" || account?.role === "receptionist"
   const [data, setData] = useState(null)
   const [billing, setBilling] = useState({ orders: [], payments: [], items: [] })
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
   const [billingTick, setBillingTick] = useState(0)
 
-  const canBill = account?.role === "admin" || account?.role === "receptionist"
-
   useEffect(() => {
     let active = true
-    Promise.all([api("clients"), api("patients")]).then(([clients, patients]) => {
-      if (active) setData({ clients, patients })
-    }).catch(err => { if (active) setError(err.message) })
+    setData(null)
+    setError("")
+    Promise.all([
+      api("clients/" + id),
+      api("patients?owner_id=" + id + "&limit=100"),
+    ])
+      .then(([client, patients]) => {
+        if (active) setData({ client, patients })
+      })
+      .catch(err => {
+        if (active) setError(err.message)
+      })
     return () => { active = false }
-  }, [retry])
+  }, [id, retry])
 
   useEffect(() => {
-    if (!id || id === "nuevo" || !data) {
-      setBilling({ orders: [], payments: [], items: [] })
-      return
-    }
+    if (!data) return
     let active = true
     Promise.all([
       api("orders?owner_id=" + id),
@@ -54,22 +139,13 @@ export default function ClientDirectory({ account }) {
       email: (values.email || "").trim(),
       document: (values.document || "").trim(),
     }
-    const saved = values.id
-      ? await api("clients/" + values.id, body, "PATCH")
-      : await api("clients", body)
-    setData(current => ({
-      ...current,
-      clients: [...current.clients.filter(c => c.id !== saved.id), saved].sort(byName),
-    }))
+    const saved = await api("clients/" + values.id, body, "PATCH")
+    setData(current => current ? { ...current, client: saved } : current)
     return saved
   }
 
   async function archiveClient(clientId) {
     await api("clients/" + clientId, undefined, "DELETE")
-    setData(current => ({
-      ...current,
-      clients: current.clients.filter(c => c.id !== clientId),
-    }))
     navigate("/clientes", { replace: true })
   }
 
@@ -147,30 +223,48 @@ export default function ClientDirectory({ account }) {
     },
   }
 
-  if (error) return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
-      <span>{error}</span>
-      <button type="button" className="secondary" onClick={() => {
-        setError("")
-        setRetry(n => n + 1)
-      }}>Reintentar</button>
-    </div>
-  )
-  if (!data) return <LoadingState layout={id ? "detail" : "list"}>Cargando clientes…</LoadingState>
+  if (error) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+        <span>{error}</span>
+        <button type="button" className="secondary" onClick={() => { setError(""); setRetry(n => n + 1) }}>
+          Reintentar
+        </button>
+      </div>
+    )
+  }
+  if (!data) return <LoadingState layout="detail">Cargando cliente…</LoadingState>
 
-  if (id === "nuevo") return <NewClientPage saveClient={saveClient}/>
-  return id
-    ? <ClientPage
-        account={account}
-        canBill={canBill}
-        clients={data.clients}
-        patients={data.patients}
-        orders={billing.orders}
-        payments={billing.payments}
-        items={billing.items}
-        billingActions={billingActions}
-        saveClient={saveClient}
-        archiveClient={archiveClient}
-      />
-    : <ClientsPage clients={data.clients} patients={data.patients}/>
+  return (
+    <ClientPage
+      account={account}
+      canBill={canBill}
+      clients={[data.client]}
+      patients={data.patients}
+      orders={billing.orders}
+      payments={billing.payments}
+      items={billing.items}
+      billingActions={billingActions}
+      saveClient={saveClient}
+      archiveClient={archiveClient}
+    />
+  )
+}
+
+export default function ClientDirectory({ account }) {
+  const { id } = useParams()
+
+  async function createClient(values) {
+    const body = {
+      full_name: values.full_name.trim(),
+      phone: values.phone.trim(),
+      email: (values.email || "").trim(),
+      document: (values.document || "").trim(),
+    }
+    return api("clients", body)
+  }
+
+  if (id === "nuevo") return <NewClientPage saveClient={createClient}/>
+  if (id) return <ClientDetailView key={id} id={id} account={account}/>
+  return <ClientsListView/>
 }

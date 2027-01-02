@@ -5,6 +5,7 @@ import {
   Pencil, Plus, Receipt, ShoppingBag, TriangleAlert, User, Wallet,
 } from "lucide-react"
 import { ClientForm } from "./ClientsPage"
+import { isCatSpecies } from "../data/remoteSearch"
 import CounterSaleModal from "../components/billing/CounterSaleModal"
 import OrderModal from "../components/billing/OrderModal"
 import {
@@ -174,7 +175,7 @@ export default function ClientPage({
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {clientPets.map(p => {
-              const Icon = p.species === "Gato" ? Cat : Dog
+              const Icon = isCatSpecies(p.species) ? Cat : Dog
               return (
                 <Link key={p.id} to={"/pacientes/" + p.id}
                   className="flex items-center gap-3.5 rounded-xl border bg-white p-4 transition hover:border-teal-300 hover:bg-teal-50/40">

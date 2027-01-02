@@ -1,4 +1,5 @@
 import SearchPicker from "../SearchPicker"
+import { searchClients } from "../../data/remoteSearch"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Check, Percent, ShoppingBag, Tag, Trash2, User, UserRoundX, Wallet, X } from "lucide-react"
 import {
@@ -32,6 +33,7 @@ export default function CounterSaleModal({
 
   const [clientMode, setClientMode] = useState(lockedClient ? "registered" : "anonymous")
   const [ownerId, setOwnerId] = useState(lockedClient?.id || "")
+  const [pickedClient, setPickedClient] = useState(null)
   const [recipientName, setRecipientName] = useState("")
   const [lines, setLines] = useState([])
   const [discounts, setDiscounts] = useState([])
@@ -42,7 +44,9 @@ export default function CounterSaleModal({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
-  const selectedClient = lockedClient || (ownerId ? clients.find(c => c.id === ownerId) : null)
+  const selectedClient =
+    lockedClient ||
+    (ownerId ? clients.find(c => c.id === ownerId) || (pickedClient?.id === ownerId ? pickedClient : null) : null)
   const isAnonymous = !lockedClient && clientMode === "anonymous"
 
   const subtotalBeforeDiscounts = useMemo(() => {
@@ -278,8 +282,11 @@ export default function CounterSaleModal({
                         <SearchPicker
                           id={idPrefix + "-client"}
                           label="Cliente"
+                          requireQuery={!clients.length}
                           placeholder="Buscar cliente por nombre, teléfono o DNI…"
                           options={clientOptions}
+                          onSearch={clients.length ? null : searchClients}
+                          onSelectOption={opt => setPickedClient(opt?.raw || (opt ? { id: opt.id, full_name: opt.title } : null))}
                           value={ownerId}
                           onChange={id => { setOwnerId(id); setError("") }}
                         />

@@ -1,9 +1,8 @@
 import ClientFields from "../components/ClientFields"
+import PaginationBar from "../components/PaginationBar"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
 import { ArrowRight, Check, MessageCircle, Plus, Search, User, X } from "lucide-react"
-
-const normalize = value => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s()+-]/g, "")
 
 export function ClientForm({ client = {}, close, submit }) {
   const ref = useRef(null)
@@ -54,10 +53,28 @@ export function ClientForm({ client = {}, close, submit }) {
   )
 }
 
-export default function ClientsPage({ clients, patients }) {
+const petFilterTabs = [
+  ["all", "Todos"],
+  ["with", "Con mascotas"],
+  ["without", "Sin mascotas"],
+]
+
+export default function ClientsPage({
+  clients,
+  patients = [],
+  totalCount = clients.length,
+  page = 1,
+  totalPages = 1,
+  pageSize = 50,
+  loading = false,
+  error = "",
+  search = "",
+  onSearchChange,
+  petFilter = "all",
+  onPetFilterChange,
+  onPageChange,
+}) {
   const { toggle } = useOutletContext()
-  const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState("Todos")
 
   const petsByOwner = new Map()
   for (const pet of patients) {
@@ -66,34 +83,41 @@ export default function ClientsPage({ clients, patients }) {
     petsByOwner.set(pet.owner_id, list)
   }
 
-  const rows = clients.filter(c => {
-    const count = c.pets_count ?? (petsByOwner.get(c.id)?.length || 0)
-    if (filter === "Con mascotas" && count === 0) return false
-    if (filter === "Sin mascotas" && count > 0) return false
-    const petNames = (petsByOwner.get(c.id) || []).map(p => p.name)
-    return [c.full_name, c.phone, c.email, c.document, ...petNames]
-      .some(value => normalize(value || "").includes(normalize(search)))
-  })
-
+  const countLabel = totalCount === 1
+    ? "1 cliente"
+    : `${Number(totalCount || 0).toLocaleString("es-AR")} clientes`
 
   return <>
     <div className="flex flex-wrap items-center gap-3">
       {toggle}
       <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
-      <span className="text-sm text-slate-600">{clients.length} clientes registrados</span>
+      <span className="text-sm text-slate-600 tabular-nums">
+        {search.trim() || petFilter !== "all" ? `${countLabel} encontrados` : `${countLabel} registrados`}
+      </span>
     </div>
 
     <div className="my-5 flex flex-wrap items-center gap-3">
       <label className="relative w-full max-w-md">
         <Search size={16} className="absolute left-3 top-3 text-slate-500"/>
-        <input className="field mt-0 pl-9" type="search" placeholder="Buscar por nombre, teléfono, DNI o mascota"
-          aria-label="Buscar cliente" value={search} onChange={e => setSearch(e.target.value)}/>
+        <input
+          className="field mt-0 pl-9"
+          type="search"
+          placeholder="Buscar por nombre, teléfono, DNI o mascota…"
+          aria-label="Buscar cliente"
+          value={search}
+          onChange={e => onSearchChange?.(e.target.value)}
+        />
       </label>
       <div className="flex rounded-md bg-slate-100 p-1">
-        {["Todos", "Con mascotas", "Sin mascotas"].map(label => (
-          <button key={label} type="button" aria-pressed={filter === label}
+        {petFilterTabs.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={petFilter === key}
             className="rounded px-3 py-1 text-sm aria-pressed:bg-white aria-pressed:text-teal-800 aria-pressed:shadow-sm"
-            onClick={() => setFilter(label)}>{label}</button>
+            onClick={() => onPetFilterChange?.(key)}>
+            {label}
+          </button>
         ))}
       </div>
       <Link className="primary md:ml-auto" to="/clientes/nuevo">
@@ -101,12 +125,14 @@ export default function ClientsPage({ clients, patients }) {
       </Link>
     </div>
 
-    <div className="shrink-0 overflow-hidden rounded-xl border text-sm">
+    {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
+
+    <div className={"shrink-0 overflow-hidden rounded-xl border text-sm transition-opacity " + (loading ? "opacity-60" : "")}>
       <div className="hidden rounded-t-lg bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 xl:grid xl:grid-cols-[1.4fr_1.1fr_0.9fr_1.5fr_0.7fr]">
         {["Cliente", "Contacto", "DNI / CUIT", "Mascotas", "Ficha"].map(s => <span key={s}>{s}</span>)}
       </div>
-      {rows.map(c => {
-        const clientPets = petsByOwner.get(c.id) || []
+      {clients.map(c => {
+        const clientPets = Array.isArray(c.pets) ? c.pets : (petsByOwner.get(c.id) || [])
         return (
           <article key={c.id} className="profile-cell grid items-center gap-y-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_1.1fr_0.9fr_1.5fr_0.7fr]">
             <div className="flex min-w-0 items-center gap-2.5 pr-2">
@@ -145,8 +171,16 @@ export default function ClientsPage({ clients, patients }) {
           </article>
         )
       })}
-      {!rows.length && <p className="p-6 text-center text-slate-600">No encontramos clientes con esos datos.</p>}
+      {!clients.length && <p className="p-6 text-center text-slate-600">No encontramos clientes con esos datos.</p>}
     </div>
 
+    <PaginationBar
+      page={page}
+      totalPages={totalPages}
+      totalCount={totalCount}
+      pageSize={pageSize}
+      loading={loading}
+      onPageChange={onPageChange}
+    />
   </>
 }

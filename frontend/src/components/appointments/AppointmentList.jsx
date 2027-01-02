@@ -5,7 +5,7 @@ import WaitTimer, { OverbookingBadge } from "./WaitTimer"
 
 function AppointmentRow({ item, onSelect }) {
   const [status, , badge] = states[item.status]
-  const Animal = { Perro: Dog, Gato: Cat }[item.species] || PawPrint
+  const Animal = { Perro: Dog, Canino: Dog, Gato: Cat, Felino: Cat }[item.species] || PawPrint
   const surgery = item.surgeryId || item.roomKind === "surgery"
   return (
     <li>

@@ -10,7 +10,7 @@ import { consultationView } from "../components/layout/SectionNav"
 import AppointmentModal from "../components/appointments/AppointmentModal"
 
 function AnimalBadge({ species }) {
-  const Icon = { Perro: Dog, Gato: Cat }[species] || PawPrint
+  const Icon = { Perro: Dog, Canino: Dog, Gato: Cat, Felino: Cat }[species] || PawPrint
   return (
     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
       <Icon size={20} strokeWidth={1.8} aria-hidden="true"/>

@@ -1,11 +1,13 @@
 import LoadingState from "../components/LoadingState"
 import NewPatientPage from "./NewPatientPage"
-import React, { useEffect, useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import React, { useEffect, useRef, useState } from "react"
+import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { authenticatedRequest as api } from "../useSession"
 import { normalizeAppointment } from "../data/appointments"
 import PatientsPage from "./PatientsPage"
 import PatientPage from "./PatientPage"
+
+const PAGE_SIZE = 50
 
 function profile(row) {
   return {
@@ -39,64 +41,156 @@ function payload(p, previous) {
   return data
 }
 
-export default function PatientDirectory({ account }) {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const [directory, setDirectory] = useState(null)
-  const [items, setItems] = useState([])
-  const [encounters, setEncounters] = useState([])
+function PatientsListView() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [search, setSearch] = useState(() => searchParams.get("q") || "")
+  const [debounced, setDebounced] = useState(() => (searchParams.get("q") || "").trim())
+  const [speciesFilter, setSpeciesFilter] = useState("all")
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [fetching, setFetching] = useState(true)
   const [error, setError] = useState("")
   const [retry, setRetry] = useState(0)
-  const [apptRefresh, setApptRefresh] = useState(0)
+  const seq = useRef(0)
 
+  const urlQuery = searchParams.get("q") || ""
   useEffect(() => {
-    let active = true
-    Promise.all([api("patients"), api("clients"), api("veterinarians"), api("shifts"), api("rooms")]).then(
-      ([rows, owners, vets, shifts, rooms]) => {
-        if (active) setDirectory({ patients: rows.map(profile), owners, vets, shifts, rooms })
-      }
-    ).catch(err => { if (active) setError(err.message) })
-    return () => { active = false }
-  }, [retry])
-
-  useEffect(() => {
-    if (!id || id === "nuevo" || !directory) {
-      setItems([])
-      setEncounters([])
-      return
+    if (urlQuery) {
+      setSearch(urlQuery)
+      setDebounced(urlQuery.trim())
+      setPage(1)
     }
+  }, [urlQuery])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebounced(search.trim())
+      setPage(1)
+    }, 200)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
+    const callId = ++seq.current
+    setFetching(true)
+    const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
+    if (debounced) params.set("q", debounced)
+    if (speciesFilter !== "all") params.set("species", speciesFilter)
+    api("patients?" + params)
+      .then(res => {
+        if (callId !== seq.current) return
+        setData({
+          patients: res.results.map(profile),
+          totalCount: res.count,
+          page: res.page,
+          totalPages: res.total_pages,
+          pageSize: res.page_size,
+        })
+        setError("")
+      })
+      .catch(err => {
+        if (callId === seq.current) setError(err.message)
+      })
+      .finally(() => {
+        if (callId === seq.current) setFetching(false)
+      })
+  }, [page, debounced, speciesFilter, retry])
+
+  if (error && !data) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+        <span>{error}</span>
+        <button type="button" className="secondary" onClick={() => { setError(""); setRetry(n => n + 1) }}>
+          Reintentar
+        </button>
+      </div>
+    )
+  }
+  if (!data) return <LoadingState layout="list">Cargando pacientes…</LoadingState>
+
+  return (
+    <PatientsPage
+      patients={data.patients}
+      totalCount={data.totalCount}
+      page={data.page}
+      totalPages={data.totalPages}
+      pageSize={data.pageSize}
+      loading={fetching}
+      error={error}
+      search={search}
+      onSearchChange={value => {
+        setSearch(value)
+        if (searchParams.has("q")) setSearchParams({}, { replace: true })
+      }}
+      speciesFilter={speciesFilter}
+      onSpeciesChange={next => { setSpeciesFilter(next); setPage(1) }}
+      onPageChange={setPage}
+    />
+  )
+}
+
+function PatientDetailView({ id, account }) {
+  const navigate = useNavigate()
+  const [state, setState] = useState(null)
+  const [error, setError] = useState("")
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
     let active = true
+    setState(null)
+    setError("")
     Promise.all([
+      api("patients/" + id),
       api("appointments?pet_id=" + id),
       api("encounters?pet_id=" + id),
-    ]).then(([appts, encs]) => {
-      if (active) {
-        setItems(appts.map(normalizeAppointment))
-        setEncounters(encs)
-      }
-    }).catch(err => { if (active) setError(err.message) })
+      api("veterinarians"),
+      api("shifts"),
+      api("rooms"),
+    ])
+      .then(async ([row, appts, encs, vets, shifts, rooms]) => {
+        if (!active) return
+        const main = profile(row)
+        let siblings = []
+        if (main.ownerId) {
+          try {
+            const ownerPets = await api("patients?owner_id=" + main.ownerId + "&limit=30")
+            siblings = ownerPets.filter(p => p.id !== main.id).map(profile)
+          } catch {
+            siblings = []
+          }
+        }
+        if (active) {
+          setState({
+            patient: main,
+            siblings,
+            items: appts.map(normalizeAppointment),
+            encounters: encs,
+            vets,
+            shifts,
+            rooms,
+          })
+        }
+      })
+      .catch(err => {
+        if (active) setError(err.message)
+      })
     return () => { active = false }
-  }, [id, directory, apptRefresh])
+  }, [id, retry])
 
   async function update(values) {
-    const previous = directory.patients.find(p => p.id === values.id)
+    const previous = state?.patient
     const changes = values.notesOnly ? { notes: values.notes } : payload(values, previous)
-    const row = values.id
-      ? await api("patients/" + values.id, changes, "PATCH")
-      : await api("patients", changes)
+    const row = await api("patients/" + values.id, changes, "PATCH")
     const saved = profile(row)
-    setDirectory(current => {
-      const patients = current.patients.filter(p => p.id !== saved.id).map(p =>
-        p.ownerId === saved.ownerId
-          ? { ...p, owner: saved.owner, phone: saved.phone, email: saved.email, ownerDocument: saved.ownerDocument }
-          : p)
-      const owners = current.owners.filter(o => o.id !== saved.ownerId)
-      return {
-        ...current,
-        patients: [...patients, saved].sort((a, b) => a.pet.localeCompare(b.pet, "es")),
-        owners: [...owners, row.owner].sort((a, b) => a.full_name.localeCompare(b.full_name, "es")),
-      }
-    })
+    setState(current => current ? {
+      ...current,
+      patient: saved,
+      siblings: current.siblings.map(s =>
+        s.ownerId === saved.ownerId
+          ? { ...s, owner: saved.owner, phone: saved.phone, email: saved.email, ownerDocument: saved.ownerDocument }
+          : s
+      ),
+    } : current)
     return saved
   }
 
@@ -104,42 +198,65 @@ export default function PatientDirectory({ account }) {
     const row = apptId
       ? await api("appointments/" + apptId, patch, "PATCH")
       : await api("appointments", create)
-    setApptRefresh(n => n + 1)
+    const appts = await api("appointments?pet_id=" + id)
+    setState(current => current ? { ...current, items: appts.map(normalizeAppointment) } : current)
     return normalizeAppointment(row)
   }
 
   async function closeEncounter(encounterId) {
     const closed = await api("encounters/" + encounterId + "/close", {})
-    setApptRefresh(n => n + 1)
+    const [appts, encs] = await Promise.all([
+      api("appointments?pet_id=" + id),
+      api("encounters?pet_id=" + id),
+    ])
+    setState(current => current ? { ...current, items: appts.map(normalizeAppointment), encounters: encs } : current)
     return closed
   }
 
   async function archive() {
     await api("patients/" + id, undefined, "DELETE")
-    setDirectory(current => ({ ...current, patients: current.patients.filter(p => p.id !== id) }))
     navigate("/pacientes", { replace: true })
   }
 
-  if (error) return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
-    <span>{error}</span>
-    <button type="button" className="secondary" onClick={() => {
-      setError("")
-      setRetry(n => n + 1)
-      setApptRefresh(n => n + 1)
-    }}>Reintentar</button>
-  </div>
-  if (!directory) return <LoadingState layout={id ? "detail" : "list"}>Cargando pacientes…</LoadingState>
-  if (id === "nuevo") return <NewPatientPage owners={directory.owners} update={update}/>
-  return id
-    ? <PatientPage
-        {...directory}
-        account={account}
-        items={items}
-        encounters={encounters}
-        update={update}
-        save={saveAppointment}
-        closeEncounter={closeEncounter}
-        archive={archive}
-      />
-    : <PatientsPage patients={directory.patients}/>
+  if (error) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700">
+        <span>{error}</span>
+        <button type="button" className="secondary" onClick={() => { setError(""); setRetry(n => n + 1) }}>
+          Reintentar
+        </button>
+      </div>
+    )
+  }
+  if (!state) return <LoadingState layout="detail">Cargando paciente…</LoadingState>
+
+  return (
+    <PatientPage
+      patients={[state.patient, ...state.siblings]}
+      owners={[]}
+      vets={state.vets}
+      shifts={state.shifts}
+      rooms={state.rooms}
+      account={account}
+      items={state.items}
+      encounters={state.encounters}
+      update={update}
+      save={saveAppointment}
+      closeEncounter={closeEncounter}
+      archive={archive}
+    />
+  )
+}
+
+export default function PatientDirectory({ account }) {
+  const { id } = useParams()
+
+  async function createPatient(values) {
+    const row = await api("patients", payload(values, null))
+    return profile(row)
+  }
+
+  if (id === "nuevo") return <NewPatientPage update={createPatient}/>
+  if (id) return <PatientDetailView key={id} id={id} account={account}/>
+  return <PatientsListView/>
 }

@@ -7,6 +7,7 @@ import {
 } from "lucide-react"
 import { formatDay, localDay, states } from "../data/mockData"
 import { shortDate, summary } from "../data/patients"
+import { isCatSpecies } from "../data/remoteSearch"
 import PatientForm from "../components/PatientForm"
 import AppointmentModal from "../components/appointments/AppointmentModal"
 import WaitTimer, { OverbookingBadge } from "../components/appointments/WaitTimer"
@@ -96,7 +97,7 @@ function Profile({
   const { visits, upcoming } = summary(p, items)
   const others = patients.filter(a => a.id !== p.id && a.ownerId === p.ownerId)
   const dirty = notes !== (p.notes || "")
-  const SpeciesIcon = p.species === "Gato" ? Cat : Dog
+  const SpeciesIcon = isCatSpecies(p.species) ? Cat : Dog
 
   const [failure, setFailure] = useState("")
   const [saving, setSaving] = useState(false)

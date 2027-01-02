@@ -1,4 +1,5 @@
 import SearchPicker from "../SearchPicker"
+import { searchClients } from "../../data/remoteSearch"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { ArrowUpRight, Check, Receipt, User, UserRoundX, Wallet, X } from "lucide-react"
 import {
@@ -30,26 +31,41 @@ export default function NewPaymentModal({
     return map
   }, [orders])
 
-  const clientOptions = useMemo(
-    () => clients.map(c => {
-      const pending = pendingCountByClient.get(c.id) || 0
-      return {
-        id: c.id,
-        title: c.full_name,
-        detail: [
-          c.phone,
-          c.document ? `DNI ${c.document}` : "",
-          pending ? `${pending} ${pending === 1 ? "operación con saldo" : "operaciones con saldo"}` : "",
-        ].filter(Boolean).join(" · "),
-        keywords: [c.email, c.document, c.phone].filter(Boolean).join(" "),
+  const clientOptions = useMemo(() => {
+    if (clients.length) {
+      return clients.map(c => {
+        const pending = pendingCountByClient.get(c.id) || 0
+        return {
+          id: c.id,
+          title: c.full_name,
+          detail: [
+            c.phone,
+            c.document ? `DNI ${c.document}` : "",
+            pending ? `${pending} ${pending === 1 ? "operación con saldo" : "operaciones con saldo"}` : "",
+          ].filter(Boolean).join(" · "),
+          keywords: [c.email, c.document, c.phone].filter(Boolean).join(" "),
+        }
+      })
+    }
+    const seen = new Map()
+    for (const o of orders) {
+      if (o.owner_id && o.status !== "void" && Number(o.balance) > 0 && !seen.has(o.owner_id)) {
+        const pending = pendingCountByClient.get(o.owner_id) || 0
+        seen.set(o.owner_id, {
+          id: o.owner_id,
+          title: o.owner_name,
+          detail: `${pending} ${pending === 1 ? "operación con saldo" : "operaciones con saldo"}`,
+          raw: { id: o.owner_id, full_name: o.owner_name },
+        })
       }
-    }),
-    [clients, pendingCountByClient]
-  )
+    }
+    return [...seen.values()]
+  }, [clients, orders, pendingCountByClient])
 
   // Arranca siempre vacío sin preseleccionar ningún cliente
   const [targetMode, setTargetMode] = useState("client") // "client" | "anonymous"
   const [ownerId, setOwnerId] = useState("")
+  const [pickedClient, setPickedClient] = useState(null)
   const [orderId, setOrderId] = useState("")
   const [closeOpenOrder, setCloseOpenOrder] = useState(true)
   const [issueInternalDoc, setIssueInternalDoc] = useState(true)
@@ -58,7 +74,9 @@ export default function NewPaymentModal({
   const [error, setError] = useState("")
 
   const isAnonymous = targetMode === "anonymous"
-  const selectedClient = !isAnonymous && ownerId ? clients.find(c => c.id === ownerId) || null : null
+  const selectedClient = !isAnonymous && ownerId
+    ? clients.find(c => c.id === ownerId) || (pickedClient?.id === ownerId ? pickedClient : null)
+    : null
 
   const pendingOrdersForTarget = useMemo(() => {
     if (isAnonymous) {
@@ -206,8 +224,11 @@ export default function NewPaymentModal({
                   <SearchPicker
                     id={idPrefix + "-client"}
                     label="Cliente"
+                    requireQuery={!clientOptions.length}
                     placeholder="Buscar cliente por nombre, teléfono o DNI…"
                     options={clientOptions}
+                    onSearch={clients.length ? null : searchClients}
+                    onSelectOption={opt => setPickedClient(opt?.raw || (opt ? { id: opt.id, full_name: opt.title } : null))}
                     value={ownerId}
                     onChange={handleClientChange}
                   />

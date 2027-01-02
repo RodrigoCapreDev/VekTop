@@ -1,5 +1,6 @@
 import DateTimeField from "../DateTimeField"
 import SearchPicker from "../SearchPicker"
+import { searchPatients } from "../../data/remoteSearch"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import {
@@ -377,17 +378,22 @@ export default function AppointmentModal({
                   </select>
                 </div>
               </div> : <div>
-                {patients.length ? (
-                  <SearchPicker requireQuery label="Paciente" name="patient" value={chosen}
-                    placeholder="Mascota, cliente, teléfono o ficha"
-                    onChange={id => { setChosen(id); markDirty(true); setError("") }}
-                    options={patients.map(p => ({
-                      id: p.id, title: p.pet + " · " + p.owner,
-                      detail: [p.species, p.record, p.phone].filter(Boolean).join(" · "),
-                    }))}/>
-                ) : (
-                  <p className="rounded-lg border bg-amber-50 p-3 text-xs text-amber-900">
-                    Todavía no hay pacientes registrados. Usá <strong>+ Alta rápida</strong> para crear el cliente y la mascota junto con el turno.
+                <SearchPicker
+                  requireQuery
+                  label="Paciente"
+                  name="patient"
+                  value={chosen}
+                  placeholder="Buscar por mascota, tutor, teléfono o ficha…"
+                  onChange={id => { setChosen(id); markDirty(true); setError("") }}
+                  onSearch={patients.length ? null : searchPatients}
+                  options={patients.map(p => ({
+                    id: p.id, title: p.pet + " · " + p.owner,
+                    detail: [p.species, p.record, p.phone].filter(Boolean).join(" · "),
+                  }))}
+                />
+                {!patients.length && (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Si el paciente es nuevo, usá <strong>+ Alta rápida</strong> para crearlo junto con el turno.
                   </p>
                 )}
               </div>}

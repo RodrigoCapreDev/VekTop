@@ -1,4 +1,6 @@
 import DateTimeField from "../components/DateTimeField"
+import SearchPicker from "../components/SearchPicker"
+import { searchPatients } from "../data/remoteSearch"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { Link, useOutletContext } from "react-router-dom"
 import {
@@ -207,6 +209,7 @@ function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shi
   const ref = useRef(null)
   const idPrefix = useId()
   const defaultVet = shifts[0]?.veterinarian_id || vets[0]?.id || ""
+  const [petId, setPetId] = useState("")
   const [vetId, setVetId] = useState(defaultVet)
   const [roomId, setRoomId] = useState(rooms[0]?.id || "")
   const [day, setDay] = useState(defaultDay)
@@ -219,12 +222,16 @@ function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shi
   const end = start ? clock(minutes(start) + Number(duration)) : ""
   const dayShifts = shiftsForDay(shifts, day, vetId).filter(s => !roomId || s.room_id === roomId)
   const slot = start && end && shiftAssignment(shifts, vetId, day, start, end, roomId)
-  const ready = Boolean(patients.length && surgeryTypes.length && vets.length && rooms.length)
+  const ready = Boolean(petId && surgeryTypes.length && vets.length && rooms.length)
 
   async function submit(e) {
     e.preventDefault()
     const values = Object.fromEntries(new FormData(e.currentTarget))
     setError("")
+    if (!petId) {
+      setError("Buscá y seleccioná un paciente.")
+      return
+    }
     if (!slot) {
       setError("El horario debe quedar dentro de una franja asignada al cirujano en ese quirófano.")
       return
@@ -232,7 +239,7 @@ function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shi
     setBusy(true)
     try {
       await onSubmit({
-        pet_id: values.pet_id,
+        pet_id: petId,
         surgery_type_id: values.surgery_type_id,
         veterinarian_id: vetId,
         room_id: roomId,
@@ -270,18 +277,24 @@ function NewSurgeryDialog({ defaultDay, patients, surgeryTypes, vets, rooms, shi
             Cargá al menos un <strong>tipo de cirugía</strong> antes de programar.
           </p>
         )}
-        {!patients.length && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            Registrá primero el paciente en <Link to="/pacientes" className="font-semibold underline">Pacientes</Link>.
-          </p>
-        )}
-
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor={idPrefix + "-pet"} className="block font-medium">Paciente</label>
-            <select id={idPrefix + "-pet"} name="pet_id" required className="field" disabled={!patients.length}>
-              {patients.map(p => <option key={p.id} value={p.id}>{p.pet} · {p.owner}</option>)}
-            </select>
+            <SearchPicker
+              id={idPrefix + "-pet"}
+              requireQuery={!patients.length}
+              label="Paciente"
+              name="pet_id"
+              placeholder="Buscar mascota, tutor o ficha…"
+              value={petId}
+              onChange={id => { setPetId(id); setError("") }}
+              onSearch={patients.length ? null : searchPatients}
+              options={patients.map(p => ({
+                id: p.id,
+                title: `${p.pet} · ${p.owner}`,
+                detail: [p.species, p.record].filter(Boolean).join(" · "),
+              }))}
+            />
           </div>
           <div>
             <label htmlFor={idPrefix + "-type"} className="block font-medium">Procedimiento</label>

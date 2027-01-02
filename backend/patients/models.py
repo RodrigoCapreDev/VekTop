@@ -10,6 +10,14 @@ class Owner(ClinicRecord):
     document = models.CharField(max_length=180, blank=True)
     active = models.BooleanField(default=True)
 
+    class Meta(ClinicRecord.Meta):
+        indexes = [
+            models.Index(
+                fields=["clinic", "active", "full_name", "id"],
+                name="owner_clinic_active_name_idx",
+            ),
+        ]
+
 
 class Species(ClinicRecord):
     name = models.CharField(max_length=180)
@@ -58,6 +66,16 @@ class Pet(ClinicRecord):
     active = models.BooleanField(default=True)
 
     class Meta(ClinicRecord.Meta):
+        indexes = [
+            models.Index(
+                fields=["clinic", "active", "name", "id"],
+                name="pet_clinic_active_name_idx",
+            ),
+            models.Index(
+                fields=["clinic", "owner", "active"],
+                name="pet_clinic_owner_active_idx",
+            ),
+        ]
         constraints = ClinicRecord.Meta.constraints + [
             models.CheckConstraint(
                 condition=models.Q(reference_weight_kg__gt=0), name="pet_reference_weight_positive"

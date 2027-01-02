@@ -20,23 +20,16 @@ export default function SurgeryDirectory({ account }) {
     let active = true
     Promise.all([
       api("surgery-types"),
-      api("patients"),
       api("veterinarians"),
       api("rooms"),
       api("shifts"),
       api("items"),
     ])
-      .then(([surgeryTypes, patients, vets, rooms, shifts, items]) => {
+      .then(([surgeryTypes, vets, rooms, shifts, items]) => {
         if (!active) return
         setResources({
           surgeryTypes,
-          patients: patients.map(row => ({
-            id: row.id,
-            pet: row.name,
-            owner: row.owner.full_name,
-            species: row.species,
-            record: row.record_number,
-          })),
+          patients: [],
           vets,
           rooms: rooms.filter(r => r.kind === "surgery"),
           shifts: shifts.filter(s => s.room_kind === "surgery"),

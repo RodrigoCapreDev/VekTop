@@ -16,12 +16,11 @@ export default function BillingDirectory({ account }) {
     Promise.all([
       api("orders"),
       api("payments"),
-      api("clients"),
       api("items"),
       api("cash-sessions"),
       api("cash-sessions/registers"),
-    ]).then(([orders, payments, clients, items, cashSessions, cashRegisters]) => {
-      if (active) setData({ orders, payments, clients, items, cashSessions, cashRegisters })
+    ]).then(([orders, payments, items, cashSessions, cashRegisters]) => {
+      if (active) setData({ orders, payments, clients: [], items, cashSessions, cashRegisters })
     }).catch(err => {
       if (active) setError(err.message)
     })
