@@ -1,8 +1,10 @@
+import CounterSaleModal from "../components/billing/CounterSaleModal"
+import useFloatingPicker from "../components/useFloatingPicker"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { authenticatedRequest as api } from "../useSession"
 import { Link, Navigate, useOutletContext, useParams, useSearchParams } from "react-router-dom"
 import {
-  ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
+  Archive, Ellipsis, ReceiptText, ArrowLeft, ArrowRight, CalendarSync, Cat, Dog, IdCard, Mail,
   MessageCircle, Pencil, Plus, RotateCcw, Syringe, TriangleAlert, User, X, Zap,
 } from "lucide-react"
 import { formatDay, localDay, states } from "../data/mockData"
@@ -173,6 +175,12 @@ function Profile({
   const [appointment, schedule] = useState(null)
   const [notes, setNotes] = useState(p.notes || "")
   const [activeTab, setActiveTab] = useState("history")
+  const actionsId = useId()
+  const trigger = useRef(null)
+  const panel = useRef(null)
+  const [actionsOpen, setActionsOpen] = useState(false)
+  useFloatingPicker(actionsOpen, trigger, panel, 244, 260)
+  const [catalog, setCatalog] = useState(null)
   const [message, notify] = useState("")
 
   const isDeceased = Boolean(p.deceasedOn)
@@ -259,9 +267,6 @@ function Profile({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="secondary" onClick={() => edit(true)}>
-              <Pencil size={15}/>Editar
-            </button>
             {!isDeceased && mine && save && (
               <button type="button" disabled={!vets.length || !rooms.length} className="primary disabled:opacity-50"
                 onClick={() => schedule({ _overbooking: true })}>
@@ -274,6 +279,46 @@ function Profile({
                 <Plus size={16}/>Agendar turno
               </button>
             )}
+            {!isDeceased && ["admin", "receptionist"].includes(account.role) && (
+              <button type="button" className="secondary" disabled={saving} onClick={() => run(async () => {
+                const catalog = await api("items")
+                setCatalog(catalog)
+              })}>
+                <ReceiptText size={16}/>Nueva comanda
+              </button>
+            )}
+            <button ref={trigger} type="button" className="secondary" popoverTarget={actionsId}
+              aria-expanded={actionsOpen}><Ellipsis size={16}/>Más acciones</button>
+            <div ref={panel} id={actionsId} popover="auto" onToggle={e => setActionsOpen(e.newState === "open")}
+              onClick={e => { if (e.target.closest("button")) panel.current.hidePopover() }}
+              className="fixed inset-auto m-0 overflow-y-auto rounded-xl border bg-white p-1.5 text-sm text-slate-900 shadow-lg">
+              <button type="button" className="flex w-full items-center gap-2 rounded-md p-2.5 hover:bg-slate-50" onClick={() => edit(true)}>
+                <Pencil size={15}/>Editar paciente
+              </button>
+              {!isDeceased && markDeceased && (
+                <button type="button" disabled={saving} className="flex w-full items-center gap-2 rounded-md p-2.5 hover:bg-slate-50 text-slate-700"
+                  onClick={() => setMarkingDeceased(true)}>
+                  <IdCard size={15}/>Registrar fallecimiento
+                </button>
+              )}
+              {isDeceased && restoreDeceased && (
+                <button type="button" disabled={saving} className="flex w-full items-center gap-2 rounded-md p-2.5 hover:bg-slate-50 text-slate-700" onClick={() => {
+                  if (window.confirm(`¿Deshacer el registro de fallecimiento de ${p.pet} y devolverlo a pacientes activos?`)) {
+                    run(async () => {
+                      await restoreDeceased()
+                      notify("Registro de fallecimiento deshecho. El paciente volvió a figurar activo.")
+                    })
+                  }
+                }}>
+                  <RotateCcw size={14}/>Deshacer fallecimiento
+                </button>
+              )}
+              {!isDeceased && archive && (
+                <button type="button" disabled={saving} className="flex w-full items-center gap-2 rounded-md p-2.5 hover:bg-slate-50 text-red-700" onClick={() => {
+                  if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el cliente.")) run(archive)
+                }}><Archive size={15}/>Archivar paciente</button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -282,6 +327,7 @@ function Profile({
             Paciente fallecido el <strong>{shortDate(p.deceasedOn)}</strong>. Su historia clínica y carnet de vacunas siguen disponibles para consulta; los turnos nuevos y recordatorios quedan bloqueados.
           </p>
         )}
+        {failure && <p role="alert" className="mt-3 text-sm text-red-700">{failure}</p>}
         {message && <p role="status" className="mt-3 rounded-lg bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-900">{message}</p>}
 
         <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3 border-t pt-4 text-sm">
@@ -332,6 +378,14 @@ function Profile({
       </div>
     </header>
 
+    {catalog && <CounterSaleModal patient={p} items={catalog}
+      lockedClient={{ id: p.ownerId, full_name: p.owner, phone: p.phone, document: p.ownerDocument }}
+      close={() => setCatalog(null)}
+      onSubmit={async body => {
+        const order = await api("orders", body)
+        notify(<>Comanda abierta para {p.pet}. <Link className="font-medium underline"
+          to={"/caja?vista=open&comanda=" + order.id}>Ver comanda</Link></>)
+      }}/>}
     {/* Contenido debajo del carnet */}
     <div className="grid gap-6 text-sm xl:grid-cols-[13fr_7fr]">
       <section className="min-w-0">
@@ -402,7 +456,7 @@ function Profile({
               )}
             </div>
           ))}
-          {message && <p role="status" className="my-2 text-xs text-teal-700">{message}</p>}
+
 
           <h2 className="my-5 text-base font-semibold">Historial de visitas</h2>
           {!visits.length && <p className="text-slate-600">Todavía no hay visitas atendidas registradas.</p>}
@@ -432,32 +486,7 @@ function Profile({
             Guardar notas
           </button>
         </section>
-        {failure && <p role="alert" className="text-red-700">{failure}</p>}
-        <div className="flex flex-wrap gap-2">
-          {!isDeceased && markDeceased && (
-            <button type="button" disabled={saving} className="secondary text-slate-700"
-              onClick={() => setMarkingDeceased(true)}>
-              Registrar fallecimiento
-            </button>
-          )}
-          {isDeceased && restoreDeceased && (
-            <button type="button" disabled={saving} className="secondary text-slate-700" onClick={() => {
-              if (window.confirm(`¿Deshacer el registro de fallecimiento de ${p.pet} y devolverlo a pacientes activos?`)) {
-                run(async () => {
-                  await restoreDeceased()
-                  notify("Registro de fallecimiento deshecho. El paciente volvió a figurar activo.")
-                })
-              }
-            }}>
-              <RotateCcw size={14}/>Deshacer fallecimiento
-            </button>
-          )}
-          {!isDeceased && archive && (
-            <button type="button" disabled={saving} className="secondary text-red-700" onClick={() => {
-              if (window.confirm("¿Archivar a " + p.pet + "? La ficha dejará de aparecer en Pacientes. Se conservará el cliente.")) run(archive)
-            }}>Archivar paciente</button>
-          )}
-        </div>
+
       </aside>
     </div>
 

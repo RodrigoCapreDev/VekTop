@@ -20,6 +20,7 @@ export default function CounterSaleModal({
   clients = [],
   items = [],
   lockedClient = null,
+  patient = null,
   onSubmit,
   close,
 }) {
@@ -39,7 +40,7 @@ export default function CounterSaleModal({
   const [discounts, setDiscounts] = useState([])
   const [selectedDiscountId, setSelectedDiscountId] = useState("")
 
-  const [collectNow, setCollectNow] = useState(true)
+  const [collectNow, setCollectNow] = useState(!patient)
   const [issueDoc, setIssueDoc] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -193,6 +194,7 @@ export default function CounterSaleModal({
       ]
 
       const body = {
+        ...(patient && { pet_id: patient.id }),
         owner_id: isAnonymous ? null : ownerId,
         recipient: isAnonymous ? recipientName.trim() : "",
         lines: payloadLines,
@@ -231,7 +233,7 @@ export default function CounterSaleModal({
           </div>
           <div className="min-w-0 flex-1">
             <h1 id={idPrefix + "-title"} className="text-base font-semibold tracking-tight sm:text-lg">
-              Nueva venta de mostrador
+              {patient ? "Nueva comanda · " + patient.pet : "Nueva venta de mostrador"}
             </h1>
           </div>
           <button type="button" aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
@@ -482,12 +484,12 @@ export default function CounterSaleModal({
               <section className="space-y-2.5 rounded-xl border bg-white p-3.5 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Wallet size={16} className="text-teal-700"/>Medios de pago
+                    <Wallet size={16} className="text-teal-700"/>{patient ? "Comanda abierta" : "Medios de pago"}
                   </h2>
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                  {!patient && <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
                     <input type="checkbox" checked={collectNow} onChange={e => setCollectNow(e.target.checked)}/>
                     Cerrar y cobrar ahora
-                  </label>
+                  </label>}
                 </div>
 
                 {collectNow ? (

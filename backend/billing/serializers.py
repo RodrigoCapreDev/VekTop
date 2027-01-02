@@ -365,16 +365,20 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         return obj.encounter.status if obj.encounter_id else None
 
     def get_pet_id(self, obj):
-        return str(obj.encounter.pet_id) if obj.encounter_id else None
+        pet_id = obj.encounter.pet_id if obj.encounter_id else obj.counter_pet_id
+        return str(pet_id) if pet_id else None
 
     def get_pet_name(self, obj):
-        return obj.encounter.pet.name if obj.encounter_id else ""
+        pet = obj.encounter.pet if obj.encounter_id else obj.counter_pet
+        return pet.name if pet else ""
 
     def get_species(self, obj):
-        return obj.encounter.pet.species.name if obj.encounter_id else ""
+        pet = obj.encounter.pet if obj.encounter_id else obj.counter_pet
+        return pet.species.name if pet else ""
 
     def get_record_number(self, obj):
-        return obj.encounter.pet.record_number if obj.encounter_id else ""
+        pet = obj.encounter.pet if obj.encounter_id else obj.counter_pet
+        return pet.record_number if pet else ""
 
     def get_veterinarian_name(self, obj):
         return obj.encounter.veterinarian.user.full_name if obj.encounter_id else ""
@@ -505,6 +509,7 @@ class QuickPaymentInputSerializer(serializers.Serializer):
 
 
 class CounterOrderCreateSerializer(serializers.Serializer):
+    pet_id = serializers.UUIDField(required=False)
     owner_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     recipient = serializers.CharField(max_length=180, required=False, allow_blank=True, default="")
     lines = OrderLineInputSerializer(many=True, min_length=1)

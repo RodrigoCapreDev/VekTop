@@ -16,7 +16,7 @@ from catalog.models import Estimate, EstimateLine, Item
 from clinical.models import Encounter
 from clinics.models import Clinic
 from clinics.views import active_branch
-from patients.models import Owner
+from patients.models import Owner, Pet
 from .registers import payment_session, session_requires_close, transfer_cash
 from .models import (
     Allocation,
@@ -339,6 +339,7 @@ class ServiceOrderViewSet(
             .select_related(
                 "owner",
                 "closed_by",
+                "counter_pet__species",
                 "encounter__pet__species",
                 "encounter__veterinarian__user",
                 "encounter__appointment__surgery__surgery_type",
@@ -388,8 +389,16 @@ class ServiceOrderViewSet(
             except Owner.DoesNotExist:
                 raise serializers.ValidationError("El cliente seleccionado no está disponible.")
 
+        pet = None
+        if data.get("pet_id"):
+            pet = Pet.objects.for_user(request.user).select_for_update().filter(
+                pk=data["pet_id"], owner=owner, active=True, deceased_on__isnull=True
+            ).first()
+            if not owner or not pet:
+                raise serializers.ValidationError("El paciente no está disponible para este cliente.")
+
         order = ServiceOrder.objects.create(
-            clinic=clinic, owner=owner, encounter=None, status="open", currency="ARS"
+            clinic=clinic, owner=owner, counter_pet=pet, encounter=None, status="open", currency="ARS"
         )
         # Procesamos primero ítems regulares y luego descuentos para que los % calculen sobre la base.
         item_ids = [line["item_id"] for line in data["lines"]]

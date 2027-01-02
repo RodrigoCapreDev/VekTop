@@ -154,6 +154,23 @@ class BillingApiTests(APITestCase):
             current_price=Decimal("18500.00"),
         )
 
+    def test_open_order_from_patient_card(self):
+        self.client.force_authenticate(self.reception)
+        body = {
+            "owner_id": str(self.counter_client.pk), "pet_id": str(self.pet.pk),
+            "lines": [{"item_id": str(self.item_med.pk), "quantity": "1"}],
+        }
+        self.assertEqual(self.client.post("/api/orders/", body, format="json").status_code, 400)
+        body["owner_id"] = str(self.owner.pk)
+        result = self.client.post("/api/orders/", body, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["status"], "open")
+        self.assertEqual(result.data["pet_id"], str(self.pet.pk))
+        self.assertEqual(result.data["pet_name"], self.pet.name)
+        self.pet.active = False
+        self.pet.save()
+        self.assertEqual(self.client.post("/api/orders/", body, format="json").status_code, 400)
+
     def test_counter_sale_for_zero_pet_client_documents_and_a09_price_snapshot(self):
         self.client.force_authenticate(self.reception)
         res = self.client.post(

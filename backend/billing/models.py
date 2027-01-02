@@ -4,6 +4,9 @@ from clinics.models import ClinicRecord
 
 
 class ServiceOrder(ClinicRecord):
+    counter_pet = models.ForeignKey(
+        "patients.Pet", on_delete=models.PROTECT, null=True, blank=True
+    )
     encounter = models.OneToOneField(
         "clinical.Encounter", on_delete=models.PROTECT, null=True, blank=True
     )
