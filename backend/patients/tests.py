@@ -124,6 +124,10 @@ class DirectoryTests(APITestCase):
         self.assertEqual(self.client.get("/api/clients/?page=1&has_email=1").data["count"], 1)
         self.assertEqual(self.client.get("/api/clients/?page=1&has_email=0&has_pets=1").data["count"], 1)
 
+        combined = self.client.get("/api/patients/?page=1&page_size=1&species=dog&species=cat&sex=male&sex=female")
+        self.assertEqual(combined.data["count"], 1)
+        self.assertEqual(combined.data["results"][0]["name"], "Toby")
+
         # has_pets and pet-name search on clients.
         self.assertEqual(self.client.get("/api/clients/?page=1&has_pets=1").data["count"], 2)
         self.assertEqual(self.client.get("/api/clients/?page=1&has_pets=0").data["count"], 1)

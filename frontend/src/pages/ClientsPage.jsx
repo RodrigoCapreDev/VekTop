@@ -55,8 +55,8 @@ export function ClientForm({ client = {}, close, submit }) {
 }
 
 const groups = [
-  ["has_pets", "Mascotas", { "": "Todos", "1": "Con mascotas", "0": "Sin mascotas" }],
-  ["has_email", "Correo", { "": "Todos", "1": "Con correo", "0": "Sin correo" }],
+  ["has_pets", "Mascotas", { "": "Todos", "1": "Con mascotas", "0": "Sin mascotas" }, "single"],
+  ["has_email", "Correo", { "": "Todos", "1": "Con correo", "0": "Sin correo" }, "single"],
 ]
 
 export default function ClientsPage({

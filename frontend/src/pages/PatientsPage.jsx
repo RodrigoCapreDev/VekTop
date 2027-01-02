@@ -9,7 +9,7 @@ import PaginationBar from "../components/PaginationBar"
 const groups = [
   ["species", "Especie", { "": "Todas", dog: "Perros", cat: "Gatos" }],
   ["sex", "Sexo", { "": "Todos", female: "Hembra", male: "Macho", unknown: "Sin dato" }],
-  ["status", "Estado", { "": "Activos", deceased: "Fallecidos" }],
+  ["status", "Estado", { "": "Activos", deceased: "Fallecidos", all: "Ambos" }, "single"],
 ]
 
 export default function PatientsPage({

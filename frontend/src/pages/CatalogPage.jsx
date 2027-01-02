@@ -1,3 +1,4 @@
+import { toggleValue } from "../data/filterSelection"
 import FilterMenu from "../components/FilterMenu"
 import LoadingState from "../components/LoadingState"
 import CatalogImportPanel from "../components/catalog/CatalogImportPanel"
@@ -325,8 +326,8 @@ export default function CatalogPage({ account }) {
   const [importNotice, setImportNotice] = useState("")
   const [retry, setRetry] = useState(0)
   const [search, setSearch] = useState("")
-  const [kindFilter, setKindFilter] = useState("all")
-  const [categoryFilter, setCategoryFilter] = useState("all")
+  const [kindFilter, setKindFilter] = useState([])
+  const [categoryFilter, setCategoryFilter] = useState([])
   const [editing, setEditing] = useState(null)
   const [importing, setImporting] = useState(false)
 
@@ -393,8 +394,8 @@ export default function CatalogPage({ account }) {
   if (!items) return <LoadingState layout="list">Cargando catálogo…</LoadingState>
 
   const filtered = items.filter(it => {
-    if (kindFilter !== "all" && it.kind !== kindFilter) return false
-    if (categoryFilter !== "all" && (it.category || "other") !== categoryFilter) return false
+    if (kindFilter.length && !kindFilter.includes(it.kind)) return false
+    if (categoryFilter.length && !categoryFilter.includes(it.category || "other")) return false
     const q = normalize(search)
     if (!q) return true
     const [badgeLabel] = itemBadge(it)
@@ -410,23 +411,20 @@ export default function CatalogPage({ account }) {
     discount: items.filter(i => i.kind === "discount").length,
   }
 
-  function selectKind(nextKind) {
-    setKindFilter(nextKind)
-    if (nextKind !== "all" && categoryFilter !== "all") {
-      const cat = itemCategoryMap[categoryFilter]
-      if (cat && cat.key !== "other" && cat.kind !== nextKind) {
-        setCategoryFilter("all")
-      }
+  function selectKind(key) {
+    const kinds = key === "all" ? [] : toggleValue(kindFilter, key)
+    setKindFilter(kinds)
+    if (key === "all") setCategoryFilter([])
+    else if (kinds.length) {
+      setCategoryFilter(categoryFilter.filter(cat => cat === "other" || kinds.includes(itemCategoryMap[cat].kind)))
     }
   }
 
-  function selectCategory(nextCat) {
-    setCategoryFilter(nextCat)
-    if (nextCat !== "all" && kindFilter !== "all") {
-      const cat = itemCategoryMap[nextCat]
-      if (cat && cat.key !== "other" && cat.kind !== kindFilter) {
-        setKindFilter("all")
-      }
+  function selectCategory(key) {
+    const categories = key === "all" ? [] : toggleValue(categoryFilter, key)
+    setCategoryFilter(categories)
+    if (kindFilter.length && categories.some(cat => cat !== "other" && !kindFilter.includes(itemCategoryMap[cat].kind))) {
+      setKindFilter([])
     }
   }
 
@@ -446,7 +444,7 @@ export default function CatalogPage({ account }) {
               <Percent size={15}/>Nuevo descuento
             </button>
             <button type="button" className="primary"
-              onClick={() => setEditing(categoryFilter !== "all" ? { category: categoryFilter } : {})}>
+              onClick={() => setEditing(categoryFilter.length === 1 ? { category: categoryFilter[0] } : {})}>
               <Plus size={16}/>Nuevo ítem
             </button>
           </div>
@@ -475,11 +473,8 @@ export default function CatalogPage({ account }) {
             ["all", "Todos"], ["service", "Servicios"], ["supply", "Insumos"],
             ["product", "Productos"], ["discount", "Descuentos"],
           ].map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={kindFilter === key}
-              onClick={() => {
-                selectKind(key)
-                if (key === "all") selectCategory("all")
-              }}
+            <button key={key} type="button" aria-pressed={key === "all" ? !kindFilter.length : kindFilter.includes(key)}
+              onClick={() => selectKind(key)}
               className="flex grow items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-teal-500 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-900">
               {label}<span className="text-xs tabular-nums text-teal-800">{counts[key]}</span>
             </button>
@@ -492,18 +487,21 @@ export default function CatalogPage({ account }) {
               aria-label="Buscar en catálogo" placeholder="Buscar por código, descripción o rubro…"
               className="field mt-0 pl-9"/>
           </label>
-          <FilterMenu title="Filtrar por rubro" active={categoryFilter !== "all"}
-            label={itemCategoryMap[categoryFilter]?.label || "Todos los rubros"}>
+          <FilterMenu title="Filtrar por rubro" active={!!categoryFilter.length}
+            label={categoryFilter.length > 1 ? categoryFilter.length + " rubros" : itemCategoryMap[categoryFilter[0]]?.label || "Todos los rubros"}>
             {close => <div className="p-1.5">
               {[{ key: "all", label: "Todos los rubros" }, ...itemCategories].map(({ key, label }) => (
-                <button key={key} type="button" aria-pressed={categoryFilter === key}
-                  onClick={() => { selectCategory(key); close() }}
+                <button key={key} type="button" aria-pressed={key === "all" ? !categoryFilter.length : categoryFilter.includes(key)}
+                  onClick={() => selectCategory(key)}
                   className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-slate-100 aria-pressed:bg-teal-50 aria-pressed:font-medium aria-pressed:text-teal-900">
                   {label}
                   <span className="ml-auto text-xs tabular-nums text-slate-500">{key === "all" ? items.length : categoryCounts[key] || 0}</span>
-                  {categoryFilter === key && <Check size={15} className="text-teal-700"/>}
+                  {(key === "all" ? !categoryFilter.length : categoryFilter.includes(key)) && <Check size={15} className="text-teal-700"/>}
                 </button>
               ))}
+              <div className="sticky bottom-0 flex justify-end border-t bg-white pt-1">
+                <button type="button" className="px-3 py-2 font-semibold text-teal-800" onClick={close}>Listo</button>
+              </div>
             </div>}
           </FilterMenu>
         </div>

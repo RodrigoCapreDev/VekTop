@@ -87,7 +87,7 @@ export default function AgendaPage({
 }) {
   const { mine, toggle } = useOutletContext()
   const [listView, setListView] = useState(initialList)
-  const [filter, setFilter] = useState("")
+  const [filter, setFilter] = useState([])
   const [editing, edit] = useState(null)
   const [startingId, setStartingId] = useState(null)
   const [queueError, setQueueError] = useState("")
@@ -107,8 +107,8 @@ export default function AgendaPage({
     }
   }
 
-  const selectedVetId = mine ? (account.veterinarian_id || "") : filter
-  const visibleVets = vets.filter(v => !selectedVetId || v.id === selectedVetId)
+  const selectedVetIds = mine ? [account.veterinarian_id] : filter
+  const visibleVets = vets.filter(v => !selectedVetIds.length || selectedVetIds.includes(v.id))
   const visibleVetIds = new Set(visibleVets.map(v => v.id))
   const currentVet = mine ? vets.find(v => v.id === account.veterinarian_id) : null
   const days = Array.from({ length: week ? 7 : 1 }, (_, i) => shift(day, i))
@@ -325,12 +325,12 @@ export default function AgendaPage({
         canEditSchedule={!mine}
         onStartConsultation={onStartConsultation}
         day={day}
-        vetId={selectedVetId || vets[0]?.id}
+        vetId={selectedVetIds[0] || vets[0]?.id}
         close={() => edit(null)}
         submit={async payload => {
           const saved = await save(payload)
           if (!editing.id && saved?.day) setDay(saved.day)
-          if (filter && saved?.vetId) setFilter(saved.vetId)
+          if (filter.length && saved?.vetId && !filter.includes(saved.vetId)) setFilter([...filter, saved.vetId])
         }}
       />
     )}

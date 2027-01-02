@@ -76,7 +76,9 @@ function PatientsListView() {
     setFetching(true)
     const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) })
     if (debounced) params.set("q", debounced)
-    for (const [key, value] of Object.entries(filters)) params.set(key, value)
+    for (const [key, values] of Object.entries(filters)) {
+      for (const value of [values].flat()) params.append(key, value)
+    }
     api("patients?" + params)
       .then(res => {
         if (callId !== seq.current) return

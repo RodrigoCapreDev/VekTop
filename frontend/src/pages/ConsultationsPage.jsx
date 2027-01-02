@@ -39,29 +39,29 @@ export default function ConsultationsPage({
   const [params] = useSearchParams()
   const view = consultationView(params)
   const summary = view === "resumen"
-  const [vetFilter, setVetFilter] = useState("")
+  const [vetFilter, setVetFilter] = useState([])
   const [modal, setModal] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [actionError, setActionError] = useState("")
 
   const canStart = account?.role === "admin" || account?.role === "veterinarian"
-  const activeVetId = mine ? (account.veterinarian_id || "") : vetFilter
+  const activeVetIds = mine ? [account.veterinarian_id] : vetFilter
   const currentVet = mine ? vets.find(v => v.id === account.veterinarian_id) : null
 
   // Filtramos solo consultas (cirugías viven en Quirófano) y por profesional si corresponde
   const visibleAppts = useMemo(() => {
     return appointments.filter(a => {
       if (a.surgeryId || a.roomKind === "surgery") return false
-      if (activeVetId && a.vetId !== activeVetId) return false
+      if (activeVetIds.length && !activeVetIds.includes(a.vetId)) return false
       return true
     })
-  }, [appointments, activeVetId])
+  }, [appointments, activeVetIds])
 
   const openEncounters = useMemo(() => {
     return encounters
-      .filter(e => e.status === "open" && (!activeVetId || e.veterinarian_id === activeVetId))
+      .filter(e => e.status === "open" && (!activeVetIds.length || activeVetIds.includes(e.veterinarian_id)))
       .sort((a, b) => Date.parse(a.opened_at) - Date.parse(b.opened_at))
-  }, [encounters, activeVetId])
+  }, [encounters, activeVetIds])
 
   const openEncounterApptIds = useMemo(
     () => new Set(openEncounters.map(e => e.appointment_id).filter(Boolean)),
@@ -104,7 +104,7 @@ export default function ConsultationsPage({
     const ids = new Set(attended.map(a => a.id))
     for (const enc of encounters) {
       if (enc.status !== "closed" || enc.day !== today || ids.has(enc.appointment_id)) continue
-      if (activeVetId && enc.veterinarian_id !== activeVetId) continue
+      if (activeVetIds.length && !activeVetIds.includes(enc.veterinarian_id)) continue
       attended.push({
         id: enc.id, patientId: enc.pet_id, pet: enc.pet_name, owner: enc.owner_name,
         start: enc.opened_time, room: enc.room_name, vetName: enc.veterinarian_name,
@@ -116,7 +116,7 @@ export default function ConsultationsPage({
       })
     }
     return attended.sort((a, b) => b.start.localeCompare(a.start))
-  }, [visibleAppts, encounters, today, activeVetId])
+  }, [visibleAppts, encounters, today, activeVetIds])
 
   const overbookingCount = visibleAppts.filter(a => a.isOverbooking && a.status !== "cancelled").length
   const longestWaiting = waitingQueue.reduce((oldest, item) => {
@@ -516,7 +516,7 @@ export default function ConsultationsPage({
           canEditSchedule={!mine}
           onStartConsultation={canStart ? onStartConsultation : null}
           day={today}
-          vetId={activeVetId || vets[0]?.id}
+          vetId={activeVetIds[0] || vets[0]?.id}
           close={() => setModal(null)}
           submit={onSaveAppointment}
         />

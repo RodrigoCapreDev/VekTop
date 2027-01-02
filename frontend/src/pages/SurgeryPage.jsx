@@ -396,14 +396,14 @@ export default function SurgeryPage({
   const isAdmin = account.role === "admin"
   const canSchedule = !mine
 
-  const [vetFilter, setVetFilter] = useState("")
+  const [vetFilter, setVetFilter] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [creating, setCreating] = useState(false)
   const [manageTypes, setManageTypes] = useState(false)
 
   const days = Array.from({ length: week ? 7 : 1 }, (_, i) => shift(day, i))
   const list = surgeries
-    .filter(s => days.includes(s.day) && (!vetFilter || s.veterinarian_id === vetFilter))
+    .filter(s => days.includes(s.day) && (!vetFilter.length || vetFilter.includes(s.veterinarian_id)))
     .sort((a, b) => a.start_local.localeCompare(b.start_local))
 
   const columns = week
@@ -411,12 +411,12 @@ export default function SurgeryPage({
         key: date,
         title: formatDay(date, true),
         subtitle: "",
-        slots: roomShiftsForDay(shifts, date, null).filter(s => !vetFilter || s.veterinarian_id === vetFilter),
+        slots: roomShiftsForDay(shifts, date, null).filter(s => !vetFilter.length || vetFilter.includes(s.veterinarian_id)),
         data: list.filter(s => s.day === date),
       }))
     : rooms.map(room => {
         const roomSlots = roomShiftsForDay(shifts, day, room.id)
-          .filter(s => !vetFilter || s.veterinarian_id === vetFilter)
+          .filter(s => !vetFilter.length || vetFilter.includes(s.veterinarian_id))
         const surgeons = [...new Set(roomSlots.map(s =>
           s.veterinarian_name + (s.veterinarian_specialty ? " · " + s.veterinarian_specialty : "")
         ))]

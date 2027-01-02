@@ -130,7 +130,7 @@ export default function BillingPage({
   const cashSubTab = searchParams.get("tipo") === "otras" ? "other" : "daily"
   const [search, setSearch] = useState("")
   const [filters, setFilters] = useState({})
-  const { state: stateFilter = "all", kind: kindFilter = "all", payment: payFilter = "all" } = filters
+  const { state: stateFilter = [], kind: kindFilter = [], payment: payFilter = [] } = filters
   const groups = orderSections[tab]
     ? [["kind", "Origen", { "": "Todos los orígenes", counter: "Mostrador", consultation: "Consultas", surgery: "Cirugías" }]]
     : [["payment", "Movimiento", { "": "Todos", payment: "Cobros", deposit: "Señas", available: "Con disponible" }]]
@@ -303,10 +303,10 @@ export default function BillingPage({
   const [viewTitle, viewSubtitle] = viewMeta[tab] || ["Facturación", ""]
 
   const filteredOrders = ordersForSection(orders, tab).filter(o => {
-    if (kindFilter !== "all" && o.kind !== kindFilter) return false
-    if (stateFilter === "balance" && (o.status === "void" || Number(o.balance) <= 0)) return false
-    if (stateFilter === "paid" && o.payment_status !== "paid") return false
-    if (stateFilter === "no_charge" && o.payment_status !== "no_charge") return false
+    if (kindFilter.length && !kindFilter.includes(o.kind)) return false
+    if (stateFilter.length && !stateFilter.some(state => state === "balance"
+      ? o.status !== "void" && Number(o.balance) > 0
+      : o.payment_status === state)) return false
     if (!q) return true
     const text = [
       o.owner_name,
@@ -321,9 +321,8 @@ export default function BillingPage({
   })
 
   const filteredPayments = payments.filter(p => {
-    if (payFilter === "payment" && p.kind !== "payment") return false
-    if (payFilter === "deposit" && p.kind !== "deposit") return false
-    if (payFilter === "available" && Number(p.available_amount) <= 0) return false
+    if (payFilter.length && !payFilter.some(value => value === "available"
+      ? Number(p.available_amount) > 0 : p.kind === value)) return false
     if (!q) return true
     return [p.owner_name, p.method, p.reference, p.surgery_label].some(v => normalize(v).includes(q))
   })

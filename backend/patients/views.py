@@ -303,17 +303,20 @@ class PetViewSet(DirectoryViewSet):
             except ValueError:
                 return qs.none()
 
-        sex = self.request.query_params.get("sex")
-        if sex in ("male", "female", "unknown"):
-            qs = qs.filter(sex=sex)
+        sexes = set(self.request.query_params.getlist("sex")) & {"male", "female", "unknown"}
+        if sexes:
+            qs = qs.filter(sex__in=sexes)
 
-        species = (self.request.query_params.get("species") or "").strip().lower()
-        if species in ("dog", "dogs", "perro", "perros", "canino", "caninos"):
-            qs = qs.filter(Q(species__name__iexact="Perro") | Q(species__name__iexact="Canino"))
-        elif species in ("cat", "cats", "gato", "gatos", "felino", "felinos"):
-            qs = qs.filter(Q(species__name__iexact="Gato") | Q(species__name__iexact="Felino"))
-        elif species:
-            qs = qs.filter(species__name__iexact=species)
+        species_filter = Q()
+        for raw_species in self.request.query_params.getlist("species"):
+            species = raw_species.strip().lower()
+            if species in ("dog", "dogs", "perro", "perros", "canino", "caninos"):
+                species_filter |= Q(species__name__iexact="Perro") | Q(species__name__iexact="Canino")
+            elif species in ("cat", "cats", "gato", "gatos", "felino", "felinos"):
+                species_filter |= Q(species__name__iexact="Gato") | Q(species__name__iexact="Felino")
+            elif species:
+                species_filter |= Q(species__name__iexact=species)
+        qs = qs.filter(species_filter)
 
         q = (self.request.query_params.get("q") or "").strip()
         if q:

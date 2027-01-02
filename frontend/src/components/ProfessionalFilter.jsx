@@ -1,17 +1,23 @@
 import React from "react"
-import { Filter } from "lucide-react"
+import FilterMenu from "./FilterMenu"
+import { toggleValue } from "../data/filterSelection"
 
 export default function ProfessionalFilter({ label, all, vets, value, onChange, className = "" }) {
-  return <label className={"relative min-w-0 max-w-full " + className}>
-    <Filter size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-teal-700"/>
-    <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}
-      className={"field mt-0! max-w-full truncate pl-9! sm:w-auto sm:max-w-72 " + (value ? "border-teal-500 text-teal-900" : "")}>
-      <option value="">{all}</option>
-      {vets.map(v => (
-        <option key={v.id} value={v.id}>
-          {v.full_name}{v.specialty ? " · " + v.specialty : ""}
-        </option>
-      ))}
-    </select>
-  </label>
+  const selected = vets.filter(v => value.includes(v.id))
+  const text = selected.length > 1 ? selected.length + " profesionales" : selected[0]?.full_name || all
+  return <div className={"min-w-0 max-w-full " + className}>
+    <FilterMenu title={label} label={<span className="max-w-56 truncate">{text}</span>} active={!!value.length}>
+      {close => <div className="p-2">
+        {vets.map(v => <label key={v.id} className="flex cursor-pointer items-center gap-2 rounded-md p-2 hover:bg-slate-50 has-checked:bg-teal-50">
+          <input type="checkbox" className="size-4 shrink-0 accent-teal-700" checked={value.includes(v.id)}
+            onChange={() => onChange(toggleValue(value, v.id))}/>
+          <span>{v.full_name}{v.specialty && <small className="block text-slate-600">{v.specialty}</small>}</span>
+        </label>)}
+        <div className="sticky bottom-0 flex items-center justify-between border-t bg-white p-2">
+          <button type="button" disabled={!value.length} className="text-teal-800 disabled:text-slate-400" onClick={() => onChange([])}>Limpiar filtros</button>
+          <button type="button" className="primary" onClick={close}>Listo</button>
+        </div>
+      </div>}
+    </FilterMenu>
+  </div>
 }

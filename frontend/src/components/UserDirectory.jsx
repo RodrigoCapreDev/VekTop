@@ -148,8 +148,8 @@ export default function UserDirectory({ account, onUpdate }) {
   const [users, setUsers] = useState(null)
   const [error, setError] = useState("")
   const [query, setQuery] = useState("")
-  const [role, setRole] = useState("")
-  const [status, setStatus] = useState("")
+  const [role, setRole] = useState([])
+  const [status, setStatus] = useState([])
   const [dialog, setDialog] = useState(null)
   const [result, setResult] = useState("")
   const [inviteNotice, setInviteNotice] = useState(null)
@@ -177,8 +177,8 @@ export default function UserDirectory({ account, onUpdate }) {
     setUsers(prev => [...prev.filter(u => u.id !== user.id), user].sort((a,b) => a.full_name.localeCompare(b.full_name, "es")))
     if (!dialog.user.id) {
       setQuery("")
-      setRole("")
-      setStatus("")
+      setRole([])
+      setStatus([])
     }
     showInviteLink(user)
     setResult(message + " · " + user.full_name)
@@ -203,8 +203,8 @@ export default function UserDirectory({ account, onUpdate }) {
 
   if (error) return <p role="alert" className="text-sm text-red-700">{error}</p>
   if (!users) return <LoadingState layout="list">Cargando usuarios…</LoadingState>
-  const visible = users.filter(u => (!role || role === u.role) &&
-    (!status || (status === "invited" ? Boolean(u.invitation_status) : status === String(u.is_active))) &&
+  const visible = users.filter(u => (!role.length || role.includes(u.role)) &&
+    (!status.length || status.includes(String(u.is_active)) || (status.includes("invited") && u.invitation_status)) &&
     (u.full_name + " " + u.email).toLowerCase().includes(query.trim().toLowerCase()))
 
   return <section className="border-t pt-5 text-sm">
@@ -213,7 +213,7 @@ export default function UserDirectory({ account, onUpdate }) {
       <button type="button" className="primary" onClick={() => setDialog({ user: {} })}><UserPlus size={16}/>Nuevo usuario</button>
     </header>
     <DirectoryFilters label="Buscar usuarios" placeholder="Nombre o correo" search={query} onSearchChange={setQuery}
-      filters={{ role, status }} onChange={next => { setRole(next.role || ""); setStatus(next.status || "") }}
+      filters={{ role, status }} onChange={next => { setRole(next.role || []); setStatus(next.status || []) }}
       groups={[
         ["role", "Rol", { "": "Todos los roles", ...roles }],
         ["status", "Estado", { "": "Todos", true: "Activos", invited: "Invitación pendiente", false: "Inactivos" }],

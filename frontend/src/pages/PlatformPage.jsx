@@ -29,8 +29,8 @@ function Status({ value }) {
 
 function Directory({ rows, open }) {
   const [query, search] = useState("")
-  const [filter, select] = useState("")
-  const visible = rows.filter(row => (!filter || row.status === filter) &&
+  const [filter, select] = useState([])
+  const visible = rows.filter(row => (!filter.length || filter.includes(row.status)) &&
     [row.name, row.locality, row.full_name, row.email].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
   return <>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -52,7 +52,7 @@ function Directory({ rows, open }) {
       <div className="px-4">
         <DirectoryFilters label="Buscar clínica" placeholder="Clínica, localidad o responsable"
           search={query} onSearchChange={search} filters={{ status: filter }}
-          onChange={next => select(next.status || "")}
+          onChange={next => select(next.status || [])}
           groups={[["status", "Estado", { "": "Todas", ...Object.fromEntries(statuses.map(s => [s, s])) }]]}/>
       </div>
       <div className="hidden grid-cols-[1.4fr_1.3fr_1fr_1fr_1fr_20px] gap-3 border-t bg-slate-50 px-5 py-2.5 text-xs font-medium text-slate-600 md:grid">
